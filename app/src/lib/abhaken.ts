@@ -13,6 +13,7 @@ import { page } from '$app/state';
 import { aktion } from './aktion';
 import { ansagen } from './ansage';
 import { auftrag, auftrag_vorbei, auftragsstand } from './auftrag';
+import { selber_fleck } from './doppelklick';
 import { hinweis_zeigen } from './hinweis.svelte';
 import { frisch, nachladen, waehrend } from './nachladen';
 
@@ -22,8 +23,18 @@ export type Abzuhaken = { id: number; name: string };
 export const HAKEN_MS = 380;
 /** Und so lange davon mindestens voll, nachdem der Server zugestimmt hat. */
 const VOLL_MS = 120;
+/** Hakt jemand mehrere untereinander ab, bleiben sie nach jedem weiteren Tipp so lange stehen und gehen am Ende zusammen. */
+const REIHE_MS = 900;
+/** Ist die Maus danach noch unterwegs, wahrscheinlich zum nächsten Kreis, wartet die Zeile, bis sie so lange ruht. */
+const MAUS_RUHT_MS = 300;
+/** Liegt sie auf einem, rückt unter ihr nichts weg, bis sie klickt oder weitergeht. Aber nicht ewig. */
+const HOECHSTENS_MS = 5000;
 /** So lange gleiten danach die Zeilen (slide in den Listen). */
 const GLEITET_MS = 300;
+/** Und so lange braucht man, bis man sieht, was jetzt wo steht. */
+const SEHEN_MS = 200;
+/** Wer am selben Fleck weitertippt, meint, was dort nachrückt. So lange vor dem Ende steht es schon fast. */
+const FAST_DA_MS = 100;
 /** Steht etwas Wichtiges da, muss man es auch lesen können. */
 const LESEN_MS = 6000;
 
@@ -62,8 +73,32 @@ type Gezeigt = {
 
 /** Der letzte Tipp auf einen Kreis. */
 let getippt = -Infinity;
+/** Wann sich die Maus zuletzt bewegt hat. */
+let bewegt = -Infinity;
+let horcht = false;
+function horchen() {
+	if (horcht) return;
+	horcht = true;
+	window.addEventListener?.('pointermove', (e) => void (e.pointerType === 'mouse' && (bewegt = jetzt())), { passive: true });
+}
+/** Der letzte Klick auf einen Kreis, auch wenn er nicht galt, und ob davor schon einer kam. */
+let geklickt = -Infinity;
+let reihe = false;
+/** Bis dahin bleibt alles stehen. Wer mehrere nacheinander abhakt, soll treffen, was er meint. */
+const steht_bis = (zeigen: number) => Math.max(getippt + (reihe ? REIHE_MS : zeigen), maus());
+function maus(): number {
+	if (bewegt <= getippt) return 0;
+	const liegt = !!document.querySelector('main .kreis:not(.gehakt):hover');
+	return liegt ? getippt + HOECHSTENS_MS : Math.min(bewegt + MAUS_RUHT_MS, getippt + HOECHSTENS_MS);
+}
+/** Es liegt schon wieder jemand auf einem: So lange rückt nichts, sonst träfe das Loslassen die nächste Zeile und gälte nicht. */
+export const aufgesetzt = () => void (getippt = jetzt());
 /** Welche Zeilen gerade rücken, und bis wann. Ein Tipp darauf träfe die nächste und hakte ab, was niemand meinte. UIKit nimmt dabei auch keinen an. */
 let rueckt = { bis: -Infinity, ids: [] as number[] };
+const gerueckt = (dinge: Abzuhaken[]) =>
+	jetzt() < rueckt.bis + (selber_fleck() ? -FAST_DA_MS : SEHEN_MS) &&
+	// „Alle“ steht unter der Liste und rückt immer mit.
+	(dinge.length > 1 || rueckt.ids.includes(dinge[0]?.id));
 
 /** So viel kürzer wird die Seite, wenn diese Zeile geht. Mit der letzten geht auch die Überschrift ihrer Gruppe. */
 function hoehe(id: number): number {
@@ -72,22 +107,34 @@ function hoehe(id: number): number {
 	return (gruppe?.querySelectorAll('li').length === 1 ? gruppe : zeile)?.clientHeight ?? 0;
 }
 
-/** Was rückt, wenn diese Zeilen gehen: alles darunter. Ist die Seite fast ganz nach unten gerollt, wird sie dafür zu kurz, und auch alles darüber kommt nach. */
-function rueckende(gehen: number[]): number[] {
-	const d = page.data as Gezeigt;
-	const alle = (d.dokumente ?? d.gruppen?.flatMap((g) => g.zeilen) ?? []).map((x) => x.id);
-	const { scrollTop: y, scrollHeight, clientHeight } = document.documentElement;
-	const kuerzer = gehen.reduce((h, id) => h + hoehe(id), 0);
-	if (y > 0 && scrollHeight - clientHeight - y < kuerzer) return alle;
-	const erste = alle.findIndex((id) => gehen.includes(id));
-	return erste < 0 ? [] : alle.slice(erste);
+/**
+ * Eine Liste sagt hier, was gleich untereinander steht, noch bevor es zu sehen ist. Warum, ist egal: der eigene Haken,
+ * die andere Person oder ein neuer Beleg. Ab der ersten Stelle, an der es anders ist, rückt alles. Ist die Seite fast
+ * ganz nach unten gerollt, wird sie zu kurz, und auch alles darüber kommt nach.
+ */
+export function nachruecken(): (ids: number[]) => void {
+	let davor: number[] = [];
+	return (ids) => {
+		const ab = davor.findIndex((id, i) => id !== ids[i]);
+		const gehen = davor.filter((id) => !ids.includes(id));
+		davor = ids;
+		if (ab < 0) return;
+		const { scrollTop: y, scrollHeight, clientHeight } = document.documentElement;
+		const kuerzer = gehen.reduce((h, id) => h + hoehe(id), 0);
+		const alle = y > 0 && scrollHeight - clientHeight - y < kuerzer;
+		const noch_dabei = jetzt() < rueckt.bis ? rueckt.ids : [];
+		rueckt = { bis: jetzt() + GLEITET_MS, ids: [...noch_dabei, ...(alle ? ids : ids.slice(ab))] };
+	};
 }
 
 function abhaken(dinge: Abzuhaken[], v: Vorgang): Promise<void> {
 	if (v.zeigen) {
-		// „Alle“ steht unter der Liste und rückt immer mit.
-		if (jetzt() < rueckt.bis && (dinge.length > 1 || rueckt.ids.includes(dinge[0]?.id))) return Promise.resolve();
+		// Wer am selben Fleck weitertippt, wartet darauf, dass die nächste nachrückt.
+		reihe = !selber_fleck() && jetzt() - geklickt < REIHE_MS;
+		geklickt = jetzt();
+		if (gerueckt(dinge)) return Promise.resolve();
 		getippt = jetzt();
+		horchen();
 	}
 	// Jetzt festhalten: Bis die Antwort da ist, zeigt die Seite vielleicht schon etwas anderes.
 	const kopien = dinge.map(({ id, name }) => ({ id, name }));
@@ -103,16 +150,14 @@ function abhaken(dinge: Abzuhaken[], v: Vorgang): Promise<void> {
 				const { vorgang } = r.daten;
 				hinweis_zeigen({ text: v.satz(name), rueckgaengig: () => zuruecknehmen(name, v.zurueck(ids, vorgang), () => dran.forEach((d) => auftrag_vorbei(`${v.was} ${d.id}`))) });
 				if (v.danach) return void (await v.danach());
-				const noch = v.zeigen ? Math.max(VOLL_MS, v.zeigen - dauer) : 0;
-				const geht = pause(noch).then(async () => {
-					// Wer mehrere nacheinander abhakt, soll treffen, was er meint: Solange er weitertippt, bleiben alle stehen.
-					for (let rest; v.zeigen && (rest = getippt + v.zeigen - jetzt()) > 0; ) await pause(rest);
-					const noch_dabei = jetzt() < rueckt.bis ? rueckt.ids : [];
-					rueckt = { bis: jetzt() + GLEITET_MS, ids: [...noch_dabei, ...rueckende(dran.map((d) => d.id))] };
-					setzen('weg');
-				});
+				const voll = jetzt() + VOLL_MS;
+				/** Bis die Zeile gehen darf, oder so lange davor. Tippt jemand weiter, dauert es länger, geht die Maus weg, ist es früher so weit. */
+				const warten = async (davor: number) => {
+					for (let rest; v.zeigen && (rest = Math.max(voll, steht_bis(v.zeigen)) - davor - jetzt()) > 0; ) await pause(Math.min(rest, 100));
+				};
+				const geht = warten(0).then(() => setzen('weg'));
 				// Das Nachladen dauert etwa so lange wie die Antwort. Käme es früher, nähme es die Zeile mit.
-				await pause(Math.max(0, noch - dauer));
+				await warten(dauer);
 				// Scheitert es, bleibt die Zeile trotzdem weg. Stünde die Rechnung wieder da, überwiese jemand sie womöglich noch einmal.
 				await Promise.all([geht, frisch()]);
 				return;

@@ -11,6 +11,7 @@
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { nach_safari } from '#lib/nach_safari';
 	import { adresse_glatt } from '#lib/styr';
+	import { gelesen, nachfragen } from '#lib/tippen';
 	import Formblatt from './Formblatt.svelte';
 	import Schalter from './Schalter.svelte';
 
@@ -66,6 +67,11 @@
 		if (r.ok) await ongeaendert();
 		return r.ok;
 	};
+
+	function trennen() {
+		if (!sicher) sicher = nachfragen();
+		else if (gelesen()) void senden('trennen', {}, 'Styr getrennt.');
+	}
 </script>
 
 <Formblatt fragt {offen} ruht="unveraendert" titel="Styr" {onschliessen}>
@@ -127,7 +133,7 @@
 			</div>
 		{:else}
 			<div class="blatt-karte">
-				<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" aria-disabled={sendet} onclick={() => (sicher ? void senden('trennen', {}, 'Styr getrennt.') : (sicher = true))}>
+				<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" aria-disabled={sendet} onclick={trennen}>
 					{sicher ? 'Wirklich trennen?' : 'Verbindung trennen'}
 				</button>
 			</div>

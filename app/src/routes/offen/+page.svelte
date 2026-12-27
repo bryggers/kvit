@@ -6,7 +6,7 @@
 	 */
 	import { cubicOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
-	import { erledigen, erledigt_stand, HAKEN_MS } from '#lib/abhaken';
+	import { erledigen, erledigt_stand, HAKEN_MS, nachruecken } from '#lib/abhaken';
 	import DokumentZeile from '#lib/components/DokumentZeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
@@ -32,6 +32,8 @@
 	});
 
 	const gruppen = $derived(data.gruppen.map((g) => ({ ...g, zeilen: g.zeilen.filter((z) => erledigt_stand(z.id) !== 'weg') })).filter((g) => g.zeilen.length));
+	const gezeigt = nachruecken();
+	$effect.pre(() => gezeigt(gruppen.flatMap((g) => g.zeilen.map((z) => z.id))));
 	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const gleiten = { duration: ruhig ? 0 : 280, easing: cubicOut };
 	/** Aus den Zeilen, die dastehen: Was abgehakt ist, zählt sofort nicht mehr mit. */

@@ -7,7 +7,7 @@
 	 */
 	import { cubicOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
-	import { gesehen, gesehen_stand, HAKEN_MS } from '#lib/abhaken';
+	import { gesehen, gesehen_stand, HAKEN_MS, nachruecken } from '#lib/abhaken';
 	import DokumentZeile from '#lib/components/DokumentZeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
@@ -31,6 +31,8 @@
 		}
 		return aus;
 	});
+	const gezeigt = nachruecken();
+	$effect.pre(() => gezeigt(dokumente.map((d) => d.id)));
 	const zu_tun = $derived(dokumente.filter((d) => d.zu_tun).length);
 	const n = $derived(dokumente.length);
 	neues_ansagen(() => data.stoerung !== null && 'Paperless antwortet nicht.');

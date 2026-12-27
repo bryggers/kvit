@@ -14,6 +14,7 @@
 	 * „Überwiesen“ allein klänge, als wäre es das schon. `aria-busy` heißt: Die
 	 * Zeile geht gleich, so lange wartet die Ansage dazu (lib/ansage.ts).
 	 */
+	import { aufgesetzt } from '#lib/abhaken';
 	import type { Auftragsstand } from '#lib/auftrag';
 	import type { Zeile } from '#lib/dokument';
 	import { spuerbar } from '#lib/haptik';
@@ -47,7 +48,7 @@
 		{#if !onhaken}<span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>{/if}
 	</a>
 	{#if onhaken}
-		<button type="button" class="kreis" use:spuerbar class:gehakt={stand} class:unterwegs={stand === 'unterwegs' || stand === 'unklar'} aria-label="{kreis}: {z.name}{z.betrag ? `, ${z.betrag}` : ''}" onclick={() => onhaken()}>
+		<button type="button" class="kreis" use:spuerbar class:gehakt={stand} class:unterwegs={stand === 'unterwegs' || stand === 'unklar'} aria-label="{kreis}: {z.name}{z.betrag ? `, ${z.betrag}` : ''}" onpointerdown={aufgesetzt} onclick={() => onhaken()}>
 			<span aria-hidden="true">{#if stand}<Symbol name="haken" groesse="1em" />{/if}</span>
 		</button>
 	{/if}

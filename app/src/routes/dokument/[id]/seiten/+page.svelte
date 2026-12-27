@@ -11,10 +11,12 @@
 		const r = e.currentTarget.getBoundingClientRect();
 		const [ax, ay] = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
 		const knopf = e.currentTarget;
+		const kasten = knopf.parentElement!;
 		gross = !gross;
 		requestAnimationFrame(() => {
 			const n = knopf.getBoundingClientRect();
-			knopf.parentElement!.scrollLeft = ax * n.width - innerWidth / 2;
+			// Am Mac ist er schmaler als das Fenster.
+			kasten.scrollLeft = ax * n.width - kasten.clientWidth / 2;
 			window.scrollBy(0, n.top + ay * n.height - e.clientY);
 		});
 	}

@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import type { PageData } from './$types';
-	import { suchfeld } from '#lib/eingabe';
+	import { kreuz, suchfeld } from '#lib/eingabe';
 	import type { Weitere } from '#lib/seitenweise';
 
 	type Zeile = PageData['zeilen'][number];
@@ -149,7 +149,7 @@
 			use:suchfeld={() => ((suche = ''), tippen())}
 		/>
 		{#if suche}
-			<button type="button" class="leeren" aria-label="Suche leeren" onclick={() => ((suche = ''), tippen())}><Symbol name="leeren" groesse="1.05em" /></button>
+			<button type="button" class="leeren" aria-label="Suche leeren" use:kreuz onclick={() => ((suche = ''), tippen())}><Symbol name="leeren" groesse="1.05em" /></button>
 		{/if}
 	</search>
 

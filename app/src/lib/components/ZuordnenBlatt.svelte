@@ -9,6 +9,7 @@
 	 * Bis dahin und ohne sie lässt sich trotzdem etwas eintragen.
 	 */
 	import { aktion } from '#lib/aktion';
+	import { zurueck_ins_feld } from '#lib/eingabe';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { nachladen } from '#lib/nachladen';
 	import { menge_eingabe, passende, type EinkaufZeile, type Wissen } from '#lib/styr';
@@ -110,7 +111,7 @@
 			</div>
 			{#if vorschlaege.length}
 				<ul class="liste vorschlaege" style:--trenner-links="16px">
-					{#each vorschlaege as v (v)}<li><button type="button" class="zeile" onclick={() => ((name = v), (getippt = false))}>{v}</button></li>{/each}
+					{#each vorschlaege as v (v)}<li><button type="button" class="zeile" onclick={(e) => ((name = v), (getippt = false), zurueck_ins_feld(e.currentTarget.closest('form')?.querySelector('input')))}>{v}</button></li>{/each}
 				</ul>
 			{/if}
 			{#if fehler}

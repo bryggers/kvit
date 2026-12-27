@@ -97,11 +97,11 @@ describe('Nach eigenem Abhaken', () => {
 		expect([geladen, zugleich]).toEqual([2, 1]);
 	});
 
-	test('hängt der Auftrag, wartet eine Meldung höchstens gut eine Sekunde auf ihn', async () => {
+	test('hängt der Auftrag, wartet eine Meldung höchstens gut sechs Sekunden auf ihn', async () => {
 		void eigener(8000);
 		await vor(100);
 		aenderung();
-		await vor(1000);
+		await vor(6000);
 		expect(geladen).toBe(0);
 		await vor(600);
 		expect([geladen, gezeigt]).toEqual([1, 101]);

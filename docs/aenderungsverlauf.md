@@ -1,5 +1,20 @@
 # Änderungsverlauf
 
+## 0.5.1 – 2026-12-27
+
+- Wer zügig untereinander abhakte, traf oft die Rechnung darunter: Die Zeilen rücken nach, und unter der Maus liegt schon die nächste.
+  Jetzt zählt auf eine Zeile, die eben gerückt ist, kein Klick, auch wenn jemand anderes sie bewegt hat. Und solange die Maus nach einem
+  Haken unterwegs ist oder auf dem nächsten Kreis liegt, bleiben alle stehen.
+- Ein Doppelklick auf „Verbindung trennen“ trennte Styr sofort. Jetzt gilt die Rückfrage erst, wenn man sie lesen konnte.
+- Ein Doppelklick gilt überall dem, was der erste Klick traf, und eine gehaltene Taste drückt einmal. Escape bricht das Ziehen einer Zeile ab.
+- Stand ein Blatt offen und führte eine Mitteilung zu einem anderen Beleg, blieb das Blatt des ersten stehen. Jetzt geht es vorher zu.
+- Kommt „Rückgängig“, während ein Blatt offen ist, lässt es sich auch dort drücken. Geht das Blatt erst danach auf, wartet der Hinweis darunter.
+- Wer Absender oder Datum leert und sichert, erfährt, dass etwas fehlt. Bisher ging das Blatt zu, und es blieb beim Alten.
+- „Dokument vergrößern“ zeigt auch im breiten Fenster die angeklickte Stelle.
+- `/` springt auch auf einer deutschen Tastatur in die Suche. Nach dem Kreuz im Suchfeld und nach einem Vorschlag schreibt man gleich weiter.
+- Hängt die Leitung beim Anmelden, sagt Kvit das nach 25 Sekunden. Bisher stand der Knopf über eine Minute grau da.
+- Fällt eine Datei ins Fenster, öffnet der Browser sie nicht mehr anstelle von Kvit. Gedruckt wird nur der Inhalt, ohne Seitenleiste.
+
 ## 0.5.0 – 2026-12-27
 
 - Kassenbons in den Vorrat: Ist Styr verbunden, liest Kvit, was auf einem Bon steht, und räumt es dort mit einem Tipp ein. Was nicht stimmt

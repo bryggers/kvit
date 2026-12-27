@@ -209,6 +209,9 @@ export const actions: Actions = {
 		const roh = text('betrag');
 		const betrag = roh === undefined ? undefined : roh === '' ? null : betrag_eingabe(roh);
 		if (roh && betrag === null) return fail(400, { fehler: 'Diesen Betrag versteht Kvit nicht. Beispiel: 53,13' });
+		if (text('absender') === '') return fail(400, { fehler: 'Der Absender fehlt.' });
+		if (text('datum') === '') return fail(400, { fehler: 'Das Datum fehlt.' });
+		if (['datum', 'faellig'].some((n) => text(n) && !tag(n))) return fail(400, { fehler: 'Dieses Datum versteht Kvit nicht.' });
 		const ok = await berichtigen(id, { absender: text('absender'), art: text('art'), datum: tag('datum') ?? undefined, betrag, faellig: tag('faellig') }, locals.benutzer!);
 		return ok ? {} : fail(404, { fehler: 'Ältere Dokumente bitte in Paperless ändern.' });
 	}

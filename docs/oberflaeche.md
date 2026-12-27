@@ -24,7 +24,7 @@ Kopf jeder Datei:
 | `lib/zug.ts`, `lib/feder.ts`, `lib/lauf.ts` | ein Finger zieht etwas: ab wann es ein Zug ist, Tempo, Gummiband, Feder auf dem Compositor |
 | `lib/dialog.ts`, `lib/blattzug.ts` | wie Blätter kommen, gehen und sich unterwegs greifen lassen |
 | `lib/uebergang.ts`, `lib/ebenen.ts` | Schieben zwischen den Ebenen, die Leiste unten bleibt stehen |
-| `lib/zurueck.ts`, `lib/verlauf.svelte.ts` | Zurückwischen schließt zuerst das Blatt, „‹ …“ findet die Liste wieder |
+| `lib/zurueck.ts`, `lib/verlauf.svelte.ts` | Zurückwischen schließt zuerst das Blatt, „‹ …“ findet die Liste wieder. Führt eine Mitteilung woandershin, gehen vorher alle Blätter zu |
 | `lib/haptik.ts`, `lib/eingabe.ts` | der spürbare Tipp, die Eingabetaste |
 | `lib/zeile.ts`, `lib/wo_war.ts` | die angetippte Zeile bleibt grau, jeder Bereich merkt sich zehn Minuten, wo man war |
 | `lib/nachschub.svelte.ts`, `ListenEnde.svelte` | eine lange Liste kommt beim Rollen nach. Wer zurückkommt, findet sie so lang vor, wie sie war, und Frisches holt sie in einem Zug |
@@ -36,6 +36,8 @@ Kopf jeder Datei:
 | `lib/seitenwechsel.ts` | ohne Netz steht da, was dort zuletzt stand, oder die App bleibt, wo sie ist |
 | `lib/gemeint.ts` | ein Klick gilt nur dem, worauf der Finger kam, auch wenn beim Loslassen etwas anderes dort liegt |
 | `lib/stelle.ts` | geht „Rückgängig“, hält es seine Stelle noch eine halbe Sekunde fest: Der zweite Tipp öffnet nicht, was darunter liegt |
+| `lib/doppelklick.ts` | ein Doppelklick gilt dem, was der erste Klick traf, und eine gehaltene Taste drückt einmal |
+| `lib/fallen.ts`, `lib/frist.ts` | eine Datei, die ins Fenster fällt, ersetzt die App nicht. Ein Formular wartet höchstens 15 Sekunden auf Antwort |
 | `lib/neue_fassung.ts` | nach einem Update lädt der nächste Wechsel ganz neu |
 
 Was man dabei leicht wieder kaputtmacht:
@@ -60,8 +62,10 @@ Was man dabei leicht wieder kaputtmacht:
   immer über `lib/nachladen.ts`.
 - **Nach dem Warten** nichts mehr aus den Daten der Seite lesen: Sie gehören dann vielleicht schon zu einer anderen.
 - **Unter dem Finger** wechselt nichts die Bedeutung. Zeigt derselbe Knopf nach dem Laden etwas anderes, wie auf dem Beleg,
-  gehört er in ein `{#key}`: Dann verfällt das Loslassen, statt den nächsten Beleg abzuhaken. Während Zeilen nachrücken, zählt
-  kein Tipp auf eine, die sich bewegt.
+  gehört er in ein `{#key}`: Dann verfällt das Loslassen, statt den nächsten Beleg abzuhaken. Rücken Zeilen nach,
+  zählt so lange und noch 200 ms danach kein Tipp auf sie, egal, wer das ausgelöst hat: Jede Liste mit Kreisen meldet
+  `nachruecken()`, was sie gleich zeigt. Solange die Maus nach einem Haken unterwegs ist oder auf dem nächsten Kreis liegt, bleiben die
+  Zeilen stehen, höchstens fünf Sekunden. Sonst träfe, wer zügig untereinander abhakt, die Rechnung darunter.
 - **Bevor die App übernimmt,** hebt `app.html` Tipps auf Verweise und Knöpfe auf und holt sie nach, bei Knöpfen nur in den
   ersten vier Sekunden.
 - **Startbilder** im Kopf der Seite ohne `device-height` ([WebKit 326500](https://bugs.webkit.org/show_bug.cgi?id=326500)).

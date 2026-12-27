@@ -24,6 +24,7 @@
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import Seite from '#lib/components/Seite.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
+	import { zurueck_ins_feld } from '#lib/eingabe';
 	import { spuerbar } from '#lib/haptik';
 	import { hinweis, hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { frisch, nachladen } from '#lib/nachladen';
@@ -513,7 +514,7 @@
 		</div>
 		{#if vorschlaege.length}
 			<ul class="liste vorschlaege" style:--trenner-links="16px">
-				{#each vorschlaege as v (v)}<li><button type="button" class="zeile" onclick={() => (wert = v)}>{v}</button></li>{/each}
+				{#each vorschlaege as v (v)}<li><button type="button" class="zeile" onclick={(e) => ((wert = v), zurueck_ins_feld(e.currentTarget.closest('form')?.querySelector('input')))}>{v}</button></li>{/each}
 			</ul>
 		{/if}
 		{#if meldung}<p class="blatt-fussnote blatt-fehler" role="alert">{meldung}</p>{/if}
@@ -759,6 +760,18 @@
 			grid-column: 2;
 			grid-row: 1 / 3;
 			align-self: center;
+		}
+	}
+
+	/* Auf Papier die Angaben, ohne die Liste daneben und ohne das große Bild: Das Original druckt man aus Paperless. */
+	@media print {
+		.mit-liste,
+		.spalten {
+			display: block;
+		}
+		.nachbarn,
+		.original {
+			display: none;
 		}
 	}
 </style>

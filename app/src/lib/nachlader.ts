@@ -20,8 +20,8 @@
 
 /** Was kurz nacheinander gemeldet wird, holt ein Nachladen. */
 const SAMMELN_MS = 150;
-/** Länger hält ein eigener Auftrag eine Meldung nicht auf. Vielleicht hängt er, und die Meldung ist von jemand anderem. */
-const EIGENES_MS = 1000;
+/** Länger hält ein eigener Auftrag eine Meldung nicht auf: Vielleicht hängt er, und die Meldung ist von jemand anderem. Aber lange genug, um mehrere Belege nacheinander abzuhaken, ohne dass die Zeilen dazwischen rücken. */
+const EIGENES_MS = 6000;
 /** Kam nichts Frisches an, so bald noch einmal. */
 const NOCHMAL_MS = 3000;
 /** So oft höchstens nacheinander, ohne dass die Daten weiterkommen, etwa weil die Sitzung vorbei ist. */

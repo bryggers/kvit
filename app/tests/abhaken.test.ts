@@ -24,17 +24,38 @@ vi.mock('$app/navigation', () => ({
 	}
 }));
 vi.mock('#lib/hinweis.svelte', () => ({ hinweis_zeigen: (h: Hinweis) => post.hinweise.push(h) }));
+/** Liegt der Tipp dort, wo der davor lag? */
+const fleck = vi.hoisted(() => ({ selber: false }));
+vi.mock('#lib/doppelklick', () => ({ selber_fleck: () => fleck.selber }));
 /** Was nur zu hören ist. */
 const gesagt = vi.hoisted(() => [] as string[]);
 vi.mock('#lib/ansage', () => ({ ansagen: (t: string) => gesagt.push(t) }));
 
 /** Je Test frisch: Das Modul merkt sich, was unterwegs ist und wann zuletzt jemand getippt hat. */
-let { erledigen, erledigt_stand, gesehen, gesehen_stand, HAKEN_MS } = await import('#lib/abhaken');
+let { erledigen, erledigt_stand, gesehen, gesehen_stand, HAKEN_MS, nachruecken } = await import('#lib/abhaken');
 let gewechselt: (typeof import('#lib/nachladen'))['gewechselt'];
 
 const stadtwerke = { id: 97, name: 'Stadtwerke Musterstadt', aufgabe: 'ueberweisen' };
 const verein = { id: 98, name: 'Turnverein Musterstadt', aufgabe: 'ueberweisen' };
-const vor = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const baumarkt = { id: 99, name: 'Baumarkt', aufgabe: 'ueberweisen' };
+type Liste = { ansicht?: string; gruppen?: { zeilen: { id: number }[] }[]; dokumente?: { id: number }[] };
+let gezeigt: (ids: number[]) => void;
+/** Liegt sie gerade auf einem Kreis? */
+let maus_liegt: object | null = null;
+/** Meldet, dass sich die Maus bewegt. */
+let maus: (e: { pointerType: string }) => void;
+/** Was „Neu“ und „Offen“ gerade zeigen, sagen sie bei jeder Änderung (routes/neu, routes/offen). */
+function zeichnen() {
+	const { gruppen, dokumente = [] } = page.data as Liste;
+	gezeigt((gruppen ? gruppen.flatMap((g) => g.zeilen).filter((z) => erledigt_stand(z.id) !== 'weg') : dokumente.filter((z) => gesehen_stand(z.id) !== 'weg')).map((z) => z.id));
+}
+async function vor(ms: number) {
+	for (; ms > 0; ms -= 5) {
+		zeichnen();
+		await vi.advanceTimersByTimeAsync(Math.min(5, ms));
+	}
+	zeichnen();
+}
 const texte = () => post.hinweise.map((h) => h.text);
 
 type Antwort = { status?: number; type: string; data?: object };
@@ -54,16 +75,19 @@ const neu = (...l: { id: number }[]) => ((page.url = new URL('https://kvit.test/
 
 beforeEach(async () => {
 	vi.resetModules();
-	({ erledigen, erledigt_stand, gesehen, gesehen_stand, HAKEN_MS } = await import('#lib/abhaken'));
+	({ erledigen, erledigt_stand, gesehen, gesehen_stand, HAKEN_MS, nachruecken } = await import('#lib/abhaken'));
+	gezeigt = nachruecken();
+	fleck.selber = false;
+	maus_liegt = null;
 	({ gewechselt } = await import('#lib/nachladen'));
 	vi.useFakeTimers();
 	[aufrufe, antwortet, da] = [[], { nach: 300, mit: { type: 'success', data: {} } }, true];
 	post.hinweise.length = gesagt.length = 0;
 	Object.assign(kit, { geladen: 0, ersetzt: 0, laden: () => {} });
 	Object.assign(rollen, { scrollTop: 0, scrollHeight: 800, clientHeight: 800 });
-	vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible', documentElement: rollen, querySelector: () => ({ clientHeight: 66, closest: () => gruppe }) }));
+	vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible', documentElement: rollen, querySelector: (w: string) => (w.includes(':hover') ? maus_liegt : { clientHeight: 66, closest: () => gruppe }) }));
 	vi.stubGlobal('location', { get href() { return page.url.href; }, get pathname() { return page.url.pathname; }, get origin() { return page.url.origin; } });
-	vi.stubGlobal('window', { fetch: async () => (da ? new Response('{}', { headers: { 'content-type': 'text/sveltekit-data', 'x-sveltekit-version': '7' } }) : new Response('Bad Gateway', { status: 502 })) });
+	vi.stubGlobal('window', { addEventListener: (art: string, f: typeof maus) => art === 'pointermove' && (maus = f), fetch: async () => (da ? new Response('{}', { headers: { 'content-type': 'text/sveltekit-data', 'x-sveltekit-version': '7' } }) : new Response('Bad Gateway', { status: 502 })) });
 	vi.stubGlobal('fetch', (weg: string, { body, signal }: { body?: FormData; signal: AbortSignal }) => {
 		if (weg === '/gesundheit') return da ? Promise.resolve(new Response('ok')) : Promise.reject(new TypeError('Load failed'));
 		aufrufe.push({ weg, felder: Object.fromEntries(body!.entries()) as Record<string, string> });
@@ -216,23 +240,95 @@ describe('Doppelt getippt', () => {
 	test('wer zügig weiterhakt, hält die Zeilen fest: Sonst rückte die nächste unter den Finger', async () => {
 		antwortet = { nach: 20, mit: { type: 'success' } };
 		kit.laden = () => new Promise((r) => setTimeout(r, 2000)) as unknown as void;
+		offen(stadtwerke, verein, baumarkt);
 		void erledigen(stadtwerke, { zeigen: HAKEN_MS });
 		await vor(300);
 		void erledigen(verein, { zeigen: HAKEN_MS });
-		await vor(HAKEN_MS - 10);
+		// Beim zweiten etwas länger: Er ist noch dabei.
+		await vor(890);
 		expect([erledigt_stand(97), erledigt_stand(98)]).toEqual(['bestaetigt', 'bestaetigt']);
 		await vor(20);
 		expect([erledigt_stand(97), erledigt_stand(98)]).toEqual(['weg', 'weg']);
 		// Jetzt gleiten sie. Ein Tipp auf einen Kreis meinte die Zeile, die eben noch dort stand.
 		await vor(100);
-		void erledigen({ id: 99, name: 'Baumarkt', aufgabe: 'ueberweisen' }, { zeigen: HAKEN_MS });
-		await vor(300);
-		void erledigen({ id: 99, name: 'Baumarkt', aufgabe: 'ueberweisen' }, { zeigen: HAKEN_MS });
+		void erledigen(baumarkt, { zeigen: HAKEN_MS });
+		await vor(500);
+		void erledigen(baumarkt, { zeigen: HAKEN_MS });
 		expect(aufrufe.map((a) => a.felder.id)).toEqual(['97', '98', '99']);
 	});
 
+	test('in einer Reihe geht höchstens ein Tipp verloren, und danach geht eine einzelne Zeile wieder wie immer', async () => {
+		antwortet = { nach: 20, mit: { type: 'success' } };
+		// Frische Daten zeigen, was der Server schon weiß.
+		kit.laden = () => void offen(...vier.filter((d) => !aufrufe.some((a) => a.felder.id === String(d.id))));
+		const vier = [stadtwerke, verein, baumarkt, { id: 100, name: 'Schornsteinfeger', aufgabe: 'ueberweisen' }];
+		offen(...vier);
+		const steht = () => vier.filter((d) => (page.data as Liste).gruppen![0].zeilen.includes(d) && erledigt_stand(d.id) === undefined);
+		// Alle 0,7 Sekunden die oberste, die noch dasteht.
+		for (let i = 0; i < 4; i++) {
+			void erledigen(steht()[0], { zeigen: HAKEN_MS });
+			await vor(700);
+		}
+		expect(aufrufe.map((a) => a.felder.id)).toEqual(['97', '98', '99']);
+		await vor(3000);
+		void erledigen(vier[3], { zeigen: HAKEN_MS });
+		await vor(HAKEN_MS - 10);
+		expect(erledigt_stand(100)).toBe('bestaetigt');
+		await vor(30);
+		expect(steht()).toEqual([]);
+	});
+
+	test('wer immer auf denselben Fleck tippt, dem rückt die nächste so schnell nach wie sonst', async () => {
+		antwortet = { nach: 20, mit: { type: 'success' } };
+		fleck.selber = true;
+		const vier = [stadtwerke, verein, baumarkt, { id: 100, name: 'Schornsteinfeger', aufgabe: 'ueberweisen' }];
+		kit.laden = () => void offen(...vier.filter((d) => !aufrufe.some((a) => a.felder.id === String(d.id))));
+		offen(...vier);
+		for (let i = 0; i < 4; i++) {
+			void erledigen((page.data as Liste).gruppen![0].zeilen[0] as typeof stadtwerke, { zeigen: HAKEN_MS });
+			await vor(700);
+		}
+		expect(aufrufe.map((a) => a.felder.id)).toEqual(['97', '98', '99', '100']);
+	});
+
+	describe('Mit der Maus unterwegs zum nächsten Kreis', () => {
+		/** Wie lange die Zeile nach dem Klick stehen bleibt, wenn sich der Zeiger zu diesen Zeiten bewegt. */
+		let [auf, ab] = [Infinity, Infinity];
+		afterEach(() => void ([auf, ab] = [Infinity, Infinity]));
+		const steht = async (womit: string, ...wann: number[]) => {
+			antwortet = { nach: 20, mit: { type: 'success' } };
+			kit.laden = () => new Promise((r) => setTimeout(r, 2000)) as unknown as void;
+			offen(stadtwerke, verein, baumarkt);
+			void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			for (let t = 0; t < 7000; t += 10) {
+				maus_liegt = t >= auf && t < ab ? {} : null;
+				if (wann.includes(t)) maus({ pointerType: womit });
+				await vor(10);
+				if (erledigt_stand(97) === 'weg') return Math.round(t / 100) * 100;
+			}
+		};
+		test('bleibt alles stehen, bis sie eine Weile ruht', async () => {
+			expect(await steht('mouse', 100, 200, 300, 400)).toBe(700);
+		});
+		test('liegt sie auf einem, rückt nichts, bis sie weitergeht', async () => {
+			[auf, ab] = [300, 2500];
+			expect(await steht('mouse', 100, 200, 300, 2500)).toBe(2800);
+		});
+		test('aber nicht ewig', async () => {
+			expect(await steht('mouse', ...Array.from({ length: 600 }, (_, i) => i * 10 + 10))).toBe(5000);
+			await vor(3000);
+			auf = 300;
+			expect(await steht('mouse', 100, 200, 300)).toBe(5000);
+		});
+		test('ruht sie, oder ist es ein Finger, geht die Zeile wie immer', async () => {
+			expect([await steht('mouse'), HAKEN_MS]).toEqual([400, 380]);
+		});
+		test('ein Finger zählt nicht als Maus', async () => {
+			expect(await steht('touch', 100, 200, 300)).toBe(400);
+		});
+	});
+
 	describe('Während Zeilen nachrücken', () => {
-		const baumarkt = { id: 99, name: 'Baumarkt', aufgabe: 'ueberweisen' };
 		/** Hakt die mittlere von dreien ab und tippt, während sie geht. */
 		const mittendrin = async (tippen: () => void) => {
 			antwortet = { nach: 20, mit: { type: 'success' } };
@@ -250,9 +346,69 @@ describe('Doppelt getippt', () => {
 
 		test('ein Tipp auf eine darunter nicht: Er meinte die, die eben noch dort stand', async () => {
 			expect(await mittendrin(() => void erledigen(baumarkt, { zeigen: HAKEN_MS }))).toEqual([]);
+			// Sie steht, aber das hat noch niemand gesehen.
+			await vor(300);
+			void erledigen(baumarkt, { zeigen: HAKEN_MS });
+			expect(aufrufe).toHaveLength(1);
 			await vor(250);
 			void erledigen(baumarkt, { zeigen: HAKEN_MS });
 			expect(aufrufe.at(-1)!.felder.id).toBe('99');
+		});
+
+		test('wer am selben Fleck weitertippt, meint, was dort nachrückt: Es gilt, sobald es steht', async () => {
+			fleck.selber = true;
+			expect(await mittendrin(() => void erledigen(baumarkt, { zeigen: HAKEN_MS }))).toEqual([]);
+			await vor(250);
+			void erledigen(baumarkt, { zeigen: HAKEN_MS });
+			expect(aufrufe.at(-1)!.felder.id).toBe('99');
+		});
+
+		test('auch wenn die frischen Daten schneller sind als der Haken und die Zeile mitnehmen', async () => {
+			antwortet = { nach: 200, mit: { type: 'success' } };
+			offen(stadtwerke, verein, baumarkt);
+			kit.laden = () => void offen(verein, baumarkt);
+			void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			await vor(HAKEN_MS + 100);
+			void erledigen(baumarkt, { zeigen: HAKEN_MS });
+			expect(aufrufe).toHaveLength(1);
+		});
+
+		test('auch wenn jemand anderes abhakt', async () => {
+			offen(stadtwerke, verein, baumarkt);
+			await vor(1000);
+			offen(verein, baumarkt);
+			await vor(200);
+			void erledigen(baumarkt, { zeigen: HAKEN_MS });
+			await vor(250);
+			void erledigen(baumarkt, { zeigen: HAKEN_MS });
+			expect(aufrufe).toHaveLength(0);
+			await vor(150);
+			void erledigen(baumarkt, { zeigen: HAKEN_MS });
+			expect(aufrufe).toHaveLength(1);
+		});
+
+		test('und wenn oben etwas dazukommt, aber nicht, wenn es unten geschieht', async () => {
+			neu(verein, baumarkt);
+			await vor(1000);
+			neu(verein, baumarkt, { id: 12 });
+			await vor(100);
+			void gesehen([verein], { zeigen: HAKEN_MS });
+			expect(aufrufe).toHaveLength(1);
+			await vor(3000);
+			neu(stadtwerke, verein, baumarkt, { id: 12 });
+			await vor(100);
+			void gesehen([baumarkt], { zeigen: HAKEN_MS });
+			expect(aufrufe).toHaveLength(1);
+		});
+
+		test('eine andere Seite mit anderen Zeilen ist kein Nachrücken', async () => {
+			offen(stadtwerke, verein);
+			await vor(1000);
+			neu(baumarkt, verein);
+			gezeigt = nachruecken();
+			await vor(20);
+			void gesehen([verein], { zeigen: HAKEN_MS });
+			expect(aufrufe).toHaveLength(1);
 		});
 
 		test('am Ende der Seite auch keiner darüber: Wird sie kürzer, kommt dort alles nach unten', async () => {
@@ -279,6 +435,7 @@ describe('Doppelt getippt', () => {
 
 		test('ebenso nach dem Wischen', async () => {
 			antwortet = { nach: 20, mit: { type: 'success' } };
+			kit.laden = () => new Promise((r) => setTimeout(r, 2000)) as unknown as void;
 			offen(stadtwerke, verein);
 			void erledigen(stadtwerke);
 			await vor(100);
@@ -292,7 +449,7 @@ describe('Doppelt getippt', () => {
 			offen(stadtwerke, verein, baumarkt);
 			void erledigen(stadtwerke, { zeigen: HAKEN_MS });
 			void erledigen(baumarkt, { zeigen: HAKEN_MS });
-			await vor(HAKEN_MS + 100);
+			await vor(1000);
 			void erledigen(verein, { zeigen: HAKEN_MS });
 			expect(aufrufe.map((a) => a.felder.id)).toEqual(['97', '99']);
 		});

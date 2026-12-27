@@ -6,6 +6,7 @@
 	 */
 	import { enhance } from '$app/forms';
 	import { eingabe } from '#lib/eingabe';
+	import { befristen } from '#lib/frist';
 	import { am_netz, keine_verbindung } from '#lib/netz';
 	import Anmeldeseite from '#lib/components/Anmeldeseite.svelte';
 	import Feld from '#lib/components/Feld.svelte';
@@ -25,8 +26,10 @@
 		method="POST"
 		bind:this={formular}
 		use:eingabe
-		use:enhance={() => {
+		use:enhance={(e) => {
 			sendet = true;
+			// Kvit fragt bei Paperless nach, und das darf zehn Sekunden brauchen, manchmal zweimal.
+			befristen(e, 25_000);
 			return async ({ result, update }) => {
 				if (result.type === 'error' && am_netz(result.error)) keine_verbindung();
 				else await update({ reset: false });
