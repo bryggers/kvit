@@ -1,0 +1,331 @@
+# Änderungsverlauf
+
+## 0.5.0 – 2026-12-27
+
+- Kassenbons in den Vorrat: Ist Styr verbunden, liest Kvit, was auf einem Bon steht, und räumt es dort mit einem Tipp ein. Was nicht stimmt
+  oder neu ist, tippt man an, Styr merkt es sich für jeden Bon aus dem Laden. „Rückgängig“ nimmt alles zurück.
+- Verbunden wird unter Einstellungen › Verbindungen › Styr. Dort lässt sich auch einschalten, dass Kvit Bekanntes gleich einräumt.
+- Das Bild eines Kassenbons geht dafür an die Claude-API. Ohne Verbindung zu Styr geschieht das nicht.
+- Ohne Absender in Paperless steht an einem Bon der Laden. Fand die Texterkennung keinen Betrag, kommt er vom Bon.
+
+**Beim Update:** eine Migration (`0004`), eine Tabelle.
+
+## 0.4.2 – 2026-12-27
+
+- Wer die Seite wechselte, während Kvit nachlud, ließ es noch einmal nach der Seite fragen, die er gerade verließ. Jetzt wartet es,
+  bis er da ist.
+
+## 0.4.1 – 2026-12-27
+
+- Ging das Blatt mit den Einstellungen zu, während Kvit nachlud, etwa gleich nach dem Aufwachen, blieb dahinter der alte Stand
+  stehen, zum Beispiel „heute“ von gestern.
+- Reißt am iPad oder Mac in den Einstellungen die Verbindung gleich nach einer Änderung ab, bleibt die Seite stehen. Bisher lud sie
+  ganz neu.
+- Kommt die Verbindung zu Paperless zustande, während Kvit gerade fragt, ob es die Änderungen verwerfen soll, geht die Frage mit
+  dem Blatt zu. Bisher blieb sie allein stehen.
+- Lange Listen gehen etwas schneller auf.
+
+## 0.4.0 – 2026-12-26
+
+- Wo Paperless steht und mit welchem Token, lässt sich jetzt in der App ändern: Einstellungen › Verbindungen › Paperless. Bisher ging
+  das nur auf dem Server. Kvit sichert es erst, wenn Paperless damit antwortet und dort dieselben Dokumente liegen. Ändern kann es, wer
+  in Paperless Superuser ist.
+- Gilt der Token nicht mehr, steht das in den Einstellungen. Bisher hieß es auch dann „antwortet nicht“.
+
+**Beim Update:** eine Migration (`0003`), eine Tabelle. `PAPERLESS_URL` und `PAPERLESS_TOKEN` bleiben in der `.env`, damit fängt Kvit
+an. Was man dort später ändert, geht dem aus der App vor. Geht es zurück auf 0.3.8, vorher Adresse und Token aus der App in die `.env`
+schreiben: Die alte Fassung kennt nur die.
+
+## 0.3.8 – 2026-12-26
+
+- Kommt vor der Frist ein Bankfeiertag, sagt die erste Erinnerung, bis wann es noch reicht: „Bitte heute noch überweisen, danach ist
+  Feiertag.“ Bisher stand dort „Noch 4 Tage Zeit“, obwohl die Bank danach zu hat.
+
+## 0.3.7 – 2026-12-26
+
+- Nach neunzig Tagen gilt etwas von selbst als gesehen. Bisher blieb für immer in „Neu“, was jemand nie abhakt, meist bei dem, dessen
+  Rechnungen die andere Person bezahlt. Zu Überweisendes steht weiter in „Offen“. In Paperless geht dabei wie bei jedem Haken das
+  Eingangs-Tag weg. Wer etwas dort zurücklegt oder den Haken zurücknimmt, hat es wieder neunzig Tage lang. Was Kvit nicht lesen konnte
+  („Bitte ansehen“), bleibt stehen, bis es jemand ansieht. Tage, an denen Kvit stand, zählen nicht mit.
+
+**Beim Update:** eine Migration (`0002`), eine Spalte. Die neunzig Tage beginnen damit für alles neu.
+
+## 0.3.6 – 2026-12-25
+
+- Wer sich mit seinem Konto aus Paperless anmeldet, hat dort jetzt so hohe Felder wie überall sonst in Kvit.
+
+## 0.3.5 – 2026-12-25
+
+- „Erledigt“ hört nicht mehr nach hundert auf, ältere kommen beim Rollen nach.
+- Die Ablage bleibt, wo sie war, auch wenn man kurz in einen anderen Bereich schaut, und beim schnellen Rollen ist der nächste Teil
+  schon da.
+- Ein langes Dokument zeigt alle Seiten, nicht nur die ersten dreißig.
+
+## 0.3.4 – 2026-12-25
+
+- Ein zweiter Tipp auf „Rückgängig“ öffnet nicht mehr, was darunter liegt.
+- Am iPad ist die Zahl am ausgewählten Bereich wieder zu lesen, sie stand grau auf der Farbe. Unter kleinen Blättern ist kein leerer
+  Streifen mehr, und in der schmalen Leiste steht der Vorname statt eines abgeschnittenen Namens.
+
+## 0.3.3 – 2026-12-25
+
+- Mit VoiceOver ist jetzt auch zu hören, was Kvit bei offenem Blatt ansagt. Bisher ging es verloren.
+
+## 0.3.2 – 2026-12-25
+
+- Liegen vor der Frist Bankfeiertage, erinnert Kvit früher an die Überweisung: an eine Rechnung zum 4. Januar am 31. Dezember statt
+  an Neujahr. So ist das Geld noch rechtzeitig da.
+- Liegt ein Datum mehr als etwa zehn Monate zurück oder voraus, steht das Jahr dabei: unter „Erledigt“, in den Treffern der Suche, bei
+  Fristen und am Beleg. Vorher stand der 29. Dezember 2025 dort wie der von diesem Jahr.
+- „Bitte bis 8. Januar“ ohne Jahr, im Dezember geschrieben: Liest die KI dabei das falsche Jahr, nimmt Kvit den nächsten 8. Januar.
+  Vorher fiel die Frist weg.
+- Blätter laufen beim Öffnen an, statt loszuspringen. Auf kleinen Schirmen kam ein langes Blatt manchmal leer herein und füllte sich
+  erst, als es stand.
+- Beim Seitenwechsel wird der Text dicht über der Leiste nicht mehr kurz scharf. Wer aus den Einstellungen auf eine Seite geht und
+  zurück, sieht eine Bewegung statt zwei.
+- Kommt das Bild eines Belegs etwas später, blendet es ein. Vorher sprang es hinein.
+
+## 0.3.1 – 2026-12-25
+
+- Absender werden nicht mehr mitten im Wort getrennt, wenn das Wort in die nächste Zeile passt: „Tierversicherung / Weser“ statt
+  „Tierversicherung We- / ser“.
+- War das Netz nur eine Sekunde weg, blieb in Chrome und auf Android ein Tipp manchmal bis zu zwanzig Sekunden ohne Wirkung. Safari
+  und das iPhone waren nicht betroffen.
+- Nach einem Seitenwechsel wird der Text dicht über der Leiste weich unscharf, statt auf einmal umzuspringen.
+- Der Hinweis unten sitzt ohne „Rückgängig“ gerade in seiner Kapsel und hebt sich im Dunkeln von einem offenen Blatt ab.
+
+## 0.3.0 – 2026-12-25
+
+**Kvit sieht aus und bewegt sich wie eine App von iOS 27**
+
+- Karten sind runder, Trennlinien enden vor dem Rand, Überschriften, Schalter und Umschalter haben die Maße von iOS.
+- Tippt man auf den Ausschnitt, fährt er in die ganze Seite auf und beim Schließen wieder zurück.
+- Die angetippte Zeile bleibt grau, bis der Beleg da ist, und blendet beim Zurückkommen aus. Dauert ein Wechsel länger als
+  0,8 Sekunden, dreht sich oben ein Kringel.
+- Jeder Bereich merkt sich zehn Minuten lang, wo man war. Noch ein Tipp auf ihn führt an seinen Anfang.
+- Lange Absender brechen um, statt abgeschnitten zu werden.
+- „Betrag“ und „Absender“ öffnen gleich mit Tastatur, das Alte ist markiert. „Sichern“ ist grau, solange nichts geändert ist.
+- Dieselbe Sache heißt überall gleich: „Erneut versuchen“, „Keine Verbindung zu Kvit.“, „Dieses Dokument gibt es nicht mehr.“ Zahl und
+  Einheit bleiben in einer Zeile, und kein Absatz endet mit einem einzelnen Wort.
+- Ist ein Beleg offen und man sieht kurz woanders nach, bleibt ein schon abgebrochenes Nachladen nicht mehr im Weg.
+
+## 0.2.1 – 2026-12-25
+
+**Haken**
+
+- Ein Haken geht nicht mehr verloren. Wer „Überwiesen“ antippte und in der nächsten halben Sekunde woandershin, sah den
+  Haken, aber gesichert war nichts. Jetzt geht der Auftrag mit dem Tipp hinaus, und Fehler und „Rückgängig“ kommen auch
+  auf der nächsten Seite noch an. Kommt acht Sekunden lang keine Antwort, sagt Kvit es und sieht nach.
+- „Rückgängig“ nimmt nur den eigenen Haken zurück. Hatte inzwischen die andere Person überwiesen, verschwand bisher ihrer,
+  und die Rechnung stand wieder unter „Offen“.
+- Kommt am iPad oder Mac ein anderer Beleg, während man „Überwiesen“ gedrückt hält, hakt das Loslassen nicht mehr den ab.
+- Nach dem Abhaken am Beleg steht sofort da, dass überwiesen ist, und der GiroCode ist zu. Bei schlechtem Empfang blieb er
+  offen, bis frische Daten kamen. Ebenso die Summe über „Offen“.
+- Wer beim Start schon tippt, hat getippt. Bisher ging alles verloren, bis die App geladen war.
+- Öffnen beide denselben GiroCode, sehen es beide. Wer als Zweites kam, las „ist auch gerade dran“ bisher nur einen
+  Augenblick lang, und beide hätten zahlen können.
+- Solange unklar ist, ob ein Haken ankam, bleibt der GiroCode zu.
+
+**Ohne Netz bleibt Kvit stehen**
+
+- Tippte man ohne Netz auf einen anderen Bereich, wich bisher die ganze App einer leeren Seite „Keine Verbindung“, ohne
+  Leiste und ohne Weg zurück. Jetzt steht da, was dort zuletzt stand, mit der Uhrzeit dazu. War man dort noch nicht oder
+  hat sich seitdem etwas geändert, bleibt Kvit, wo es ist, und sagt warum.
+- Eben aufgewacht ist das Netz oft ein, zwei Sekunden später da. So lange versucht es Kvit, und der Tipp gilt.
+
+**VoiceOver.** Zu sehen ist kein Unterschied.
+
+- Wer einen Beleg abhakt, hört, was daraus wurde, und steht danach auf dem nächsten. Bisher begann VoiceOver wieder oben
+  auf der Seite. Nach „Rückgängig“ steht man wieder auf dem Beleg.
+- Zu hören ist jetzt auch, dass jemand anderes gerade dran ist oder schon überwiesen hat, und wenn unklar ist, ob ein
+  Haken ankam.
+- Der Kreis heißt „Als überwiesen abhaken“. „Überwiesen“ klang, als wäre es das schon.
+- Jede Seite beginnt mit ihrem Titel, nicht mit der Leiste unten. „Heute, 6 Dokumente“ ist ein Satz.
+- Neu laden geht auch ohne Ziehen: Am Ende der Seite findet VoiceOver „Aktualisieren“.
+
+**Bedienung**
+
+- Bedient sich am iPhone wie eine App von iOS, am Aussehen ändert sich nichts. Blätter und Zeilen folgen dem Finger, federn
+  und lassen sich mitten in der Bewegung greifen. Zurückwischen bei offenem Blatt schließt nur das Blatt. Die Leiste unten
+  bleibt beim Seitenwechsel stehen. Abhaken ist wieder zu spüren, seit iOS 26.5 war es stumm.
+- Zeilen gleiten in „Neu“ und „Offen“, statt zu springen. Tipps auf eine Zeile, die gerade nachrückt, zählen nicht.
+- Das Profilbild steht wieder über den Einstellungen und schließt sie. Es war hinter dem Blatt verschwunden.
+- Bei großer Schrift, quer und mit „Kontrast erhöhen“ ist wieder alles zu lesen und zu treffen.
+
+**Frische Daten**
+
+- Fällt das Netz beim Nachladen aus, bleibt die Seite stehen, statt „Keine Verbindung“ zu weichen, samt dem, was in einem
+  Blatt schon getippt war.
+- Was die andere Person tut, während eine Seite noch lädt, fehlt danach nicht mehr.
+- Im Hintergrund ruht die Verbindung, beim Aufwachen ist der Stand schneller da.
+- Nach einem Update holt sich eine offene App die neue Fassung beim nächsten Tipp selbst. Bisher blieb die alte, bis jemand
+  sie wegwischte.
+- Bekommt ein Dokument einen ganz neuen Absender, steht er in der Ablage sofort da. Bisher hieß es bis zu fünf Minuten lang
+  „Ohne Absender“.
+
+## 0.2.0 – 2026-12-25
+
+Kvit läuft jetzt auch in anderen Haushalten, ohne dass jemand am Code dreht. Wer es schon hatte, merkt
+davon nichts: gleiche Anmeldung, gleiche Knöpfe, gleiche Felder, keine Migration.
+
+**Anmelden**
+
+- Ohne OpenID Connect gilt das Konto aus Paperless, auch mit zweitem Faktor. Nach fünf falschen
+  Versuchen ist Pause. Wer in Paperless gesperrt wird, ist nach wenigen Minuten auch hier draußen.
+- Wechselt ein Haushalt den Weg, enden die alten Sitzungen beim Start. Die Haken bleiben.
+- Ist OpenID Connect nur halb eingerichtet, startet Kvit nicht und sagt, was fehlt.
+
+**Fremde Bestände**
+
+- Die Ablage zeigt die Dokumenttypen, die es in Paperless gibt, auch auf Englisch. Bisher passten die
+  Knöpfe nur zu festen Namen und führten sonst ins Leere.
+- Vertrauliches erkennt Kvit auch als Gehaltsabrechnung, Bezügemitteilung oder Payslip, ebenso einen
+  Typ, dessen Namen es nicht lesen darf. `KI_OHNE` ergänzt das jetzt, statt es zu ersetzen: Wer
+  „Arztbrief“ einträgt, gibt damit nicht mehr den Lohn frei.
+- Eine Summe im Titel einer Lohnabrechnung steht nicht mehr in der Liste und nicht in der Mitteilung.
+- Zusatzfelder lassen sich umbenennen oder weglassen (`FELD_BETRAG`, `FELD_FAELLIG`,
+  `FELD_ERLEDIGT`). Ein gleichnamiges Feld von anderer Art lässt Kvit in Ruhe.
+- IBANs aus allen 44 Ländern im SEPA-Raum, bisher aus 18. Beträge auch in Schweizer Schreibweise
+  („CHF 1'234.50“).
+- Textdateien und anderes, wovon Paperless keine PDF-Fassung hat, zeigen seine Miniatur. Bisher blieb
+  das Bild leer.
+- Ist Paperless zu alt, sagt Kvit das, statt nur „406“ zu melden.
+
+**Betrieb**
+
+- `docker/`: eine Compose-Datei mit Datenbank, ein Beispiel für Tailscale, eine Sicherung.
+- `/metrics` für Prometheus, mit `METRIK_SCHLUESSEL`.
+
+## 0.1.5 – 2026-12-24
+
+- Ein Tipp auf eine Mitteilung öffnet am iPhone und iPad jetzt den Beleg, auch wenn Kvit schon
+  läuft. Bisher kam es dann nur nach vorn und zeigte, was zuletzt offen war
+  ([WebKit 268797](https://bugs.webkit.org/show_bug.cgi?id=268797)). Ab iOS 18.4, und erst, wenn
+  Kvit am iPhone einmal ganz geschlossen und neu geöffnet wurde.
+- Lag Kvit stundenlang im Hintergrund, lässt iOS das Ziel manchmal trotzdem fallen. Dann steht
+  unten „Zuletzt gemeldet: …“ mit „Ansehen“. Was schon abgehakt ist, bietet Kvit nicht mehr an.
+- Kommt zu einem Beleg etwas Neues, geht die ältere Mitteilung weg. iOS ließ „Bitte überweisen“
+  neben „hat überwiesen“ liegen.
+
+## 0.1.4 – 2026-12-24
+
+- Die Leiste unten sitzt am iPhone fest in der Mitte. In Hus, das dieselbe hat, lag einmal ihre linke Hälfte neben dem
+  Schirm: Safari hatte die Verschiebung, mit der sie zentriert war, doppelt gerechnet. Jetzt kommt sie ohne aus.
+
+## 0.1.3 – 2026-12-24
+
+- „Paperless“ am Beleg öffnet vom Home-Bildschirm aus Safari statt eines Fensters innerhalb
+  von Kvit, in dem man nicht angemeldet war. Ab iOS 17, im Browser ändert sich nichts.
+
+## 0.1.2 – 2026-12-24
+
+Ein Durchgang nur gegen Fehler, mit Tests zu jedem Punkt.
+
+**Rechnungen, die still aus „Offen“ verschwanden**
+
+- Las man eine doppelte Rechnung noch einmal oder löschte das Original in Paperless, hielten
+  sich beide für die Kopie, und keine stand mehr da.
+- Monatsrechnungen mit gleichem Betrag und immer derselben Kundennummer, etwa von der
+  Musikschule, galten ab dem zweiten Monat als Kopie. Als Kopie gilt jetzt nur noch, was
+  weniger als eine Woche auseinanderliegt.
+- „Noch einmal lesen“ rechnete mit heute statt mit dem Tag, an dem der Beleg kam. Eine
+  Rechnung mit langem Zahlungsziel galt damit als alt und fiel heraus.
+- Was jemand berichtigte oder unter „Offen“ stellte, während Kvit noch las, war danach weg.
+- War die Claude-API länger als zehn Minuten gestört oder das Guthaben leer, blieb die
+  Rechnung für immer ungelesen. Jetzt versucht Kvit es bis zu zwei Wochen lang wieder.
+- Eine alte Rechnung, deren Frist noch kommt, steht jetzt unter „Offen“, auch wenn Paperless ein
+  falsches Belegdatum fand.
+- Was jemand selbst unter „Offen“ gestellt hat, nahm „Noch einmal lesen“ dort wieder weg. Jetzt
+  bleibt es, und nur ein sicherer Fund ändert noch etwas.
+- Zwei Vereine mit demselben Betrag und demselben Zweck („Beitrag 2027“) galten als eine
+  Rechnung.
+- „Sollten Sie bereits bezahlt haben …“, der übliche Satz in Mahnungen, galt als bezahlt.
+- Gehörte das Original in Paperless plötzlich nur noch einer Person, sah die andere die Rechnung
+  nicht mehr. Jetzt rückt die Kopie nach, und eine Rechnung ist nie die Kopie einer Mahnung.
+
+**Doppelt zahlen**
+
+- Wer einen Scan abhakte, ehe er gemeldet war, bekam danach trotzdem „Bitte überweisen“, und
+  die andere Person auch.
+- „Noch einmal lesen“ öffnete eine bezahlte Rechnung wieder.
+- Eine Mahnung sagt jetzt, ob die Rechnung noch offen ist oder wer sie wann abgehakt hat.
+  Vorher hieß es nur „Liegt schon vor“.
+- „Bitte überweisen“ geht nur noch hinaus, wenn es in dem Moment noch stimmt. Hatte jemand
+  Sekunden vorher abgehakt, kam es bisher trotzdem.
+
+**Beträge und Bankverbindung**
+
+- Aus „53,1“ wurden beim Berichtigen 531,00 €. Jetzt 53,10 €, und was mehrdeutig ist, lehnt
+  Kvit ab.
+- Ein berichtigter Betrag konnte in Paperless vom alten wieder überschrieben werden.
+- Eine BIC, die nicht auf dem Beleg steht, kommt nicht mehr in den GiroCode, und die IBAN des
+  Kunden springt nicht für die der Firma ein.
+
+**Zu zweit und mit Paperless**
+
+- Abhaken genau während des Abgleichs ging verloren, oder das Dokument galt auch für die
+  andere Person als gesehen.
+- Der Posteingang in Paperless wurde nie leer, wenn die zweite Person später auf „Alles“
+  wechselte oder Paperless beim Abhaken gerade nicht antwortete. „Erledigt am“ kommt dann
+  ebenfalls nach.
+- Nahm jemand einen alten Beleg in Paperless für sich, sah ihn die andere Person hier weiter.
+- Ein Dokument, das Paperless nicht ausliefert, hielt alle anderen auf, auch ihre
+  Mitteilungen. Eine Aufgabe, die dort hängen blieb, hielt alle Scans zurück.
+
+**Der richtige Beleg**
+
+- „Rückgängig“ und „Sichern“ trafen den Beleg, der gerade zu sehen war, nicht den, bei dem man
+  getippt hatte. Wer nach „Überwiesen“ weiterging und dann „Rückgängig“ tippte, machte einen
+  anderen, schon bezahlten wieder auf, und ein getippter Betrag landete beim falschen.
+- Ruhte der Daumen auf einer Zeile und tippte ein zweiter Finger woanders, galt sie als
+  überwiesen. Bricht das iPhone eine Wischgeste ab, löst sie nichts mehr aus.
+
+**Mitteilungen**
+
+- Riss die Verbindung zum Push-Dienst mitten in seiner Antwort ab, wartete Kvit für immer: Bis
+  zum Neustart kam kein Dokument mehr an. Jetzt gilt er nach acht Sekunden als verstummt.
+- Bei einer kurzen Störung dort versucht Kvit es gleich noch einmal.
+- Stellte jemand eine Rechnung am selben Tag selbst unter „Offen“, fiel ihre erste Erinnerung aus.
+- Der Schalter steht nur auf „an“, wenn Kvit dieses Gerät wirklich kennt. Hat der Push-Dienst es
+  abgemeldet, meldet Einschalten es neu an.
+
+**Am Bildschirm**
+
+- Fehlt das Netz, bleibt der Beleg samt IBAN stehen, statt „Keine Verbindung“ oder „Bad Gateway“
+  zu weichen. Kommt ein Tipp nicht an, springt der Haken zurück und Kvit sagt es, auch wenn das
+  VPN aus ist.
+- Nach einem Neustart oder Funkloch verbindet sich die offene Seite selbst wieder, statt still zu
+  veralten.
+- Lange Namen brechen um. Vorher schoben sie auf iPad und Mac IBAN und GiroCode aus dem Bild.
+- Fotos statt PDFs waren verzerrt, und bei Kassenbons stand „Überwiesen“ weit unter dem
+  Bildschirm. Wer viele Belege schnell nacheinander ansah, bekam Fehler statt Bilder.
+- Die Ablage ließ nach einer Live-Meldung Dokumente aus, endete nach einem Aussetzer zu früh und
+  sprang beim Zurückgehen an den Anfang. Wer dort tippte und gleich den Bereich wechselte, wurde
+  zurückgeholt.
+- Der GiroCode bleibt in der Größe, die der Standard erlaubt, auch bei vielen Umlauten. Ohne
+  Empfänger oder Betrag gibt es keinen.
+- Abmelden kam in Safari manchmal nicht an, die Mitteilungen waren trotzdem schon aus.
+- Eine Frist ließ sich auf dem iPhone nicht leeren.
+- „Paperless antwortet nicht“ verschwindet, sobald es wieder antwortet.
+- „Offen“ zählt Rechnungen in fremder Währung und ohne Betrag richtig. In Erinnerungen bleiben
+  Hauptwörter groß.
+- Der Beleg steht auch da, wenn Paperless gerade nicht antwortet.
+
+**Betrieb**
+
+- **Migration 0001** ergänzt eine Spalte (`von_hand`). Die Fassung davor läuft auch damit.
+- `PAPERLESS_TOKEN_DATEI` und `ANTHROPIC_API_KEY_DATEI` für Geheimnisse aus Dateien. Mit
+  `PAPERLESS_NUR_LESEN` bleiben Haken stehen.
+
+## 0.1.1
+
+- Belege von vor Kvit: Die Seite des Belegs nimmt den Betrag wie die Liste aus dem Feld
+  „Betrag“ in Paperless. Vorher sah sie nur in den Titel und zeigte sonst „fehlt“.
+- Beträge in Dollar, Pfund und anderen Währungen im Titel werden erkannt. Vorher fielen sie weg,
+  auch aus der zweiten Zeile.
+- Gibt es bei einem alten Beleg keinen Betrag, etwa bei einem Brief, bleibt die Zeile weg.
+
+## 0.1.0 – 2026-12-23
+
+Erste Fassung: Neu, Offen, Ablage, Beleg mit Fundstellen, GiroCode, Mitteilungen für zwei
+Personen, Erinnerungen, Berichtigen.

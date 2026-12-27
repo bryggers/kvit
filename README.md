@@ -1,0 +1,126 @@
+<p align="center">
+  <img src="docs/bilder/symbol-rund.svg" width="88" alt="Kvit-Symbol">
+</p>
+
+<h1 align="center">Kvit</h1>
+
+*Kvit* ist Dänisch und heißt quitt. Die App meldet jedes neue Dokument aus [Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) aufs Handy und merkt sich, was noch zu überweisen oder zu beantworten ist.
+Selbst überweist sie nichts, und Zugang zu einem Konto hat sie auch nicht.
+
+Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und die Oberfläche gibt es nur auf Deutsch.
+
+<table align="center">
+  <tr>
+    <td align="center" width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/neu-dunkel.png">
+        <img src="docs/bilder/neu-hell.png" width="150" alt="Neu: Dokumente von heute und gestern, bei dreien ist etwas zu tun">
+      </picture><br><b>Neu</b>
+    </td>
+    <td align="center" width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/offen-dunkel.png">
+        <img src="docs/bilder/offen-hell.png" width="150" alt="Offen nach Frist, an einer Rechnung ist Bo gerade dran">
+      </picture><br><b>Offen</b>
+    </td>
+    <td align="center" width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/beleg-dunkel.png">
+        <img src="docs/bilder/beleg-hell.png" width="150" alt="Ein Beleg: Ausschnitt mit gelb markierten Stellen, darunter IBAN, Betrag und Zweck zum Kopieren">
+      </picture><br><b>Beleg</b>
+    </td>
+    <td align="center" width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/ablage-dunkel.png">
+        <img src="docs/bilder/ablage-hell.png" width="150" alt="Ablage nach Monat mit Suche und Filter">
+      </picture><br><b>Ablage</b>
+    </td>
+  </tr>
+</table>
+
+## Der Schornsteinfeger war da
+
+1. Seine Rechnung kommt per Mail, und Paperless legt sie ab. Kurz darauf steht bei Anna und Bo auf dem Handy „Schornsteinfeger Voß: 68,40 €“, darunter „Kehrung. Bitte bis 18. Dezember überweisen.“
+2. Ein Tipp zeigt die Stellen auf der Rechnung, gelb markiert. Darunter stehen IBAN, Betrag und Zweck zum Kopieren. Wer lieber scannt, nimmt den GiroCode.
+3. Sobald Anna die IBAN kopiert, steht bei Bo unter **Offen** „Anna ist gerade dran“.
+4. Danach tippt sie auf „Überwiesen“, und auf Bos Handy steht „Anna hat überwiesen“.
+
+## Nach dem Einkauf
+
+<picture>
+  <source media="(max-width: 1011px) and (prefers-color-scheme: dark)" srcset="docs/bilder/bon-schmal-dunkel.png" width="620">
+  <source media="(max-width: 1011px)" srcset="docs/bilder/bon-schmal-hell.png" width="620">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/bon-dunkel.png">
+  <img src="docs/bilder/bon-hell.png" width="250" align="right" alt="Ein Kassenbon in Kvit: Milch, Spaghetti, Tomaten, Eier und Hackfleisch mit Menge, bei den Möhren die Frage „Wie viel?“, darüber der Knopf „Einräumen“">
+</picture>
+
+Läuft daneben [Styr](https://github.com/sty-re/styr), die App für Einkaufsliste und Vorrat, räumt Kvit dort ein, was auf dem Kassenbon steht.
+
+1. Anna scannt den Bon wie jeden anderen Beleg. Ein paar Minuten später steht auf dem Handy „NordKauf: 30,59&nbsp;€“, darunter „Einkauf. 5 Sachen zum Einräumen.“
+2. Ein Tipp zeigt, was Kvit gelesen hat: „Spaghetti, 1000&nbsp;g“, klein darunter „2&nbsp;×&nbsp;NK SPAGHETTI 500G“, wie es gedruckt ist. Was nicht stimmt, tippt man an.
+3. Bei den Möhren fragt es „Wie viel?“, denn auf dem Bon stehen Kilo, und im Vorrat zählt man sie in Stück.
+4. Noch ein Tipp auf „Einräumen“, und der Einkauf steht in Styr im Vorrat. Von der Einkaufsliste ist er auch weg.
+
+Beim nächsten Bon aus dem Laden weiß Styr das alles noch. Wer mag, lässt Kvit Bekanntes dann gleich selbst einräumen. Blumen und Brötchen bleiben draußen: In den Vorrat kommt nur, was er schon führt oder was man selbst dazunimmt. Preise bekommt Styr nicht.<br clear="right">
+
+## Und sonst
+
+- Die erste Person bekommt jedes Dokument gemeldet, auch Abgebuchtes und Bezahltes. Alle weiteren nur, wenn etwas zu überweisen oder zu beantworten ist. Umstellen kann das jede Person selbst.
+- Briefe mit Frist stehen genauso unter **Offen**, etwa die Anmeldung für den Ganztag.
+- Kvit erinnert drei Tage vor der Frist (über Feiertage früher, damit die Überweisung noch ankommt), am Tag davor und wenn sie vorbei ist. Ohne Frist meldet es sich nach zehn Tagen noch einmal.
+- Kommt dieselbe Rechnung per Mail und mit der Post, steht sie nur einmal unter **Offen**. Eine Mahnung ordnet Kvit der Rechnung zu, solange keine Gebühr dazukommt.
+- Hat ein Absender eine andere IBAN als früher, sagt Kvit das dazu.
+- Ist unklar, ob oder wie viel zu zahlen ist, heißt es „Bitte ansehen“. Unter **Offen** stellt man so einen Beleg selbst.
+- Absender, Art, Datum, Betrag und Frist kann man antippen und berichtigen. Kvit ändert sie auch in Paperless.
+- Wer zwanzig Briefe auf einmal scannt, bekommt eine einzige Mitteilung.
+- Gehört ein Dokument in Paperless einer Person, sieht es auch in Kvit nur sie. Lohnabrechnungen stehen nie mit Betrag da.
+- Auf breiten Schirmen, etwa am Mac, stehen Liste, Original und Überweisung nebeneinander.
+
+## Was man braucht
+
+| Nötig | Wofür |
+|---|---|
+| [Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) ab 3.1 | dort liegen die Dokumente. Kvit braucht ein Token mit vollem Zugriff, am einfachsten das eines Superusers |
+| Docker | Datenbank und Schlüssel bringt Kvit selbst mit |
+| HTTPS, etwa über Caddy, Traefik oder [Tailscale](docker/beispiele/tailscale/LIESMICH.md) | ohne gibt es keine Mitteilungen, das verlangen die Browser |
+
+| Freiwillig | Dann |
+|---|---|
+| Schlüssel für die [Claude-API](https://platform.claude.com) | liest Kvit Betrag, Frist und Bankverbindung. Ohne ihn steht an Rechnungen meist nur „Bitte ansehen“, und Fristen in Briefen fallen nicht auf |
+| [Styr](https://github.com/sty-re/styr), neuer als 0.2.0 | räumt Kvit dort Kassenbons in den Vorrat ([so verbindet man beide](docs/betrieb.md#kassenbons-in-den-vorrat-styr)). Auch das braucht den Schlüssel für die Claude-API |
+| Anmeldedienst mit OpenID Connect, etwa Authentik, Keycloak oder Pocket ID | meldet man sich darüber an, sonst mit dem Konto aus Paperless |
+
+Zum Lesen gehen Text, Titel und Absender an Anthropic. Ist Styr verbunden, geht von allem, was nach Kassenbon aussieht, auch das Bild hinaus, dazu die Namen der Lebensmittel aus Styr. Lohnabrechnungen bleiben im Haus, weitere Typen nennt man in `KI_OHNE`. Fehlt der Typ in Paperless, geht auch eine Lohnabrechnung hinaus.
+
+In Paperless füllt Kvit die Felder Betrag, Fällig am und Erledigt am, wenn nötig legt es sie an. Das Eingangs-Tag nimmt es weg, sobald alle abgehakt haben, die jedes Dokument gemeldet bekommen. Nach neunzig Tagen geschieht das von selbst, außer Kvit konnte es nicht lesen. Sonst ändert es dort nur, was man berichtigt.
+
+Eigene Dokumenttypen und Felder sind kein Problem: Kvit nimmt, was es in Paperless vorfindet, auch auf Englisch.
+
+## Installieren
+
+```sh
+git clone https://github.com/bryggers/kvit.git
+cd kvit/docker
+cp ../app/.env.example .env && chmod 600 .env   # ORIGIN, PAPERLESS_URL und PAPERLESS_TOKEN ausfüllen
+docker compose up -d --build
+```
+
+Danach die Adresse öffnen und sich mit dem Konto aus Paperless anmelden. Zu sehen ist alles, was dort niemandem gehört, dazu das Eigene.
+
+Was schon in Paperless liegt, meldet Kvit nicht nach. Nur was dort noch das Eingangs-Tag hat, liest es beim ersten Start und stellt es still unter **Neu**. Zum Ausprobieren gibt es `PAPERLESS_NUR_LESEN=an`, dann liest Kvit nur mit und ändert dort nichts.
+
+Für Mitteilungen muss Kvit auf dem iPhone auf dem Home-Bildschirm liegen, das will Apple so. Ins offene Internet gehört es nicht.
+
+## Anleitungen
+
+- [Einrichten, Anmeldung, Sicherung und Überwachung](docs/betrieb.md)
+- [Alle Einstellungen](app/.env.example)
+- [Aufbau](docs/architektur.md) und [Oberfläche](docs/oberflaeche.md)
+
+## Entwickeln
+
+Gebaut mit SvelteKit und PostgreSQL. Zum Entwickeln werden Datenbank, Paperless, Styr, Claude-API und Anmeldung nachgespielt. Wie das geht, steht in [CLAUDE.md](CLAUDE.md#entwickeln).
+
+## Lizenz
+
+[AGPL-3.0-or-later](LICENSE), dazu die [Lizenzen der Abhängigkeiten](docs/lizenzen.md).

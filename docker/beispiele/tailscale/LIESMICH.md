@@ -1,0 +1,113 @@
+# Kvit im Tailnet
+
+Kvit mit HTTPS, ohne Reverse-Proxy und ohne offenen Port: Ein
+Tailscale-Container meldet sich als eigener Knoten im Tailnet an, holt das
+Zertifikat und reicht die Anfragen an Kvit weiter. Kvit hängt an seinem
+Netz-Namensraum (`network_mode: service:kvit-ts`). Erreichbar ist es dann für
+alle Geräte im Tailnet unter `https://<TS_HOSTNAME>.<tailnet>.ts.net`, auch
+als App auf dem Home-Bildschirm mit Mitteilungen.
+
+| Container | Was |
+|---|---|
+| `kvit-ts` | Tailscale-Sidecar mit `tailscale serve` auf Port 443 |
+| `kvit` | Die Anwendung, Port 3000 im Namensraum des Sidecars |
+| `kvit-db` | PostgreSQL 18, kein Port nach außen |
+
+## Einrichten
+
+Auf einem Linux-Host mit Docker. In der Admin-Konsole von Tailscale müssen
+MagicDNS und HTTPS-Zertifikate eingeschaltet sein (unter „DNS“).
+
+```sh
+git clone https://github.com/bryggers/kvit.git
+cd kvit/docker/beispiele/tailscale
+cp serve.json.example serve.json
+cp env.example .env && chmod 600 .env   # TS_HOSTNAME, ORIGIN und PAPERLESS_… ausfüllen
+mkdir -p ts-state
+```
+
+Den Knoten einmal von Hand anmelden. So liegt kein Auth-Key im Klartext auf
+der Platte; die Anmelde-Adresse bleibt gültig, bis jemand sie öffnet:
+
+```sh
+docker run -d --name kvit-ts-init \
+  --device /dev/net/tun --cap-add NET_ADMIN --cap-add NET_RAW \
+  -v "$PWD/ts-state:/var/lib/tailscale" \
+  --entrypoint tailscaled tailscale/tailscale:latest \
+  --state=/var/lib/tailscale/tailscaled.state --socket=/var/run/tailscale/tailscaled.sock
+docker exec -d kvit-ts-init tailscale up --hostname=kvit --accept-dns=false
+docker exec    kvit-ts-init tailscale status   # zeigt die Anmelde-Adresse
+docker rm -f kvit-ts-init                      # erst nach der Anmeldung
+```
+
+`--hostname` muss zu `TS_HOSTNAME` passen. In der Admin-Konsole danach
+„Disable key expiry“ für den Knoten, sonst fällt er nach 180 Tagen aus dem
+Tailnet. Wer lieber einen Auth-Key nimmt, trägt `TS_AUTHKEY` in `.env` ein und
+lässt den Init-Container weg.
+
+Dann starten:
+
+```sh
+docker compose up -d --build
+curl -s https://kvit.tailnet-name.ts.net/gesundheit   # ok
+```
+
+In Kvit meldet man sich mit dem Konto aus Paperless an, oder über OpenID Connect,
+wenn das in `.env` steht ([docs/betrieb.md](../../../docs/betrieb.md#anmeldung)).
+
+Beim ersten Start legt der Datenbank-Dienst ein Passwort in
+`./geheim/db_passwort`, Kvit seine VAPID-Schlüssel in `./geheim/vapid.json`.
+`./geheim` gehört danach uid 1001 und Gruppe 70, `./postgres` uid 70. Kein
+`chown -R` über den Ordner: Gehört `./postgres` danach jemand anderem, nimmt
+Postgres keine neuen Verbindungen mehr an.
+
+## Paperless erreichen
+
+Läuft Paperless im selben Tailnet, genügt seine Adresse dort, sofern der Host
+Namen aus dem Tailnet auflöst. Läuft es auf demselben Host in einem eigenen
+Compose-Projekt, geht es ohne Umweg über Tailscale: sein Netz an `kvit-ts`
+hängen (nicht an `kvit`, das kein eigenes Netz hat). In
+[docker-compose.yml](docker-compose.yml) steht das auskommentiert.
+`PAPERLESS_URL` ist dann der Name seines Containers, etwa
+`http://paperless-webserver-1:8000`, und `PAPERLESS_LINK` die Adresse, unter der
+man es im Browser öffnet.
+
+## Aktualisieren
+
+```sh
+git pull
+docker compose up -d --build --no-deps kvit
+```
+
+`--no-deps` lässt den Sidecar in Ruhe. Migrationen laufen beim Start von Kvit.
+
+## Wenn der Sidecar neu startet
+
+Startet `kvit-ts` neu (Host-Neustart, Update), bleibt `kvit` im alten
+Namensraum hängen: Beide melden `Up`, Kvit ist trotzdem nicht erreichbar.
+`docker compose restart kvit` behebt das.
+[sidecar_waechter.sh](sidecar_waechter.sh) erledigt das per Cron alle fünf
+Minuten von selbst:
+
+```
+*/5 * * * * root /pfad/zu/sidecar_waechter.sh
+```
+
+## Sicherung
+
+Wie bei jeder Installation mit [docker/sicherung/](../../sicherung/), siehe
+[docs/betrieb.md](../../../docs/betrieb.md#sicherung):
+
+```
+10 3 * * * root KVIT_DIR=/pfad/zu/docker/beispiele/tailscale /pfad/zu/docker/sicherung/backup_run.sh
+```
+
+Zurückspielen in einem leeren Ordner, neben Compose-Datei, `serve.json` und der gesicherten `.env`. `geheim` ist
+hier ein Ordner, und die Datenbank heißt `kvit-db`:
+
+```sh
+sudo tar xzf geheim-….tar.gz
+docker compose up -d --wait kvit-db
+gunzip -c kvit-db-….sql.gz | docker compose exec -T kvit-db psql -q -U kvit -d kvit
+docker compose up -d
+```

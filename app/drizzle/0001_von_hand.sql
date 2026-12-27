@@ -1,0 +1,1 @@
+ALTER TABLE "dokument" ADD COLUMN "von_hand" boolean DEFAULT false NOT NULL;

@@ -1,0 +1,102 @@
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import { json, redirect } from '@sveltejs/kit';
+import { dev } from '$app/env';
+import { ANTHROPIC_API_KEY, KI_MODELL, PAPERLESS_NUR_LESEN, PAPERLESS_URL, SCHEIN_BENUTZER } from '$app/env/private';
+import { abgleich_wenn_faellig, alle_wenn_faellig } from '#lib/server/abgleich';
+import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
+import { SITZUNGS_COOKIE, benutzer_nach_namen, person_aufnehmen, sitzung_pruefen, sitzungs_cookie_setzen, sitzungs_hash } from '#lib/server/auth';
+import { db_schliessen } from '#lib/server/db';
+import { alle_stroeme_schliessen } from '#lib/server/live';
+import { alten_weg_schliessen } from '#lib/server/paperless_konto';
+import { log_schuetzen } from '#lib/server/protokoll';
+import { push_bereit } from '#lib/server/push';
+import { starten, stoppen } from '#lib/server/takt';
+import { paperless_zugang } from '#lib/server/zugang';
+
+let beenden_registriert = false;
+
+export const init: ServerInit = () => {
+	log_schuetzen();
+	// Wirft mit einer Anleitung, wenn niemand hineinkäme.
+	const { oidc } = anmeldung_konfig();
+	const anmeldung = dev && SCHEIN_BENUTZER ? 'ohne Anmeldung' : oidc ? `Anmeldung über ${oidc.name} (${oidc.issuer})` : 'Anmeldung mit dem Konto aus Paperless';
+	console.log(`Kvit: ${anmeldung}.`);
+	void paperless_zugang().then(
+		(z) => console.log(`Kvit: Paperless unter ${z.url}${z.url === PAPERLESS_URL ? '' : ', aus den Einstellungen'}${PAPERLESS_NUR_LESEN ? ', nur lesend' : ''}.`),
+		(f) => console.error('Kvit: Verbindung zu Paperless nicht gelesen:', (f as Error).message)
+	);
+	console.log(ANTHROPIC_API_KEY ? `Kvit: Belege liest ${KI_MODELL}.` : 'Kvit: Ohne ANTHROPIC_API_KEY gelten nur die festen Regeln.');
+	if (!push_bereit()) console.warn('Kvit: Keine Mitteilungen, es fehlt VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY oder VAPID_SUBJECT.');
+	void alten_weg_schliessen().catch((f) => console.error('[anmeldung] Alte Sitzungen nicht beendet:', (f as Error).message));
+	starten();
+	if (beenden_registriert) return;
+	beenden_registriert = true;
+	// Offene Ereignisströme sofort schließen, sonst wartet der Server beim Beenden 30 s auf sie.
+	process.on('SIGTERM', alle_stroeme_schliessen);
+	process.on('SIGINT', alle_stroeme_schliessen);
+	process.on('sveltekit:shutdown', () => {
+		stoppen();
+		void db_schliessen().catch((f) => console.error('Kvit: Fehler beim Beenden:', f));
+	});
+};
+
+/** Wege, die ohne Anmeldung erreichbar sein müssen. */
+const offen = [
+	'/anmelden',
+	'/abmelden',
+	'/abgemeldet',
+	'/gesundheit',
+	// Prüft selbst, wer fragt (METRIK_SCHLUESSEL).
+	'/metrics',
+	'/manifest.webmanifest',
+	// SvelteKit liefert den Service Worker unter diesem Namen aus. Er darf
+	// nicht in den Login umgeleitet werden, sonst gibt es keine Mitteilungen.
+	'/service-worker.js'
+];
+
+const unter = (pfad: string, wurzel: string) => pfad === wurzel || pfad.startsWith(`${wurzel}/`);
+
+/** Niemand rahmt Kvit ein, um einen Tipp auf „Überwiesen“ zu stehlen, und wohin ein Link führt, verrät nicht, von welchem Beleg er kam. */
+const SCHUTZ = { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
+
+export const handle: Handle = async ({ event, resolve }) => {
+	const pfad = event.url.pathname;
+	const sitzungs_id = event.cookies.get(SITZUNGS_COOKIE);
+	if (dev && SCHEIN_BENUTZER) {
+		// Nur in `npm run dev`: angemeldet ohne Anmeldung. Im gebauten Server ist `dev` falsch, dort greift das nie.
+		event.locals.benutzer =
+			(await benutzer_nach_namen(SCHEIN_BENUTZER)) ??
+			(await person_aufnehmen({
+				sub: `schein:${SCHEIN_BENUTZER}`,
+				benutzername: SCHEIN_BENUTZER,
+				anzeigename: SCHEIN_BENUTZER.charAt(0).toUpperCase() + SCHEIN_BENUTZER.slice(1),
+				email: null,
+				bild_url: null
+			}));
+	} else if (sitzungs_id) {
+		const ergebnis = await sitzung_pruefen(sitzungs_id);
+		if (ergebnis) {
+			event.locals.benutzer = ergebnis.benutzer;
+			event.locals.sitzung = sitzungs_hash(sitzungs_id);
+			// Name und Bild vom Anbieter, einmal am Tag im Hintergrund.
+			abgleich_wenn_faellig(ergebnis.benutzer);
+			alle_wenn_faellig();
+			// Rollierende Verlängerung: Wer die App benutzt, bleibt drin.
+			if (ergebnis.verlaengert_bis) sitzungs_cookie_setzen(event.cookies, event.url, sitzungs_id);
+		} else {
+			event.cookies.delete(SITZUNGS_COOKIE, { path: '/' });
+		}
+	}
+
+	if (!event.locals.benutzer && !offen.some((o) => unter(pfad, o))) {
+		// Datenwege der Seiten bekommen 401 statt einer Umleitung.
+		if (pfad === '/live' || unter(pfad, '/push') || event.request.headers.get('x-sveltekit-action')) {
+			return json({ fehler: 'Nicht angemeldet.' }, { status: 401 });
+		}
+		redirect(303, `/anmelden?weiter=${encodeURIComponent(pfad + event.url.search)}`);
+	}
+
+	const antwort = await resolve(event);
+	for (const [k, w] of Object.entries(SCHUTZ)) if (!antwort.headers.has(k)) antwort.headers.set(k, w);
+	return antwort;
+};

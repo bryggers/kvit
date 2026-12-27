@@ -1,0 +1,1610 @@
+/*
+ * Kvit – Gestaltungsgrundlage
+ *
+ * Begruendung und Nachweise: ../../docs/oberflaeche.md
+ * Kurz: Akzent Graphit, Groessen nach den Human Interface Guidelines (HIG),
+ * Dynamic Type ueber `font: -apple-system-body`, nur auf iOS und iPadOS.
+ *
+ * Regel aus color.md > Best practices: "Make sure all your app's colors
+ * work well in light, dark, and increased contrast contexts."
+ * Jede Farbe hat deshalb eine helle und eine dunkle Fassung.
+ */
+
+:root {
+	/* --- Flaechen (hell) ------------------------------------------- */
+	--flaeche-tief: #f2f2f7; /* Seitenhintergrund, gruppierte Listen */
+	--flaeche: #ffffff; /* Karten, Listenzeilen */
+	--flaeche-hoch: #ffffff; /* Sheets, Popover – vorn liegend */
+	--flaeche-gedrueckt: #e5e5ea; /* Zeile unter dem Finger */
+
+	/* --- Schrift (hell) --------------------------------------------- */
+	--text: #1c1c1e; /* 16.1:1 auf --flaeche */
+	/* 4,5:1 auch auf den grauen Flaechen (--ruhend, --seitengrund,
+	   --flaeche-gedrueckt); #6c6c70 haette dort nur 4,32:1. */
+	--text-zweit: #66666a; /* 5.7:1 auf --flaeche, 5.1:1 auf --flaeche-tief */
+	--text-dritt: #8e8e93; /* 3.5:1 – nur ab 18px oder fett */
+	--text-auf-akzent: #ffffff; /* 11.6:1 auf --akzent */
+
+	/* --- Linien ------------------------------------------------------ */
+	--linie: #d1d1d6;
+	--linie-stark: #c6c6c8;
+
+	/* --- Ruhende Bedienelemente -------------------------------------- */
+	/* Ein deaktivierter Knopf wird grau, nicht blass-blau. Ein blasser
+	   Akzent sieht nach defektem Knopf aus statt nach "noch nichts zu
+	   tun" – und der Kontrast reicht fuer das Symbol nicht. */
+	--ruhend: #e9e9ee;
+	--ruhend-inhalt: #8e8e93;
+
+	/* --- Akzent: Stempeltinte ------------------------------------------ */
+	/* Farbe tragen sonst nur Dinge, bei denen etwas zu tun ist. */
+	--akzent: #4a42b0; /* 7.9:1 auf weiss, 7.1:1 auf --flaeche-tief */
+	--akzent-leise: #e9e8f7; /* Flaeche hinter aktiven Elementen, Akzent darauf 6.5:1 */
+	/* Die eine kraeftige Flaeche je Ansicht: Hauptknopf, Haken, gewaehlter
+	   Eintrag der Seitenleiste. Auch im Dunkeln die gesaettigte Fassung;
+	   der helle Akzent leuchtet dort als Flaeche zu grell. */
+	--akzent-voll: #4a42b0;
+	--text-auf-voll: #ffffff;
+
+	/* --- Signale ----------------------------------------------------- */
+	/* Nie allein tragend. color.md > Inclusive color: "Avoid relying
+	   solely on color to differentiate between objects, indicate
+	   interactivity, or communicate essential information." */
+	--signal-gut: #17541f; /* 8.1:1 – in Ordnung */
+	--signal-knapp: #8a4200; /* 6.1:1 – Achtung */
+	--signal-leer: #9b1c1c; /* 7.5:1 – Fehler */
+	--signal-gut-flaeche: #2f9e44;
+	--signal-knapp-flaeche: #e57000;
+	--signal-leer-flaeche: #d13438;
+	/* Schrift auf den Flächen. Grau darauf wäre kaum lesbar. Knapp
+	   5.4:1, leer 4.9:1. */
+	--text-auf-knapp: #1c1c1e;
+	--text-auf-leer: #ffffff;
+	/* Grund zerstörender Aktionen (Wischen → Löschen), Schrift weiß:
+	   4.9:1. Gilt auch im Dunkeln – das hellere Rot der Signale trüge
+	   Weiß dort nur mit 2.8:1. */
+	--zerstoerend: #d13438;
+
+	/* --- Abstaende ---------------------------------------------------- */
+	/* Vierer-Raster. Der Seitenrand 16px entspricht dem iOS-Standard. */
+	--raum-1: 4px;
+	--raum-2: 8px;
+	--raum-3: 12px;
+	--raum-4: 16px;
+	--raum-5: 24px;
+	--raum-6: 32px;
+	--raum-7: 48px;
+	--seitenrand: 16px;
+	/* Oberer Rand der Seiten: unter der Statusleiste, mindestens 16 px
+	   (Seite, Seitenkopf, ZurueckLeiste). Ausnahme weiter unten. */
+	--rand-oben: max(var(--raum-4), env(safe-area-inset-top));
+
+	/* --- Radien -------------------------------------------------------- */
+	/* Nach iOS 27, in allen Apps gleich: Karten 26 px, auf der Seite wie im
+	   Blatt, Blätter 38 px. Eine einzelne Zeile (52 px) wird damit von selbst
+	   zur Kapsel. Was mit 8 px Abstand in einer Karte liegt, ist zu ihr
+	   konzentrisch (26 − 8). Klein sind nur Vorschaubilder und Symbolkästchen. */
+	--radius: 26px;
+	--radius-innen: 18px;
+	--radius-klein: 8px;
+	--radius-gross: 38px;
+	--radius-rund: 999px;
+	/* So hoch ist eine Zeile mindestens, ein Knopf über die ganze Breite auch. */
+	--zeile: 52px;
+
+	/* --- Schatten ------------------------------------------------------ */
+	--schatten-schwebend: 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.1);
+
+	/* --- Treffflaechen -------------------------------------------------- */
+	/* accessibility.md: Standard 44x44pt auf Mobilgeraeten. */
+	--treffflaeche: 44px;
+	--treffflaeche-eng: 28px;
+
+	/* --- Schrift --------------------------------------------------------- */
+	--schrift: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui,
+		sans-serif;
+	/* ui-rounded liefert auf Apple-Geraeten SF Pro Rounded, fuer grosse
+	   Zahlen (Messwert, Kacheln). */
+	--schrift-menge: ui-rounded, -apple-system, 'SF Pro Rounded', system-ui, sans-serif;
+
+	/* Grundschrift 17 px, der Standard aus typography.md. Auf iPhone und
+	   iPad ersetzt sie der @supports-Block unten durch Dynamic Type. Alle
+	   Groessen unten haengen daran. */
+	font: -apple-system-body;
+	font-family: var(--schrift);
+	font-size: 17px;
+
+	/* Apples Tabelle (typography.md › Dynamic Type) als Formel: Grundgröße
+	   plus fester Betrag, die Titel bei den großen Stufen gedämpft, Kleines
+	   nie unter 12 und 11 px. Feste Vielfache machten aus dem großen Titel
+	   bei „AX5“ 106 px, Apple nimmt 60. Die krummen Beträge treffen bei 17 px
+	   genau die Maße, mit denen alles gebaut ist. */
+	--gross-titel: min(1em + 17px, 0.667em + 24.7px);
+	--titel-1: min(1em + 11.05px, 0.8em + 15.6px);
+	--titel-2: calc(1em + 5.1px);
+	--titel-3: calc(1em + 3.06px);
+	--kopfzeile: 1em;
+	--koerper: 1em;
+	--hinweis: calc(1em - 1.02px);
+	--unterzeile: min(1em - 2.04px, 0.933em - 0.5px);
+	--fussnote: max(12px, min(1em - 4.08px, 0.833em - 0.2px));
+	--bildunterschrift: max(11px, min(1em - 5.1px, 0.833em - 1.2px));
+
+	color-scheme: light dark;
+	accent-color: var(--akzent);
+}
+
+/*
+ * Dynamic Type. Auf iOS und iPadOS liefert -apple-system-body die
+ * Textgroesse aus den Einstellungen (Standard „Gross“ = 17 pt). Nur
+ * hier, weil macOS-Safari mit demselben Wert 13 px liefert und Kvit am
+ * Mac kleiner wuerde. -webkit-touch-callout kennt
+ * nur WebKit auf iOS und iPadOS, auch in der Desktop-Ansicht am iPad.
+ */
+@supports (-webkit-touch-callout: none) {
+	:root {
+		font: -apple-system-body;
+		font-family: var(--schrift);
+	}
+}
+
+/*
+ * Dunkle Fassung. dark-mode.md > Best practices: "Avoid offering an
+ * app-specific appearance setting." Kvit folgt deshalb nur dem System.
+ * dark-mode.md > Text: "Soften the color of white backgrounds" – der
+ * Haupttext ist #F2F2F7, nicht reines Weiss.
+ */
+@media (prefers-color-scheme: dark) {
+	:root {
+		--flaeche-tief: #000000; /* base */
+		--flaeche: #1c1c1e; /* elevated */
+		--flaeche-hoch: #2c2c2e;
+		--flaeche-gedrueckt: #3a3a3c;
+
+		--text: #f2f2f7; /* 15.0:1 auf --flaeche */
+		--text-zweit: #98989f; /* 5.9:1 auf --flaeche */
+		--text-dritt: #8e8e93; /* 5.2:1 */
+		--text-auf-akzent: #1c1c1e; /* 12.6:1 auf --akzent */
+
+		--linie: #38383a;
+		--linie-stark: #48484a;
+
+		/* Helles Graphit. Als Flaeche ein mittleres Grau, sonst
+		   verschwaende die gefuellte Zeile neben --flaeche-gedrueckt. */
+		--akzent: #b3aef5; /* 8.4:1 auf --flaeche, 6.9:1 auf --flaeche-hoch */
+		--akzent-leise: #2b2946; /* Akzent darauf 6.9:1 */
+		--akzent-voll: #5a52c4; /* Weiss darauf 6.0:1 */
+
+		--ruhend: #2c2c2e;
+		--ruhend-inhalt: #8e8e93;
+
+		--signal-gut: #6fd97e;
+		--signal-knapp: #ffab4d;
+		--signal-leer: #ff6b6b;
+		/* Die Flaechen (Fuellstandsbalken) brauchen im Dunkeln mehr
+		   Helligkeit als auf Weiss, sonst verschwinden sie im Grund. */
+		--signal-gut-flaeche: #51cf66;
+		--signal-knapp-flaeche: #ff922b;
+		--signal-leer-flaeche: #ff6b6b;
+		--text-auf-knapp: #1c1c1e; /* 7.6:1 */
+		--text-auf-leer: #1c1c1e; /* 6.1:1 */
+
+		--schatten-schwebend: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
+	}
+}
+
+/* Erhoehter Kontrast: color.md verlangt fuer jede eigene Farbe eine
+   Fassung mit deutlich groesserem Unterschied. */
+@media (prefers-contrast: more) {
+	:root {
+		--text-zweit: #48484a;
+		--text-dritt: #48484a;
+		--linie: #8e8e93;
+		--akzent: #2f2885; /* 12:1 auf weiss */
+		--akzent-voll: #2f2885;
+		--zerstoerend: #a4262c; /* Weiß darauf 7.3:1 */
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--text-zweit: #d1d1d6;
+			--text-dritt: #d1d1d6;
+			--linie: #8e8e93;
+			--akzent: #f2f2f7; /* 15.0:1 auf --flaeche */
+			--akzent-voll: #f2f2f7;
+			--text-auf-voll: #1c1c1e;
+		}
+	}
+}
+
+/*
+ * App vom Home-Bildschirm, iPhone hochkant: Seit iOS 26.1 hält iOS die Statusleiste dort
+ * teils selbst frei, die App beginnt erst darunter und bekommt
+ * `safe-area-inset-top` 0 (WebKit-Bug 301994, auch iOS 27.2). Dann kamen
+ * die 16 px Mindestabstand zu den 59 pt von iOS dazu. Hochkant steht dort
+ * immer eine Statusleiste, der Mindestabstand ist nie nötig. Liefert iOS
+ * den Rand wieder richtig, ändert sich nichts.
+ */
+@media (display-mode: standalone) and (orientation: portrait) and (max-width: 767px) {
+	:root {
+		--rand-oben: env(safe-area-inset-top);
+	}
+}
+
+/* --- Glas ---------------------------------------------------------------- */
+/* Die schwebende Bedienebene in der Form von iOS 26: Tab-Kapsel,
+   Knöpfe über dem Inhalt, kleine Blätter, Menüs – nur am iPhone, ab
+   768 px ist alles deckend (weiter unten). Ohne
+   Brechung – die kann Safari nicht (docs/oberflaeche.md, „Glas“).
+   materials.md: Glas nur auf der Bedienebene, nie im Inhalt. */
+:root {
+	--glas: rgb(255 255 255 / 0.64);
+	/* materials.md › regular: deckender, wo viel Text steht
+	   (Menüs, Blätter). */
+	--glas-dick: rgb(249 249 251 / 0.8);
+	/* Die Linse hinter dem gewählten Tab: neutral, nicht im Akzent.
+	   color.md › Liquid Glass color: Farbe sparsam, das Symbol trägt sie. */
+	--linse: rgb(118 118 128 / 0.15);
+	/* Grund der Seitenleiste ab 768 px, eine Stufe neben der Seite. */
+	--seitengrund: #e9e9ef;
+	/* Grau hinter der gewählten Zeile einer Liste, die zum Inhalt daneben
+	   führt (Rezeptspalte am iPad). focus-and-selection.md: ohne Fokus
+	   „standard text color and a gray background highlight“, den Akzent
+	   bekommt die Zeile erst, wenn die Liste den Fokus hat. */
+	--auswahl: rgb(118 118 128 / 0.2);
+	/* Lichtkante: Glanz oben, Gegenglanz unten, außen eine hauchfeine Kante. */
+	--glanz: rgb(255 255 255 / 1);
+	--glanz-leise: rgb(255 255 255 / 0.45);
+	--woelbung: rgb(255 255 255 / 0.18);
+	--glas-kante: rgb(0 0 0 / 0.07);
+	--schatten-glas: 0 8px 26px rgb(0 0 0 / 0.11), 0 1px 3px rgb(0 0 0 / 0.07);
+	/* Randeffekt oben (scroll-views.md › automatic): fast deckend, damit
+	   der kleine Titel auch über Bildern ruhig steht, dann ein kurzer
+	   Auslauf statt einer Haarlinie. */
+	--kopfgrund: color-mix(in srgb, var(--flaeche-tief) 90%, transparent);
+	--rand-auslauf: 14px;
+	/* Unschärfe über der Leiste unten, in zwei Stufen. Hier, weil auch das Bild eines Seitenwechsels sie braucht. */
+	--rand-fein: linear-gradient(to bottom, transparent, #000 30%);
+	--rand-weich: linear-gradient(to bottom, transparent 18%, #000 60%);
+	/* Tab-Kapsel am iPhone: 58 px hoch, Radius 29. Mit dem Abstand zum
+	   unteren Rand wird sie konzentrisch zur Bildschirmecke. Über dem
+	   Home-Indikator 18 px (34 − 16), ohne ihn 16 px. */
+	--kapsel-hoehe: 58px;
+	--kapsel-unten: max(16px, calc(env(safe-area-inset-bottom) - 16px));
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--glas: rgb(44 44 48 / 0.6);
+		--glas-dick: rgb(30 30 32 / 0.8);
+		--linse: rgb(255 255 255 / 0.13);
+		--seitengrund: #141416;
+		--auswahl: rgb(255 255 255 / 0.17);
+		--glanz: rgb(255 255 255 / 0.45);
+		--glanz-leise: rgb(255 255 255 / 0.1);
+		--woelbung: rgb(255 255 255 / 0.06);
+		--glas-kante: rgb(0 0 0 / 0.5);
+		--schatten-glas: 0 8px 26px rgb(0 0 0 / 0.6);
+		--kopfgrund: rgb(0 0 0 / 0.86);
+	}
+}
+
+/* Ohne Glas (iPad und Mac, ohne Transparenz): Der Rand oben endet an
+   einer Linie. */
+@media (min-width: 768px) and (min-height: 500px), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+	:root {
+		--rand-auslauf: 0px;
+	}
+}
+
+/* --- Grundlagen ---------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	height: 100%;
+	/* Zweimal schnell getippt zoomt nicht hinein, und Safari wartet nie auf einen zweiten Tipp. Aufziehen mit zwei Fingern geht weiter. */
+	touch-action: manipulation;
+	/* Was die Tastatur mit Tab ins Bild holt, liegt nicht unter Kopf und Leiste. */
+	scroll-padding: calc(var(--rand-oben) + var(--treffflaeche)) 0 var(--raum-5);
+}
+@media (max-width: 767.98px), (max-height: 499.98px) {
+	html {
+		scroll-padding-bottom: calc(var(--kapsel-unten) + var(--kapsel-hoehe) + var(--raum-3));
+	}
+}
+/* Liegt ein Blatt darüber, gilt das nicht: Sonst rückte die Seite dahinter, sobald unten im Blatt ein Feld den Fokus bekommt. */
+html:is(.blatt-offen, .einstellungen-offen) {
+	scroll-padding: 0;
+}
+
+/* Langes Drücken auf Leiste, Zeile oder Knopf öffnete sonst Safaris Linkvorschau und markierte die Beschriftung, wie es keine App tut.
+   Verweise nach draußen behalten die Vorschau, Texte und Werte lassen sich weiter markieren. */
+a[href^='/'],
+button,
+summary {
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* Und nichts davon lässt sich mit dem Finger wegziehen wie ein Verweis auf einer Webseite. */
+a[href^='/'],
+a[href^='/'] img {
+	-webkit-user-drag: none;
+}
+
+/* Grund einer Leiste über scrollendem Inhalt, als Randeffekt: die
+   schmale Titelleiste oben. Fast
+   deckend, unten ein kurzer Auslauf über `--rand-auslauf` statt der
+   Haarlinie. Reicht seitlich bis an den Rand von main (dort
+   `overflow-x: clip`). scroll-views.md: nur, wo Inhalt unter einer
+   schwebenden Bedienung durchläuft. */
+.leisten-grund {
+	position: absolute;
+	top: 0;
+	bottom: calc(-1 * var(--rand-auslauf));
+	left: -100vw;
+	right: -100vw;
+}
+
+/* Unschärfe und Farbe getrennt: Während die Seite schiebt, fehlt nur die Unschärfe, und nur sie blendet danach ein (Seite.svelte). */
+.leisten-grund::before,
+.leisten-grund::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--rand-auslauf) - 6px), transparent);
+	mask-image: linear-gradient(to bottom, #000 calc(100% - var(--rand-auslauf) - 6px), transparent);
+}
+.leisten-grund::before {
+	-webkit-backdrop-filter: saturate(150%) blur(12px);
+	backdrop-filter: saturate(150%) blur(12px);
+}
+.leisten-grund::after {
+	background: var(--kopfgrund);
+}
+
+/*
+ * Wer Glas trägt, bekommt die Klasse `glas` und
+ * stellt Abweichungen nur über Variablen ein, nie über `background`:
+ * `--glas-grund` (Farbe), `--glas-unschaerfe`, `--glas-deckend` (die
+ * Fläche ohne Transparenz). So greift der deckende Ersatz unten immer.
+ */
+.glas {
+	background-color: var(--glas-grund, var(--glas));
+	background-image: linear-gradient(to bottom, var(--woelbung), transparent 45%);
+	-webkit-backdrop-filter: blur(var(--glas-unschaerfe, 16px)) saturate(170%);
+	backdrop-filter: blur(var(--glas-unschaerfe, 16px)) saturate(170%);
+	box-shadow: var(--schatten-glas), 0 0 0 0.5px var(--glas-kante);
+}
+
+:where(.glas) {
+	position: relative;
+}
+
+/* Lichtkante: ein Ring aus einem Verlauf, innen ausgestanzt. */
+.glas::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	padding: 1px;
+	pointer-events: none;
+	background: linear-gradient(
+		176deg,
+		var(--glanz) 0%,
+		var(--glanz-leise) 22%,
+		transparent 50%,
+		transparent 70%,
+		var(--glanz-leise) 100%
+	);
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask:
+		linear-gradient(#000 0 0) content-box exclude,
+		linear-gradient(#000 0 0);
+}
+
+/* Deckend, in zwei Fällen:
+   - iPad und Mac (ab 768 px): Glas lebt davon, dass Inhalt darunter
+     durchläuft. Auf breiten Schirmen läge es über leerem Grund und
+     wäre nur Rahmen. Was schwebt (Menüs, Dialoge, Karten), ist dort
+     eine Fläche mit weichem Schatten.
+   - „Transparenz reduzieren“. Safari kennt dieses Merkmal nicht
+     (WebKit-Bug 175497, Stand Safari 27); auf iPhone und iPad greift
+     deshalb zusätzlich „Kontrast erhöhen“ (prefers-contrast: more). */
+@media (min-width: 768px) and (min-height: 500px), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+	.leisten-grund::before {
+		display: none;
+	}
+
+	.leisten-grund::after {
+		background: var(--flaeche-tief);
+		-webkit-mask-image: none;
+		mask-image: none;
+		box-shadow: 0 0.5px 0 var(--linie);
+	}
+
+	.glas {
+		background-color: var(--glas-deckend, var(--flaeche-hoch));
+		background-image: none;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		box-shadow: var(--schatten-glas), 0 0 0 0.5px var(--linie);
+	}
+
+	.glas::after {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+	.glas {
+		box-shadow: var(--schatten-glas), 0 0 0 1px var(--linie);
+	}
+}
+
+/* --- Zu tun, überfällig, gut --------------------------------------- */
+/* Nie allein tragend: Jede Schwere hat dazu ihr eigenes Symbol
+   (Achteck, Dreieck, Kreis) und steht als Wort im Vorlesetext. */
+:root {
+	/* Stummschalten, Indigo wie der Fokus-Modus von iOS; Weiß darauf 5.6:1. */
+	--rot: #c0161b; /* 6.3:1 auf weiss: ueberfaellig */
+	--orange: #9a4a00; /* 6.2:1: zu tun */
+	--gut: #1e6b34; /* 6.4:1 */
+	/* Textmarker, nur auf Papier. */
+	--marker: #ffe14d;
+	--rot-leise: #fde8e8;
+	--orange-leise: #fdf0e1;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--rot: #ff6b6b;
+		--orange: #ffab4d;
+		--gut: #6fd97e;
+		--rot-leise: #3a1517;
+		--orange-leise: #3a2810;
+	}
+}
+
+body {
+	margin: 0;
+	min-height: 100%;
+	background: var(--flaeche-tief);
+	color: var(--text);
+	font-family: var(--schrift);
+	line-height: 1.4;
+	-webkit-font-smoothing: antialiased;
+	overscroll-behavior-y: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+p {
+	margin: 0;
+}
+
+/* Kein Absatz endet mit einem einzelnen Wort, und eine Überschrift über zwei Zeilen
+   teilt sich gleichmäßig. Zahl und Einheit hält ein geschütztes Leerzeichen zusammen,
+   sonst trennte `pretty` gern „3 | Tagen“. */
+h2,
+h3,
+p,
+li,
+.haupt,
+.neben,
+.fuss,
+.blatt-fussnote {
+	text-wrap-style: pretty;
+}
+
+h1 {
+	text-wrap-style: balance;
+}
+
+a {
+	color: var(--akzent);
+}
+
+button {
+	font: inherit;
+	color: inherit;
+}
+
+/* Unter dem Finger werden Zeilen grau (siehe dort), alle übrigen Knöpfe blasser,
+   überall gleich stark. Was hier ausgenommen ist, wird selbst grau. */
+button:active:not(:disabled, .zeile, .kern, .blatt-zeile, .blatt-knopfzeile, .segmente > *, .gruppe-knoepfe > *, [role='menuitem'], [role='checkbox']),
+a:is(.zurueck, .voll, .ton, .haupt, .neben, .knopf-voll, .mehr, .verweis):active,
+p a:active {
+	opacity: 0.6;
+}
+
+/* Leiser als alles Eingetragene, hell wie dunkel. */
+::placeholder {
+	color: color-mix(in srgb, var(--text) 42%, transparent);
+	opacity: 1;
+}
+
+@media (prefers-contrast: more) {
+	::placeholder {
+		color: var(--text-zweit);
+	}
+}
+
+/* Sichtbarer Fokus für Tastatur (Mac), nicht für Finger. */
+/* Nur für die Tastatur: Öffnet
+   sich ein Blatt, setzt der Browser den Fokus auf den ersten Knopf, und
+   Safari zeichnet am iPhone den Ring auch nach einem Tipp. `zeiger`
+   setzt das Layout beim Tippen und nimmt es bei Tab und Pfeiltasten
+   wieder weg. Textfelder behalten ihren. */
+html.zeiger :focus-visible:not(input, textarea, select) {
+	outline: none;
+}
+
+:focus-visible {
+	outline: 3px solid var(--akzent);
+	outline-offset: 2px;
+}
+
+/* Das leere Label über einem Knopf, das den Finger spüren lässt, dass es geschaltet hat (lib/haptik.ts). */
+label.spuerbar {
+	position: absolute;
+	inset: var(--spuerbar-rand, 0px);
+	z-index: 1;
+	border-radius: inherit;
+	cursor: inherit;
+	-webkit-tap-highlight-color: transparent;
+}
+
+label.spuerbar.fleck {
+	inset: auto;
+	width: 60px;
+	height: 60px;
+	margin: -30px;
+	border-radius: 50%;
+}
+
+:is(:disabled, [aria-disabled='true']) > label.spuerbar {
+	pointer-events: none;
+}
+
+/* Die angetippte Zeile, bis die neue Seite da ist, und beim Zurückkommen (lib/zeile.ts). */
+.angetippt.angetippt {
+	background-color: var(--flaeche-gedrueckt);
+}
+.war-angetippt {
+	animation: loslassen 0.5s ease-out;
+}
+@keyframes loslassen {
+	0%,
+	25% {
+		background-color: var(--flaeche-gedrueckt);
+	}
+}
+
+.nur-vorlesen {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Wo eine Ansage steht (lib/ansage.ts). Am Ende der Seite machte sie sie sonst einen Punkt länger. */
+.ansage {
+	top: 0;
+}
+
+/* --- Gruppierte Listen (lists-and-tables.md, Stil „inset grouped“) --- */
+.gruppe {
+	margin: 0 0 var(--raum-5);
+}
+
+/* Überschrift über einer Karte, zwei Arten: grau über Einstellungen und
+   Angaben, als `kopf` in der Textfarbe über Inhalten (Räume, Alarme, Tage,
+   Überfällig). Beide stehen auf der Achse des Textes in der Karte, die Zahl
+   daneben ist grau und normal. Von Karte zu Karte sind es 56 px wie in iOS. */
+.gruppe > h2,
+.gruppenkopf,
+.blatt-kopf,
+h2.kopf {
+	display: flex;
+	/* Bei großer Schrift rutscht die Zahl oder der Knopf darunter, statt das Wort zu zerlegen. */
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 var(--raum-2);
+	margin: 0;
+	padding: 2px var(--raum-4) var(--raum-2);
+	font-size: var(--kopfzeile);
+	font-weight: 600;
+	line-height: 1.3;
+	color: var(--text-zweit);
+	/* Ein langer Name ohne Leerzeichen liefe sonst aus dem Bild. */
+	overflow-wrap: anywhere;
+}
+
+.gruppe > h2.kopf,
+h2.kopf {
+	color: var(--text);
+}
+
+:is(.gruppe > h2, h2.kopf) > .anzahl {
+	font-size: var(--unterzeile);
+	font-weight: 400;
+	color: var(--text-zweit);
+	font-variant-numeric: tabular-nums;
+}
+
+.blatt-kopf {
+	margin-top: var(--raum-5);
+}
+
+/* Kleine Blätter sind Glas: Hell scheint die abgedunkelte Seite durch, das übliche
+   Grau hätte darauf nur 4,3:1. */
+@media (prefers-color-scheme: light) and (prefers-contrast: no-preference) {
+	.blatt.glas {
+		--text-zweit: #5c5c60; /* 5.0:1 auf #dfdfe4 */
+	}
+}
+
+/* Ganz oben im Blatt trennt schon dessen Kopf. */
+.inhalt > .blatt-kopf:first-child,
+.inhalt > form:first-child > .blatt-kopf:first-child {
+	margin-top: var(--raum-2);
+}
+
+/* Unter dem Titel und der Zeile darunter sind es 16 px bis zur Karte. Kommt erst
+   eine Überschrift, sind es 24 wie zwischen zwei Gruppen. */
+main > :is(h1, .zusammenfassung, .stand, .unter, .jahr, .treffer, .filter) + .gruppe:has(> h2:first-child) {
+	margin-top: var(--raum-2);
+}
+
+.gruppe > .fuss {
+	font-size: var(--fussnote);
+	color: var(--text-zweit);
+	padding: var(--raum-2) var(--raum-4) 0;
+}
+
+.liste {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	background: var(--flaeche);
+	border-radius: var(--radius);
+	overflow: hidden;
+}
+
+.liste > li + li > .zeile::before,
+.liste > li + li > form > .zeile::before,
+.liste > li + li > .huelle > .inhalt > .zeile::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	right: var(--raum-4);
+	left: var(--trenner-links, var(--raum-4));
+	border-top: 0.5px solid var(--linie);
+}
+
+/* Der Fokusring einer Zeile (Mac) folgt den Ecken der Karte. */
+.liste > li:first-child {
+	border-radius: var(--radius) var(--radius) 0 0;
+}
+.liste > li:last-child {
+	border-radius: 0 0 var(--radius) var(--radius);
+}
+.liste > li:only-child {
+	border-radius: var(--radius);
+}
+
+.zeile {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--raum-3);
+	min-height: var(--zeile);
+	/* Zwei Zeilen Text werden damit 60 px hoch. */
+	padding: 9px var(--raum-4);
+	line-height: 1.3;
+	color: inherit;
+	text-decoration: none;
+	width: 100%;
+	border: 0;
+	background: none;
+	text-align: left;
+	box-sizing: border-box;
+}
+
+/* Gedrückt wird die ganze Zeile grau, und die Linien über und unter ihr
+   verschwinden, wie im System. `kern` heißt der Knopf oder Verweis in einer
+   Zeile, neben dem noch ein zweiter steht. */
+a.zeile:active,
+button.zeile:active,
+.zeile:has(> :is(a, button).kern:active) {
+	background: var(--flaeche-gedrueckt);
+}
+
+.liste > li:has(a.zeile:active, button.zeile:active, .zeile > :is(a, button).kern:active) .zeile::before,
+.liste > li:has(a.zeile:active, button.zeile:active, .zeile > :is(a, button).kern:active) + li .zeile::before {
+	border-color: transparent;
+}
+
+/* Am Mac: Zeilen heben sich unter dem Zeiger leicht ab,
+   und der Tastaturfokus liegt innen, sonst schnitte ihn die gerundete
+   Liste ab. Am iPhone greift beides nicht (kein Hover, kein Fokusring). */
+@media (hover: hover) and (pointer: fine) {
+	a.zeile:hover,
+	button.zeile:not(:disabled):hover {
+		background: color-mix(in srgb, var(--text) 4%, transparent);
+	}
+}
+
+.zeile:focus-visible {
+	outline-offset: -3px;
+	border-radius: inherit;
+}
+
+.zeile .inhalt {
+	flex: 1;
+	min-width: 0;
+}
+
+.zeile > .haupt {
+	flex: 1;
+	min-width: 0;
+}
+
+.zeile .haupt {
+	font-size: var(--koerper);
+	overflow-wrap: anywhere;
+}
+
+.zeile .neben {
+	font-size: var(--unterzeile);
+	color: var(--text-zweit);
+	overflow-wrap: anywhere;
+}
+
+.zeile .wert {
+	color: var(--text-zweit);
+	font-size: var(--koerper);
+	text-align: right;
+	flex: none;
+	max-width: 60%;
+	overflow-wrap: anywhere;
+}
+
+.zeile .winkel {
+	color: var(--text-dritt);
+	flex: none;
+}
+
+/* Knopf in einer Liste, mittig (Abmelden, Probe). */
+.zeile.knopf {
+	justify-content: center;
+	text-align: center;
+	color: var(--akzent);
+	cursor: pointer;
+}
+
+.zeile.knopf.zerstoerend {
+	color: var(--rot); /* --zerstoerend ist die Fläche, als Schrift im Dunkeln zu schwach */
+}
+
+.zeile.knopf:disabled {
+	color: var(--ruhend-inhalt);
+}
+
+/* --- Große Schrift --------------------------------------------------------- */
+/* Vier Schalter, die CSS selbst umlegt: 1px, sobald die Systemschrift über dem
+   Standard liegt (ab „XL“, 19 px), ab der ersten Stufe der Bedienungshilfen
+   („AX1“, 28 px), ab der dritten („AX3“, 40 px) und ab der letzten („AX5“,
+   53 px). Abgefragt werden sie mit `@container style(…)`, das braucht weder
+   Skript noch Behälter. */
+@property --ab-xl {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+
+@property --ab-ax1 {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+
+@property --ab-ax3 {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+
+@property --ab-ax5 {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+
+:root {
+	--ab-xl: clamp(0px, 1em - 18px, 1px);
+	--ab-ax1: clamp(0px, 1em - 27px, 1px);
+	--ab-ax3: clamp(0px, 1em - 39px, 1px);
+	--ab-ax5: clamp(0px, 1em - 52px, 1px);
+}
+
+/* Leisten wachsen kaum mit, der Inhalt darunter schon (typography.md: „they don’t
+   expect the tab titles to increase in size“). Bei „XL“ sind es noch 17 px, damit
+   „Fällig am“ zwischen die Knöpfe passt. Die Leiste der Seite macht es in
+   Seite.svelte genauso. */
+dialog header {
+	font-size: clamp(17px, 1em - 2px, 20px);
+}
+
+.segmente > :is(a, button) {
+	font-size: min(var(--hinweis), 20px);
+}
+
+/* Die Knöpfe hinter einer Zeile (Wischzeile.svelte) sind immer gleich breit.
+   Größere Schrift bräche ihr Wort: „Erledi-gt“. */
+.huelle > .flaeche > .aktion {
+	font-size: min(var(--unterzeile), 17px);
+}
+
+/* Passt neben den Wert nicht einmal das längste Wort, rückt der Wert unter den
+   Text, statt dass es mitten im Wort bricht (typography.md: „consider using a
+   stacked layout“). Der Winkel zählt dabei nicht mit, er steht immer am Rand in
+   der Mitte. */
+.zeile:where(:has(> :is(.inhalt, .haupt))) {
+	flex-wrap: wrap;
+	row-gap: 2px;
+}
+
+.zeile > :is(.inhalt, .haupt) {
+	flex: 1 1 min-content;
+	min-width: min(5em, 100%);
+	max-width: calc(100% - var(--einzug, 0px));
+}
+
+/* Steht vorn ein Zeichen, bleibt der Text daneben, auch mit einem sehr langen
+   Wort. */
+.zeile:has(> .geraet-symbol) {
+	--einzug: calc(min(1.5em, 52px) + var(--raum-3));
+}
+
+.zeile:has(> .plakette) > :is(.inhalt, .haupt) {
+	flex-basis: 0;
+}
+
+.zeile :is(.haupt, .neben) {
+	overflow-wrap: break-word;
+}
+
+.zeile > :is(.inhalt, .haupt) ~ * {
+	margin-left: auto;
+}
+
+.zeile:has(> .winkel) {
+	padding-right: calc(var(--raum-4) + min(var(--winkel, 1em), 28px) + var(--raum-3));
+}
+
+.zeile > .winkel {
+	position: absolute;
+	inset-block: 0;
+	right: var(--raum-4);
+	height: fit-content;
+	margin-block: auto;
+	font-size: min(1em, 28px);
+}
+
+.zeile:has(> .winkel > svg[width='0.9em']) {
+	--winkel: 0.9em;
+}
+
+/* Dasselbe für Überschriften mit einer Zahl daneben. */
+.gruppe > h2.kopf,
+h2.kopf {
+	flex-wrap: wrap;
+	overflow-wrap: break-word;
+}
+
+h2.kopf > .anzahl {
+	flex: 1 1 min-content;
+}
+
+/* Ab „XL“ trennt der Browser in Zeilen und Überschriften Silben: „Lüftungs-anlage“.
+   Fließtext erst ab „AX1“, vorher hat er Platz genug. Adressen, Schlüssel und
+   Eingaben nie, dort hieße ein Strich etwas anderes. */
+@container style(--ab-xl: 1px) {
+	:is(main, dialog, [role='dialog']) :is(.zeile, h1, h2, h3) {
+		hyphens: auto;
+		-webkit-hyphenate-limit-before: 4;
+		-webkit-hyphenate-limit-after: 5;
+		hyphenate-limit-chars: 12 4 5;
+		/* Lässt ein Wort eher ganz in die nächste Zeile, statt es zu trennen. */
+		text-wrap-style: pretty;
+	}
+
+	:is(code, pre, input, textarea, select, .adresse, .schluessel, .schluessel ~ .wert) {
+		hyphens: manual;
+	}
+
+	/* Noch schmaler liest sich eine Spalte nicht mehr, dann rückt der Wert auch darunter. */
+	.zeile > :is(.inhalt, .haupt) {
+		min-width: min(7.5em, 100%);
+	}
+
+	/* Die Trennlinie beginnt beim Text, auch wenn das Zeichen davor gewachsen ist. */
+	.liste > li:has(.zeile > .geraet-symbol) {
+		--trenner-links: calc(var(--raum-4) + min(1.5em, 52px) + var(--raum-3));
+	}
+}
+
+/* Ab „AX1“ steht der Wert immer darunter, auf der Achse des Textes und so breit,
+   wie er will. Die Zeilen rücken zusammen wie bei Apple (28/34 bis 53/62). */
+@container style(--ab-ax1: 1px) {
+	body {
+		line-height: 1.25;
+	}
+
+	/* In Knöpfen `anywhere`: Nur damit wird ihr Text schmaler als sein längstes Wort. */
+	button {
+		overflow-wrap: anywhere;
+	}
+
+	:is(main, dialog, [role='dialog']),
+	:is(main, dialog, [role='dialog']) :is(.zeile, .neben, h1, h2, h3) {
+		overflow-wrap: break-word;
+		hyphens: auto;
+		-webkit-hyphenate-limit-before: 3;
+		-webkit-hyphenate-limit-after: 3;
+		hyphenate-limit-chars: 12 3 3;
+		text-wrap-style: pretty;
+	}
+
+	.zeile > :is(.inhalt, .haupt) {
+		min-width: min(7.5em, 100% - var(--einzug, 0px));
+	}
+
+	.zeile > :is(.inhalt, .haupt) ~ :is(.wert) {
+		flex: 1 1 100%;
+		justify-content: flex-start;
+		max-width: 100%;
+		margin-left: var(--einzug, 0px);
+		text-align: left;
+	}
+
+	/* Schalter.svelte: Auch der Schalter rückt darunter, sobald das längste Wort nicht daneben passt. */
+	label.zeile:has(> [role='switch']) {
+		flex-wrap: wrap;
+	}
+
+	label.zeile > :has(+ [role='switch']) {
+		flex: 1 1 min-content;
+		min-width: min(5em, 100%);
+		overflow-wrap: break-word;
+	}
+
+	label.zeile > [role='switch'] {
+		margin-left: auto;
+	}
+}
+
+/* Je größer die Schrift, desto kürzer die Wörter, die nicht mehr in eine Zeile
+   passen. Was passt, soll ganz bleiben: „Filter tau-schen“ liest sich schlechter
+   als eine kurze Zeile. Absätze haben die volle Breite, dort trennt der Browser
+   erst ab 13 Buchstaben. */
+@container style(--ab-ax3: 1px) {
+	:is(main, dialog, [role='dialog']),
+	:is(main, dialog, [role='dialog']) :is(.zeile, .neben, h1, h2, h3) {
+		hyphenate-limit-chars: 10 3 3;
+	}
+
+	:is(main, dialog, [role='dialog']) :is(h1, h2, h3, .kopf) {
+		hyphenate-limit-chars: 9 3 3;
+	}
+}
+
+@container style(--ab-ax5: 1px) {
+	:is(main, dialog, [role='dialog']),
+	:is(main, dialog, [role='dialog']) :is(.zeile, .neben) {
+		hyphenate-limit-chars: 9 3 3;
+	}
+}
+
+@container style(--ab-ax1: 1px) {
+	:is(main, dialog, [role='dialog']) p:not(.zeile, .zeile *, .band *) {
+		hyphenate-limit-chars: 13 3 3;
+	}
+
+	/* Neben dem Zeichen im Band ist es enger. */
+	.band > p {
+		min-width: 0;
+	}
+}
+
+/* Am iPhone bliebe ab „AX3“ neben dem Zeichen kaum Platz: Es steht dann über dem
+   Text. */
+@container style(--ab-ax3: 1px) {
+	@media (max-width: 767px) {
+		.zeile:has(> :is(.geraet-symbol)) {
+			--einzug: 0px;
+		}
+
+		.zeile > :is(.geraet-symbol) {
+			margin-bottom: var(--raum-1);
+		}
+
+		.zeile > :is(.geraet-symbol) ~ :is(.inhalt, .haupt) {
+			flex-basis: 100%;
+		}
+
+		.liste > li:has(.zeile > :is(.geraet-symbol)) {
+			--trenner-links: var(--raum-4);
+		}
+	}
+}
+
+/* Das Zeichen des Geräts wächst mit dem Text, aber nicht darüber hinaus. */
+.zeile > .geraet-symbol {
+	font-size: min(1em, 34px);
+}
+
+/* Auch das Vorschaubild steht dann über dem Namen (DokumentZeile.svelte). */
+@container style(--ab-ax3: 1px) {
+	@media (max-width: 767px) {
+		.liste > li:has(.dok) {
+			--trenner-links: var(--raum-4);
+		}
+	}
+}
+
+/* --- Treffflächen ----------------------------------------------------------- */
+/* accessibility.md: 44 px, auch wo weniger zu sehen ist. Hinter jedem Feld des
+   Umschalters liegen oben und unten 6 px dazu. */
+.segmente > :is(a, button) {
+	--spuerbar-rand: -6px 0px;
+	position: relative;
+}
+
+.segmente > :is(a, button)::after {
+	content: '';
+	position: absolute;
+	inset: -6px 0;
+}
+
+/* Zu sehen sind 40 px, das Eingabefeld darin ist 44 hoch und gibt die Höhe vor.
+   Mit großer Schrift wächst beides, statt den Text unten abzuschneiden.
+   `[class]` hebt die Regel über die auf den Seiten. */
+search.suchfeld[class] {
+	height: auto;
+}
+
+search.suchfeld[class] input[type='search'] {
+	height: auto;
+	min-height: var(--treffflaeche);
+	padding-block: 0.3em;
+	text-overflow: ellipsis;
+}
+
+.suchfeld button.leeren {
+	position: relative;
+	flex: none;
+	min-width: 1.3em;
+	min-height: 1.3em;
+}
+
+.suchfeld button.leeren::after {
+	content: '';
+	position: absolute;
+	inset: -6px;
+}
+
+/* Hinweisband oben (Alertmanager nicht erreichbar, kein Gerät). */
+.band {
+	display: flex;
+	gap: var(--raum-3);
+	align-items: flex-start;
+	padding: var(--raum-3) var(--raum-4);
+	margin: 0 0 var(--raum-5);
+	border-radius: var(--radius);
+	background: var(--flaeche);
+	font-size: var(--unterzeile);
+	color: var(--text);
+}
+
+.band.warnung {
+	background: var(--orange-leise);
+}
+
+.band.kritisch {
+	background: var(--rot-leise);
+}
+
+.band a {
+	font-weight: 600;
+}
+
+/* Segmentierte Steuerung (segmented-controls.md), als Kapsel wie in iOS 27.
+   Die helle Fläche ist eine für alle Felder und gleitet zum neuen. Wo sie
+   steht, liest sie an den Feldern ab, die alle gleich breit sind. */
+.segmente {
+	--feld: 0;
+	--felder: 2;
+	position: relative;
+	display: flex;
+	padding: 2px;
+	border-radius: var(--radius-rund);
+	background: var(--ruhend);
+	margin: 0 0 var(--raum-5);
+}
+
+.segmente:has(> :nth-child(3)) {
+	--felder: 3;
+}
+.segmente:has(> :nth-child(4)) {
+	--felder: 4;
+}
+.segmente:has(> :nth-child(5)) {
+	--felder: 5;
+}
+.segmente:has(> :nth-child(2):is([aria-current='page'], [aria-pressed='true'], [aria-checked='true'])) {
+	--feld: 1;
+}
+.segmente:has(> :nth-child(3):is([aria-current='page'], [aria-pressed='true'], [aria-checked='true'])) {
+	--feld: 2;
+}
+.segmente:has(> :nth-child(4):is([aria-current='page'], [aria-pressed='true'], [aria-checked='true'])) {
+	--feld: 3;
+}
+.segmente:has(> :nth-child(5):is([aria-current='page'], [aria-pressed='true'], [aria-checked='true'])) {
+	--feld: 4;
+}
+
+.segmente::before {
+	content: '';
+	position: absolute;
+	inset: 2px auto 2px 2px;
+	width: calc((100% - 4px) / var(--felder));
+	border-radius: inherit;
+	background: var(--flaeche-hoch);
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+	translate: calc(var(--feld) * 100%) 0;
+}
+
+.segmente:not(:has(> :is([aria-current='page'], [aria-pressed='true'], [aria-checked='true'])))::before {
+	display: none;
+}
+
+.segmente > * {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	min-height: 32px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: inherit;
+	border: 0;
+	background: none;
+	color: var(--text);
+	font-size: var(--hinweis);
+	font-weight: 500;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.segmente > :is([aria-current='page'], [aria-pressed='true'], [aria-checked='true']) {
+	font-weight: 600;
+}
+
+.segmente > :not([aria-current='page'], [aria-pressed='true'], [aria-checked='true']):active {
+	background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+	.segmente::before {
+		background: #636366;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.segmente::before {
+		transition: translate 0.36s cubic-bezier(0.3, 1.2, 0.5, 1);
+	}
+}
+
+/* --- Bewegung --------------------------------------------------------- */
+
+/* Solange ein Blatt offen ist, steht die Seite darunter still (lib/dialog.ts). Am body nur `clip`:
+   Mit `hidden` rollte er selbst, und alles, was am Schirm klebt, rutschte mit der Seite weg. */
+html.blatt-offen,
+html.einstellungen-offen {
+	overflow: hidden;
+}
+
+html.blatt-offen body,
+html.einstellungen-offen body {
+	overflow: clip;
+}
+
+/* Schieben wie in einer iOS-Navigation (lib/uebergang.ts). Ohne View Transitions
+   oder bei reduzierter Bewegung greift nichts davon. */
+@media (prefers-reduced-motion: no-preference) {
+	/* Der Rahmen bleibt stehen: Leiste, Unschärfe darunter und ein Hinweis mit „Rückgängig“. Nur
+	   während es schiebt, das Einklappen der Seitenleiste (iPad, Mac) ist auch ein Übergang. */
+	html[data-richtung]:not(.einstellungen-offen) .navigation {
+		view-transition-name: leiste;
+	}
+	html[data-richtung]:not(.einstellungen-offen) .rand-unten {
+		view-transition-name: leistenrand;
+	}
+	html[data-richtung]:not(.einstellungen-offen) .rand-unten.fein {
+		view-transition-name: rand-fein;
+	}
+	html[data-richtung]:not(.einstellungen-offen) .rand-unten.weich {
+		view-transition-name: rand-weich;
+	}
+	html[data-richtung] .platz:popover-open {
+		view-transition-name: hinweis;
+	}
+	/* Oben bleiben die beiden Ecken auch stehen: „‹ …“ und die Knöpfe rechts blenden an ihrem Platz über, nur der Inhalt schiebt. */
+	html[data-richtung] .leiste > .ecke:nth-of-type(1) {
+		view-transition-name: ecke-links;
+	}
+	html[data-richtung] .leiste > .ecke:nth-of-type(2) {
+		view-transition-name: ecke-rechts;
+	}
+	/* So und nicht anders: Mit bewegter Gruppe wandert die Leiste in Safari weg, ohne das alte Bild darin verschwindet sie. */
+	::view-transition-group(leiste),
+	::view-transition-group(leistenrand),
+	::view-transition-group(rand-fein),
+	::view-transition-group(rand-weich),
+	::view-transition-group(hinweis),
+	::view-transition-group(ecke-links),
+	::view-transition-group(ecke-rechts) {
+		animation-name: none;
+	}
+	/* Ein Standbild kennt keine Unschärfe dahinter, seine Hülle schon. Ab 768 px ist die Leiste deckend.
+	   Und wer einen Namen trägt, zeigt Kindern nicht mehr, was hinter ihm liegt: Eine Unschärfe braucht deshalb
+	   ihren eigenen Namen. Lag sie im Rand, war der Text an der Leiste schon scharf, ehe sich etwas bewegte. */
+	@media (max-width: 767.98px), (max-height: 499.98px) {
+		::view-transition-group(leiste) {
+			border-radius: 999px;
+			-webkit-backdrop-filter: blur(16px) saturate(170%);
+			backdrop-filter: blur(16px) saturate(170%);
+		}
+		::view-transition-group(rand-fein) {
+			-webkit-backdrop-filter: blur(3px);
+			backdrop-filter: blur(3px);
+			-webkit-mask-image: var(--rand-fein);
+			mask-image: var(--rand-fein);
+		}
+		::view-transition-group(rand-weich) {
+			-webkit-backdrop-filter: blur(12px);
+			backdrop-filter: blur(12px);
+			-webkit-mask-image: var(--rand-weich);
+			mask-image: var(--rand-weich);
+		}
+	}
+
+	/* Hat nur eine der beiden Seiten einen Rahmen, blendet er samt seiner Unschärfe. Sonst stünde die bis zuletzt als Fleck auf der
+	   anderen. Unter den Einstellungen liegt er im Dunkeln und gehört zu ihrer Seite: Dort trägt er keinen Namen. */
+	html[data-rahmen-neu]::view-transition-group(leiste),
+	html[data-rahmen-neu]::view-transition-group(leistenrand),
+	html[data-rahmen-neu]::view-transition-group(rand-fein),
+	html[data-rahmen-neu]::view-transition-group(rand-weich) {
+		animation: blende 0.38s both;
+	}
+	html:is(.einstellungen-offen, :not(:has(.navigation)))::view-transition-group(leiste),
+	html:is(.einstellungen-offen, :not(:has(.navigation)))::view-transition-group(leistenrand),
+	html:is(.einstellungen-offen, :not(:has(.navigation)))::view-transition-group(rand-fein),
+	html:is(.einstellungen-offen, :not(:has(.navigation)))::view-transition-group(rand-weich) {
+		/* Nicht `blende` mit `reverse`: Das erbten die Aufnahmen darin, und die Symbole blendeten ein statt aus. */
+		animation: blende-weg 0.38s both;
+	}
+
+	html[data-richtung]::view-transition-old(root),
+	html[data-richtung]::view-transition-new(root) {
+		animation-duration: 0.38s;
+		/* Die Feder, mit der iOS eine Seite schiebt, auf 1 % genau. Sie läuft aus der Ruhe an; vorher sprang die Seite im ersten Bild 38 px weit. */
+		animation-timing-function: cubic-bezier(0.22, 0.15, 0.16, 1);
+		animation-fill-mode: both;
+		mix-blend-mode: normal;
+	}
+
+	html[data-richtung='vor']::view-transition-old(root) {
+		animation-name: seite-weicht;
+	}
+	html[data-richtung='vor']::view-transition-new(root) {
+		animation-name: seite-kommt;
+	}
+	html[data-richtung='zurueck']::view-transition-old(root) {
+		animation-name: seite-geht;
+		z-index: 1;
+	}
+	html[data-richtung='zurueck']::view-transition-new(root) {
+		animation-name: seite-kehrt-wieder;
+	}
+}
+
+@keyframes blende {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes blende-weg {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes seite-weicht {
+	to {
+		transform: translateX(-30%);
+		filter: brightness(0.92);
+	}
+}
+@keyframes seite-kommt {
+	from {
+		transform: translateX(100%);
+	}
+}
+@keyframes seite-geht {
+	to {
+		transform: translateX(100%);
+	}
+}
+@keyframes seite-kehrt-wieder {
+	from {
+		transform: translateX(-30%);
+		filter: brightness(0.92);
+	}
+}
+
+/* Hineinfahren statt umblättern (lib/fahrt.ts): Dasselbe Bild steht auf beiden Seiten, die Kamera fährt vom einen Stück zum
+   anderen. Wohin welcher Kasten fährt, rechnet `bahn()` aus. Alle laufen auf derselben Kurve, sonst liefen die beiden Aufnahmen
+   auseinander. */
+@media (prefers-reduced-motion: no-preference) {
+	html[data-fahrt] {
+		--fahrt-kurve: 0.45s cubic-bezier(0.22, 0.15, 0.16, 1) both;
+	}
+	/* Zwei Kästen schneiden das Fenster aus: Dieser hält seine rechte untere Ecke, der darin die linke obere. */
+	::view-transition-group(fahrt) {
+		width: var(--fahrt-kasten-breit);
+		height: var(--fahrt-kasten-hoch);
+		overflow: hidden;
+		animation: fahrt-aussen var(--fahrt-kurve);
+	}
+	::view-transition-image-pair(fahrt) {
+		overflow: hidden;
+		animation: fahrt-innen var(--fahrt-kurve);
+	}
+	::view-transition-old(fahrt),
+	::view-transition-new(fahrt) {
+		transform-origin: 0 0;
+		mix-blend-mode: normal;
+	}
+	::view-transition-old(fahrt) {
+		width: var(--fahrt-alt-breit);
+		height: var(--fahrt-alt-hoch);
+	}
+	::view-transition-new(fahrt) {
+		width: var(--fahrt-neu-breit);
+		height: var(--fahrt-neu-hoch);
+	}
+
+	/* Unten liegt die Aufnahme, die mehr vom Bild zeigt, und steht voll da, sonst flimmerte es. Die engere darüber blendet ein
+	   oder aus (`data-fahrt-oben`). */
+	html[data-fahrt-oben='neu']::view-transition-new(fahrt) {
+		animation:
+			fahrt-neu var(--fahrt-kurve),
+			fahrt-da 0.16s linear both;
+	}
+	/* Erst ganz am Schluss geht auch die untere, wegen der runden Ecken. */
+	html[data-fahrt-oben='neu']::view-transition-old(fahrt) {
+		animation:
+			fahrt-alt var(--fahrt-kurve),
+			fahrt-weg 0.1s 0.35s linear both;
+	}
+	html[data-fahrt-oben='alt']::view-transition-old(fahrt) {
+		z-index: 1;
+		animation:
+			fahrt-alt var(--fahrt-kurve),
+			fahrt-weg 0.2s 0.08s linear both;
+	}
+	/* Umgekehrt kommt sie am Anfang erst dazu: Sonst wären die runden Ecken im ersten Bild schon eckig. */
+	html[data-fahrt-oben='alt']::view-transition-new(fahrt) {
+		animation:
+			fahrt-neu var(--fahrt-kurve),
+			fahrt-da 0.1s linear both;
+	}
+	/* Fehlt es drüben doch, geht es, wo es steht. */
+	html[data-fahrt]::view-transition-old(fahrt):only-child {
+		animation:
+			fahrt-alt var(--fahrt-kurve),
+			fahrt-weg 0.16s linear both;
+	}
+
+	/* Der Rest bewegt sich nicht: Erst geht das Alte, dann kommt das Neue, beide auf demselben Grund. */
+	html[data-fahrt]::view-transition-group(root) {
+		background: var(--flaeche-tief);
+	}
+	html[data-fahrt]::view-transition-old(root) {
+		animation: fahrt-weg 0.15s linear both;
+	}
+	html[data-fahrt]::view-transition-new(root) {
+		animation: fahrt-da 0.22s 0.11s linear both;
+	}
+	/* Auch die beiden Ecken oben: Hier schiebt nichts an ihnen vorbei. */
+	html[data-fahrt] .leiste > .ecke:nth-of-type(n) {
+		view-transition-name: none;
+	}
+}
+@keyframes fahrt-aussen {
+	from {
+		transform: var(--fahrt-aussen-von);
+	}
+	to {
+		transform: var(--fahrt-aussen-nach);
+	}
+}
+@keyframes fahrt-innen {
+	from {
+		transform: var(--fahrt-innen-von);
+	}
+	to {
+		transform: var(--fahrt-innen-nach);
+	}
+}
+@keyframes fahrt-alt {
+	from {
+		transform: var(--fahrt-alt-von);
+	}
+	to {
+		transform: var(--fahrt-alt-nach);
+	}
+}
+@keyframes fahrt-neu {
+	from {
+		transform: var(--fahrt-neu-von);
+	}
+	to {
+		transform: var(--fahrt-neu-nach);
+	}
+}
+@keyframes fahrt-da {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes fahrt-weg {
+	to {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	/* Die Haarlinie um den Ausschnitt stünde unterwegs mitten auf dem Papier. Danach kommt sie weich wieder. */
+	html[data-fahrt='beleg'] .ausschnitt {
+		box-shadow: none;
+	}
+	html:not([data-fahrt]) .ausschnitt {
+		transition: box-shadow 0.2s ease;
+	}
+}
+
+/* ---------- Hauptknopf und Nebenknopf ---------- */
+.voll,
+.ton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	min-height: var(--zeile);
+	padding: 0 var(--raum-4);
+	border: 0;
+	border-radius: var(--radius-rund);
+	font: inherit;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.voll {
+	background: var(--akzent-voll);
+	color: var(--text-auf-voll);
+}
+.ton {
+	background: var(--akzent-leise);
+	color: var(--akzent);
+}
+.voll:is(:disabled, [aria-disabled='true']),
+.ton:disabled {
+	background: var(--ruhend);
+	color: var(--ruhend-inhalt);
+}
+.textknopf {
+	display: block;
+	width: 100%;
+	min-height: var(--treffflaeche);
+	border: 0;
+	background: none;
+	color: var(--akzent);
+	font: inherit;
+	text-align: center;
+	cursor: pointer;
+}
+
+.zusammenfassung {
+	margin: calc(-1 * var(--raum-1)) 0 var(--raum-4);
+	font-size: var(--unterzeile);
+	color: var(--text-zweit);
+}
+
+/* Papier ist weiss, auch nachts, nur nicht so grell. */
+@media (prefers-color-scheme: dark) {
+	.papier {
+		filter: brightness(0.9);
+	}
+}
+
+/* --- Suchfeld ------------------------------------------------------------ */
+/* Kapsel, Lupe links, Leeren rechts. */
+.suchfeld {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--raum-2);
+	min-height: var(--treffflaeche);
+	margin-bottom: var(--raum-4);
+	padding: 0 0 0 var(--raum-4);
+	border-radius: var(--radius-rund);
+	background: color-mix(in srgb, var(--text) 8%, transparent);
+	color: var(--text-zweit);
+}
+
+.suchfeld input {
+	flex: 1;
+	min-width: 0;
+	min-height: var(--treffflaeche);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--text);
+	/* 16 px: darunter zoomt Safari beim Antippen hinein. */
+	font: inherit;
+	font-size: max(16px, 1em);
+	text-overflow: ellipsis;
+	outline: none;
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.suchfeld input::placeholder {
+	color: var(--text-zweit);
+	opacity: 1;
+}
+
+.suchfeld input::-webkit-search-cancel-button {
+	display: none;
+}
+
+.suchfeld .leeren {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--treffflaeche);
+	height: var(--treffflaeche);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--text-dritt);
+	cursor: pointer;
+}

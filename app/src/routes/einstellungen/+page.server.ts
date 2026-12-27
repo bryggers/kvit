@@ -1,0 +1,101 @@
+import { fail } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
+import type { Actions, PageServerLoad } from './$types';
+import { ANTHROPIC_API_KEY } from '$app/env/private';
+import { VAPID_PUBLIC_KEY } from '$app/env/public';
+import { VERSION } from '#lib/fassung';
+import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
+import { db } from '#lib/server/db';
+import { benutzer, pushAnmeldung } from '#lib/server/db/schema';
+import { vorname, type Person } from '#lib/server/dokumente';
+import { darf_einrichten, verbinden } from '#lib/server/einrichten';
+import { EingabeFehler } from '#lib/server/fehler';
+import { paperless_stand } from '#lib/server/metriken';
+import { push_bereit } from '#lib/server/push';
+import { styr_stand, styr_trennen, styr_verbinden, verhalten_setzen } from '#lib/server/styr';
+import { paperless_zugang } from '#lib/server/zugang';
+import { zeitpunkt } from '#lib/zeit';
+
+export const load: PageServerLoad = async ({ locals }) => {
+	const b = locals.benutzer!;
+	const [geraete, alle] = await Promise.all([
+		db.select().from(pushAnmeldung).where(eq(pushAnmeldung.benutzerId, b.id)).orderBy(pushAnmeldung.angelegtAm),
+		db.select({ id: benutzer.id, anzeigename: benutzer.anzeigename, umfang: benutzer.umfang }).from(benutzer).orderBy(benutzer.angelegtAm)
+	]);
+	const stand = paperless_stand();
+	const darf = await darf_einrichten(b);
+	const z = darf ? await paperless_zugang() : null;
+	const styr = await styr_stand();
+	return {
+		push_bereit: push_bereit(),
+		push_schluessel: VAPID_PUBLIC_KEY ?? null,
+		umfang: b.umfang as 'alles' | 'offen',
+		geraete: geraete.map((g) => ({
+			id: g.id,
+			endpunkt: g.endpunkt,
+			name: g.geraetename ?? 'Gerät',
+			ruhe: g.ruheVon !== null && g.ruheBis !== null ? { von: g.ruheVon, bis: g.ruheBis } : null,
+			angelegt: g.angelegtAm.toISOString(),
+			zuletzt: g.zuletztBenutztAm?.toISOString() ?? null,
+			fehler: g.letzterFehler
+		})),
+		/** Die anderen im Haushalt: Sie erfahren, was man abhakt. */
+		andere: alle.filter((x) => x.id !== b.id).map(vorname),
+		paperless: stand.abgewiesen ? 'Token gilt nicht mehr' : stand.fehler ? 'antwortet nicht' : stand.am ? `verbunden, ${zeitpunkt(stand.am)}` : 'noch nicht gefragt',
+		paperless_fehler: stand.fehler !== null,
+		/** Nur für den, der es ändern darf, und ohne den Token. */
+		zugang: z && { url: z.url, link: z.link },
+		/** Für alle, `null`: nicht verbunden. */
+		styr: styr && (styr.fehler ? 'gestört' : 'verbunden'),
+		/** Auch nur für den, der es ändern darf, und ohne den Schlüssel. */
+		styr_zugang: darf ? { stand: styr } : null,
+		ki: ANTHROPIC_API_KEY ? 'Claude' : 'nur feste Regeln',
+		anbieter: anmeldung_konfig().oidc?.name ?? 'Paperless',
+		version: VERSION
+	};
+};
+
+/** Was nicht ging, steht als Satz im Blatt. */
+async function als_antwort(tun: () => Promise<void>) {
+	try {
+		await tun();
+		return {};
+	} catch (e) {
+		if (e instanceof EingabeFehler) return fail(e.status, { fehler: e.message });
+		throw e;
+	}
+}
+async function darf_sein(p: Person) {
+	if (!(await darf_einrichten(p))) throw new EingabeFehler('Das kann nur, wer in Paperless Superuser ist.', 403);
+}
+
+export const actions: Actions = {
+	paperless: async ({ request, locals }) => {
+		const f = await request.formData();
+		const text = (n: string) => String(f.get(n) ?? '').trim();
+		return als_antwort(() => verbinden({ url: text('url'), schluessel: text('token'), link: text('link') }, locals.benutzer!));
+	},
+	/** Prüft Adresse und Schlüssel, sichert nur bei Erfolg und meldet Kvit gleich dort an. */
+	styr_verbinden: async ({ request, locals, url }) => {
+		const f = await request.formData();
+		const text = (n: string) => String(f.get(n) ?? '').slice(0, 2000);
+		return als_antwort(async () => {
+			await darf_sein(locals.benutzer!);
+			await styr_verbinden({ url: text('url'), schluessel: text('schluessel') }, { von: locals.benutzer!.id, eigene: url.origin });
+		});
+	},
+	styr_trennen: async ({ locals }) =>
+		als_antwort(async () => {
+			await darf_sein(locals.benutzer!);
+			await styr_trennen();
+		}),
+	styr_verhalten: async ({ request, locals }) => {
+		const f = await request.formData();
+		const was = f.get('was');
+		if (was !== 'selbst' && was !== 'liste') return fail(400, { fehler: 'Diese Einstellung gibt es nicht.' });
+		return als_antwort(async () => {
+			await darf_sein(locals.benutzer!);
+			await verhalten_setzen(was, f.get('an') === 'an');
+		});
+	}
+};

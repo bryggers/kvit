@@ -1,0 +1,120 @@
+name: Prüfen
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Wie das Abbild (app/Dockerfile: node:26-alpine).
+  NODE_VERSION: '26'
+
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      # src/env.ts prüft die Umgebung schon beim Bauen. Die Werte werden dabei
+      # nicht benutzt.
+      - run: npm run build
+        env:
+          DATABASE_URL: postgres://bau@bau/bau
+          PAPERLESS_URL: http://bau
+          PAPERLESS_TOKEN: bau
+
+  # Baut das Abbild und startet Kvit, wie es im README steht. Paperless ist
+  # die Probewelt, sie läuft daneben auf dem Runner.
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KEKSE: /tmp/kekse
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Kvit neben Paperless
+        working-directory: docker
+        run: |
+          (cd ../app && WELT_ADRESSE=0.0.0.0 nohup node --experimental-strip-types werkzeuge/probewelt/server.ts > /tmp/welt.log 2>&1 &)
+          cp ../app/.env.example .env && chmod 600 .env
+          sed -i -e 's#^ORIGIN=.*#ORIGIN=http://localhost:3000#' -e 's#^PAPERLESS_URL=.*#PAPERLESS_URL=http://host.docker.internal:59110#' \
+            -e 's#^PAPERLESS_TOKEN=.*#PAPERLESS_TOKEN=probewelt#' -e 's/^# METRIK_SCHLUESSEL=.*/METRIK_SCHLUESSEL=probe/' .env
+          docker compose up -d --build --wait --wait-timeout 180
+          curl -fsS http://localhost:3000/gesundheit
+          # Ohne Anmeldung führt jeder Weg zur Anmeldeseite.
+          test "$(curl -fsS -o /dev/null -L -w '%{url_effective}' http://localhost:3000/offen)" = 'http://localhost:3000/anmelden?weiter=%2Foffen'
+
+      - name: Anmelden mit dem Konto aus Paperless
+        run: |
+          anmelden() {
+            curl -sS -o /tmp/antwort.html -w '%{http_code} %{redirect_url}' -c "$KEKSE" -H 'Accept: text/html' -H 'Origin: http://localhost:3000' \
+              --data-urlencode benutzername=anna --data-urlencode "passwort=$1" --data-urlencode weiter=/neu http://localhost:3000/anmelden
+          }
+          test "$(anmelden falsch)" = '400 '
+          grep -q 'Benutzername oder Passwort stimmt nicht.' /tmp/antwort.html
+          test "$(anmelden probewelt)" = '303 http://localhost:3000/neu'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -b "$KEKSE" http://localhost:3000/ablage)" = 200
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:3000/metrics)" = 401
+          curl -fsS -H 'Authorization: Bearer probe' http://localhost:3000/metrics | grep '^kvit_dokumente'
+
+      - name: Sichern und auf einem leeren Rechner zurückspielen
+        working-directory: docker
+        env:
+          KVIT_BACKUP_ZIEL: /tmp/sicherung
+          KVIT_BACKUP_LOG: /tmp/sicherung.log
+        run: |
+          frage() { docker compose exec -T db psql -U kvit -d kvit -tAc "$1"; }
+          docker compose exec -T kvit sha256sum /geheim/db_passwort /geheim/vapid.json > /tmp/vorher
+          sicherung/backup_run.sh
+          cat /tmp/sicherung.log
+          docker compose down -v
+          # Ab hier wie in docs/betrieb.md.
+          docker compose run --rm -T --no-deps --user root --entrypoint tar kvit xzf - -C / < /tmp/sicherung/geheim-*.tar.gz
+          docker compose up -d --wait db
+          gunzip -c /tmp/sicherung/kvit-db-*.sql.gz | docker compose exec -T db psql -q -U kvit -d kvit
+          docker compose up -d --wait --wait-timeout 120
+          test "$(frage "select anzeigename from benutzer")" = 'Anna Muster'
+          docker compose exec -T kvit sha256sum /geheim/db_passwort /geheim/vapid.json | diff /tmp/vorher -
+          # Die Sitzung gilt weiter.
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -b "$KEKSE" http://localhost:3000/neu)" = 200
+          # Ohne laufende Datenbank muss das Skript scheitern, nicht „OK“ sagen.
+          # Und ohne laufendes Kvit auch, sonst fehlten die Schlüssel unbemerkt.
+          for dienst in kvit db; do
+            docker compose stop "$dienst"
+            if sicherung/backup_run.sh; then echo "Ohne $dienst meldet die Sicherung Erfolg"; exit 1; fi
+          done
+          docker compose down -v
+
+      - name: Tailscale-Beispiel ist gültig
+        working-directory: docker/beispiele/tailscale
+        run: |
+          cp env.example .env && cp serve.json.example serve.json
+          docker compose config --quiet
+          for f in *.sh ../../sicherung/*.sh; do bash -n "$f"; done
+
+      - if: failure()
+        run: |
+          tail -20 /tmp/welt.log || true
+          cd docker && docker compose logs --tail 60 || true
