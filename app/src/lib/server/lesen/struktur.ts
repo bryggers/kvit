@@ -8,10 +8,10 @@ import { glatt, tage_finden } from './text';
 type Fund = { zahlung: Zahlung; text: string; quelle: 'girocode' | 'erechnung' };
 
 /** Der GiroCode hat kein Feld für die Frist. Nur einen ausdrücklich genannten Tag ergänzen. */
-function frist(text: string): string | null {
+function fristen(text: string): string[] {
 	const funde = text.matchAll(/\b(?:zahlbar bis(?: zum)?|fällig (?:am|bis)|zahlungsziel|due date)\s*:?\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4}|\d{4}-\d{2}-\d{2})(?!\d)/gi);
 	const tage = new Set([...funde].flatMap((f) => tage_finden(f[1])));
-	return tage.size === 1 ? [...tage][0] : null;
+	return [...tage];
 }
 
 const im_text = (text: string) => /(?<!\p{L})(?:rechnung|eingangsrechnung|schlussrechnung|teilrechnung|invoice)(?!\p{L})/iu.test(text);
@@ -48,9 +48,9 @@ async function aus_pdf(daten: Uint8Array, rechnung: boolean, text: string): Prom
 		for (const n of seiten) codes.push(...girocodes(await fuer_qr(pdf, n)));
 		const z = anlage ?? codes[0];
 		if (!z || codes.some((c) => c.iban !== z.iban || c.betrag !== z.betrag || c.waehrung !== z.waehrung || (c.zweck && z.zweck && c.zweck !== z.zweck))) return null;
-		const tag = frist(text);
-		if (anlage?.faellig && tag && tag !== anlage.faellig) return null;
-		return anlage ? { zahlung: anlage, text, quelle: 'erechnung' } : { zahlung: { ...z, faellig: tag }, text, quelle: 'girocode' };
+		const tage = fristen(text);
+		if (tage.length > 1 || (anlage?.faellig && tage.length && tage[0] !== anlage.faellig)) return null;
+		return anlage ? { zahlung: anlage, text, quelle: 'erechnung' } : { zahlung: { ...z, faellig: tage[0] ?? null }, text, quelle: 'girocode' };
 	});
 }
 
@@ -66,7 +66,7 @@ export async function strukturiert(d: PlDokument, art: string | null, text: stri
 		return aus_pdf(daten, rechnung, text).catch(() => null);
 	}
 	const zahlung = erechnung(daten);
-	const tag = frist(text);
-	if (zahlung?.faellig && tag && tag !== zahlung.faellig) return null;
+	const tage = fristen(text);
+	if (tage.length > 1 || (zahlung?.faellig && tage.length && tage[0] !== zahlung.faellig)) return null;
 	return zahlung ? { zahlung, text, quelle: 'erechnung' } : null;
 }

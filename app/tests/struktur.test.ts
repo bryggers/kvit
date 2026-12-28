@@ -130,6 +130,15 @@ describe('Zahlungsdaten ohne KI', () => {
 		expect((await lesen(d, heute)).aufgabe).toBeNull();
 	});
 
+	test('zwei verschiedene Zahlungsziele sperren die Überweisung auch bei passender XML-Frist', async () => {
+		const text = 'Zahlbar bis 02.01.2027. Fällig am 17.01.2027.';
+		for (const d of [ablegen(bytes(ubl), text, true), ablegen(zugferd(cii), text), ablegen(pdf([], kaestchen(350, IBANS.glanz)), text)]) {
+			expect.soft((await lesen(d, heute)).aufgabe, d.original_file_name).toBeNull();
+		}
+		const doppelt = 'Zahlbar bis 02.01.2027. Fällig am 02.01.2027.';
+		expect(await lesen(ablegen(bytes(ubl), doppelt, true), heute)).toMatchObject(erwartet);
+	});
+
 	test('derselbe Zahlbetrag in einer anderen Währung ist kein Nachweis', async () => {
 		for (const text of ['Zahlbetrag 157,80 EUR', 'Zu zahlen: € 157,80']) {
 			expect((await lesen(ablegen(bytes(ubl), text, true), heute)).aufgabe, text).toBe('ueberweisen');
