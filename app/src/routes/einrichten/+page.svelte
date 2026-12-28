@@ -11,11 +11,18 @@
 	let code = $state('');
 	let lesen = $state(true);
 	let sendet = $state(false);
-	onMount(() => {
-		code = location.hash.slice(1);
-		if (code) replaceState('/einrichten', {});
-	});
+	// Ein einmaliger Link im bereits geöffneten Tab ändert nur den Teil nach #.
+	// In diesem Fall hängt Svelte die Seite nicht noch einmal ein.
+	function link_lesen() {
+		const neu = location.hash.slice(1);
+		if (!neu) return;
+		code = neu;
+		replaceState('/einrichten', {});
+	}
+	onMount(link_lesen);
 </script>
+
+<svelte:window onhashchange={link_lesen} />
 
 <Anmeldeseite titel="Paperless verbinden" text="Wo liegen deine Dokumente?" symbol="kvit">
 	{#if code}

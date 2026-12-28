@@ -10,6 +10,7 @@
 	import Symbol from './Symbol.svelte';
 	import ThemenBlatt from './ThemenBlatt.svelte';
 
+	let { nur_lesen }: { nur_lesen: boolean } = $props();
 	const n = $derived(auswahl.zahl);
 	const ruht = $derived(n === 0);
 	let frage = $state(false);
@@ -37,9 +38,13 @@
 
 <div class="leiste glas" role="toolbar" aria-label="Mit der Auswahl">
 	<button type="button" aria-disabled={ruht || teilt} aria-label="Teilen" onclick={() => void jetzt_teilen()}><Symbol name="teilen" groesse="25px" /></button>
-	<button type="button" aria-disabled={ruht} aria-label="Themen" onclick={() => ruht || (themen = true)}><Symbol name="thema" groesse="25px" /></button>
+	{#if !nur_lesen}
+		<button type="button" aria-disabled={ruht} aria-label="Themen" onclick={() => ruht || (themen = true)}><Symbol name="thema" groesse="25px" /></button>
+	{/if}
 	<p role="status">{ruht ? 'Tippe an, was du meinst' : n === 1 ? '1 ausgewählt' : `${n} ausgewählt`}</p>
-	<button type="button" class="papierkorb" aria-disabled={ruht} aria-label="In den Papierkorb" onclick={() => ruht || (frage = true)}><Symbol name="papierkorb" groesse="25px" /></button>
+	{#if !nur_lesen}
+		<button type="button" class="papierkorb" aria-disabled={ruht} aria-label="In den Papierkorb" onclick={() => ruht || (frage = true)}><Symbol name="papierkorb" groesse="25px" /></button>
+	{/if}
 </div>
 
 <ThemenBlatt offen={themen} dokumente={[...auswahl.dokumente.values()]} onschliessen={() => (themen = false)} ongesichert={() => auswahl.beenden()} />

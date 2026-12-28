@@ -7,6 +7,7 @@ import { gueltige, zahlen } from '#lib/server/dokumente';
 import { darf_einrichten } from '#lib/server/einrichten';
 import { gaeste, type Gast } from '#lib/server/klopfen';
 import { empfaenger } from '#lib/server/lesen/ki_konfig';
+import { nur_lesen } from '#lib/server/lesemodus';
 import { live_nummer } from '#lib/server/live';
 import { styr_zugang } from '#lib/server/styr';
 
@@ -16,7 +17,7 @@ export const load: LayoutServerLoad = async ({ locals, depends, cookies }) => {
 	// Seitenleiste ab 1100 px offen oder eingeklappt (+layout.svelte), vom Gerät gemerkt.
 	const seitenleiste: 'auf' | 'zu' = cookies.get('kvit_seitenleiste') === 'zu' ? 'zu' : 'auf';
 	const b = locals.benutzer;
-	if (!b) return { ki: null, benutzer: null, zahlen: { neu: 0, offen: 0, dringend: 0 }, gilt: [] as number[], klopft: [] as Gast[], styr_da: false, ...live, seitenleiste };
+	if (!b) return { nur_lesen: true, ki: null, benutzer: null, zahlen: { neu: 0, offen: 0, dringend: 0 }, gilt: [] as number[], klopft: [] as Gast[], styr_da: false, ...live, seitenleiste };
 	const [[bild], z, gilt, klopft, styr] = await Promise.all([
 		db.select({ geholtAm: benutzerBild.geholtAm }).from(benutzerBild).where(eq(benutzerBild.benutzerId, b.id)),
 		zahlen(b),
@@ -25,6 +26,7 @@ export const load: LayoutServerLoad = async ({ locals, depends, cookies }) => {
 		styr_zugang()
 	]);
 	return {
+		nur_lesen: nur_lesen(),
 		ki: empfaenger(),
 		benutzer: {
 			bild: bild_adresse(b.id, bild?.geholtAm),

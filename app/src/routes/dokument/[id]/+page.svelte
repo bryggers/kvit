@@ -506,20 +506,31 @@
 	<section class="gruppe">
 		<h2>Angaben</h2>
 		<ul class="liste felder" style:--trenner-links="16px">
-			{#each angaben as { f, text } (f)}
+			{#snippet angabe(name: string, text: string | null, leer: string, bearbeiten: (() => void) | null)}
+				{#snippet inhalt()}
+					<span class="was">{name}</span><span class="wert" class:leer={!text}>{text ?? leer}</span>
+				{/snippet}
 				<li>
-					<button type="button" class="zeile" aria-label="{TITEL[f]} ändern: {text ?? 'leer'}" onclick={() => aendern(f)}>
-						<span class="was">{TITEL[f]}</span><span class="wert" class:leer={!text}>{text ?? (f === 'betrag' ? 'keiner' : 'fehlt')}</span><span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>
-					</button>
+					{#if bearbeiten}
+						<button type="button" class="zeile" aria-label="{name} ändern: {text ?? 'leer'}" onclick={bearbeiten}>
+							{@render inhalt()}<span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>
+						</button>
+					{:else}
+						<div class="zeile">{@render inhalt()}</div>
+					{/if}
 				</li>
+			{/snippet}
+			{#each angaben as { f, text } (f)}
+				{@const lokal = data.fuehrt && (f === 'betrag' || f === 'faellig')}
+				{@render angabe(TITEL[f], text, f === 'betrag' ? 'keiner' : 'fehlt', data.nur_lesen && !lokal ? null : () => aendern(f))}
 			{/each}
-			<li>
-				<button type="button" class="zeile" aria-label="Themen ändern: {data.dazu.themen.map((t) => t.name).join(', ') || 'keins'}" onclick={() => (themen_offen = true)}>
-					<span class="was">Themen</span><span class="wert" class:leer={!data.dazu.themen.length}>{data.dazu.themen.map((t) => t.name).join(', ') || 'keins'}</span><span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>
-				</button>
-			</li>
+			{@render angabe('Themen', data.dazu.themen.map((t) => t.name).join(', ') || null, 'keins', data.nur_lesen ? null : () => (themen_offen = true))}
 		</ul>
-		<p class="fuss">Stimmt etwas nicht, tippst du es an. Paperless bekommt die Korrektur gleich mit.</p>
+		{#if data.nur_lesen}
+			<p class="fuss">Nur lesen ist eingeschaltet. {data.fuehrt ? 'Änderungen bleiben in Kvit.' : 'Das Dokument bleibt in Paperless unverändert.'}</p>
+		{:else}
+			<p class="fuss">Stimmt etwas nicht, tippst du es an. Paperless bekommt die Korrektur gleich mit.</p>
+		{/if}
 	</section>
 
 	{#if data.dazu.absender || data.dazu.themen.length}
@@ -562,7 +573,7 @@
 			{#if data.artikel_lesen}<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || void artikel_lesen()}>Artikel lesen</button>{/if}
 			<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || void neu_lesen()}>{beschaeftigt ? 'Einen Moment …' : 'Noch einmal lesen'}</button>
 		{/if}
-		{#if !data.offen}<button type="button" class="textknopf rot" onclick={() => (wegwerfen = true)}>In den Papierkorb</button>{/if}
+		{#if !data.nur_lesen && !data.offen}<button type="button" class="textknopf rot" onclick={() => (wegwerfen = true)}>In den Papierkorb</button>{/if}
 	</div>
 	{/key}
 	</div>

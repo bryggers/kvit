@@ -449,12 +449,12 @@
 		<a class="suchkreis glas" class:klein={kapsel.klein} class:weg={auswahl.an} class:gewaehlt={stelle === SUCHE} href="/suche" aria-label="Suche" aria-current={stelle === SUCHE ? 'page' : undefined} onclick={(e) => tab_tippen(e, '/suche')}>
 			<Symbol name="suche" groesse="26px" />
 		</a>
-		{#if auswahl.an}<Auswahlleiste />{/if}
+		{#if auswahl.an}<Auswahlleiste nur_lesen={data.nur_lesen} />{/if}
 	{/if}
 
 	{#if data.benutzer}
 		<EinstellungenBlatt />
-		<HinzufuegenBlatt />
+		{#if !data.nur_lesen}<HinzufuegenBlatt />{/if}
 		<Klopft ki={data.ki} gaeste={data.klopft} />
 	{/if}
 </div>

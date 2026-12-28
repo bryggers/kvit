@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## Noch nicht veröffentlicht
+
+- Der einmalige Einrichtungslink öffnet das Formular auch im bereits geöffneten Tab.
+- Im Lesemodus zeigt Kvit auf dem Beleg, welche Angaben sich in Kvit berichtigen lassen.
+  Aktionen, die das Archiv ändern würden, entfallen auch bei der Mehrfachauswahl.
+
 ## 0.8.0 (2026-12-28)
 
 - **Erster Start.** Ein einmaliger Link vom Server öffnet die Einrichtung von Paperless. „Nur lesen“ ist voreingestellt.

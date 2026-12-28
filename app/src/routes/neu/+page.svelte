@@ -46,7 +46,7 @@
 <svelte:head><title>Neu – Kvit</title></svelte:head>
 
 <Seite titel="Neu">
-	{#snippet rechts()}<HinzufuegenKnopf /><EinstellungenKnopf />{/snippet}
+	{#snippet rechts()}{#if !data.nur_lesen}<HinzufuegenKnopf />{/if}<EinstellungenKnopf />{/snippet}
 
 	{#if data.stoerung !== null}
 		<div class="band warnung">

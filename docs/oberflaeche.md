@@ -132,6 +132,9 @@ dem Papier, als Textmarker.
   wieder alles, was noch keinen Haken hat.
 - **„Bitte ansehen“ bleibt in „Neu“, bis es jemand tut.** Das konnte Kvit nicht lesen, oder es weiß nicht,
   ob etwas zu überweisen ist. In „Offen“ steht es nicht, nach neunzig Tagen wäre es also ganz weg.
+- **„Nur lesen“** steht unter den Angaben auf dem Beleg. Was nur Paperless ändern kann,
+  steht als Text ohne Pfeil da. Bei Belegen, die Kvit führt, lassen sich Betrag und Fälligkeit
+  weiter in Kvit berichtigen. Hinzufügen und Papierkorb entfallen. Bei der Mehrfachauswahl bleibt Teilen.
 - **Belege von vor Kvit** zeigen den Betrag aus dem Feld „Betrag“ in Paperless, sonst den aus
   dem Titel, in seiner Währung. Gibt es keinen, bleibt die Zeile weg. „fehlt“ steht nur dort,
   wo man den Betrag durch Antippen nachtragen kann.

@@ -6,6 +6,7 @@ import { einmalig, erstmals, vorbereiten } from '#lib/server/erster_start';
 import { empfaenger, ki_bilden } from '#lib/server/lesen/ki_konfig';
 import { nur_lesen } from '#lib/server/lesemodus';
 import { paperless_zugang, zugang_vergessen } from '#lib/server/zugang';
+import { load as rahmen } from '../src/routes/+layout.server';
 import { leeren, person } from './hilfe';
 import { probewelt_unter, umgebung_setzen } from './umgebung';
 import { welt_bauen, welt_starten } from '../werkzeuge/probewelt/welt';
@@ -46,9 +47,13 @@ test.each([true, false])('Einmal verbinden, beim Neustart bleibt Nur lesen = %s'
 		await vorbereiten(start, datei);
 		expect(start).toHaveBeenCalledTimes(2);
 		expect(nur_lesen()).toBe(lesen);
+		const anna = await person('anna');
+		const seite = () => rahmen({ locals: { benutzer: anna }, depends: () => {}, cookies: { get: () => undefined } } as never);
+		expect(await seite()).toMatchObject({ nur_lesen: lesen });
 		expect((await paperless_zugang()).url).toBe(url);
 		vi.stubEnv('PAPERLESS_NUR_LESEN', 'aus');
 		expect(nur_lesen()).toBe(false);
+		expect(await seite()).toMatchObject({ nur_lesen: false });
 	} finally {
 		server.closeAllConnections();
 		server.close();

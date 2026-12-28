@@ -20,7 +20,11 @@ Gib die Adresse aus Sicht des Containers ein und den API-Token aus dem Paperless
 ersten erfolgreichen Prüfung oder bis zum Neustart. Dann gibt es auf einer leeren Installation einen neuen.
 Kvit speichert den Zugang und die Wahl „Nur lesen“ in der Datenbank. Schütze deshalb auch die Sicherungen.
 
-„Nur lesen“ ist anfangs eingeschaltet. Zum späteren Freigeben in `.env` ausdrücklich
+„Nur lesen“ ist anfangs eingeschaltet. Kvit lässt das Archiv unverändert. Du kannst weiterhin
+Belege ansehen, teilen und abhaken. Bei Belegen, die Kvit selbst führt, kannst du auch Betrag und
+Fälligkeit in Kvit berichtigen. Bei älteren Archivbelegen bleibt der Betrag schreibgeschützt.
+
+Zum späteren Freigeben in `.env` ausdrücklich
 `PAPERLESS_NUR_LESEN=aus` setzen und `docker compose up -d` ausführen. Die Einstellung in der Datei hat Vorrang.
 
 Wer den Zugang in `.env` einträgt, lässt die Einrichtung in der App aus. Dabei gelten diese Angaben:
