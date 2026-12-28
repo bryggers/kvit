@@ -14,7 +14,7 @@ function frist(text: string): string | null {
 	return tage.size === 1 ? [...tage][0] : null;
 }
 
-const im_text = (text: string) => /(?:rechnung|\binvoice)\b/i.test(text);
+const im_text = (text: string) => /(?<!\p{L})(?:rechnung|eingangsrechnung|schlussrechnung|teilrechnung|invoice)(?!\p{L})/iu.test(text);
 
 async function aus_pdf(daten: Uint8Array, rechnung: boolean, text: string): Promise<Fund | null> {
 	return mit_original_pdf(daten, async (pdf) => {
@@ -43,7 +43,7 @@ async function aus_pdf(daten: Uint8Array, rechnung: boolean, text: string): Prom
 			text = glatt(teile.join(' '));
 		}
 		// Auch Spendenbriefe tragen GiroCodes. Allein daraus entsteht keine Aufgabe.
-		if (!rechnung && !anlage && !im_text(text)) return null;
+		if (!anlage && ((!rechnung && !im_text(text)) || /\b(?:bitte spenden|spendenaufruf|freiwillige spende|please donate)\b/i.test(text))) return null;
 		const codes: Zahlung[] = [];
 		for (const n of seiten) codes.push(...girocodes(await fuer_qr(pdf, n)));
 		const z = anlage ?? codes[0];
@@ -66,5 +66,7 @@ export async function strukturiert(d: PlDokument, art: string | null, text: stri
 		return aus_pdf(daten, rechnung, text).catch(() => null);
 	}
 	const zahlung = erechnung(daten);
+	const tag = frist(text);
+	if (zahlung?.faellig && tag && tag !== zahlung.faellig) return null;
 	return zahlung ? { zahlung, text, quelle: 'erechnung' } : null;
 }

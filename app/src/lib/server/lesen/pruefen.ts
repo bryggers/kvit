@@ -56,8 +56,17 @@ export function zahlung_pruefen(z: Zahlung, text: string, o: Beleg): Gelesen {
 	const betraege = betraege_finden(text);
 	const konto_passt = !konten.length || (iban && konten.includes(iban) && !EIGENES_KONTO.test(davor(text, iban)));
 	// Eine gleich hohe Einzelposition genügt nicht, wenn ein anderer Zahlbetrag dasteht.
-	const offen = betraege.filter((b) => /(?:zahlbetrag|offener betrag|zu zahlen|amount due)\s*:?\s*(?:EUR|€)?\s*$/i.test(text.slice(Math.max(0, b.ab - 40), b.ab)));
-	const betrag_passt = offen.length ? offen.every((b) => b.wert === z.betrag) : !betraege.length || betrag_steht_da(text, z.betrag);
+	const offen = betraege.flatMap((b) => {
+		const davor = text.slice(Math.max(0, b.ab - 48), b.ab);
+		const m = /(?:zahlbetrag|offener betrag|zu zahlen|amount due)\s*:?\s*(EUR|Euro|€|[A-Z]{3})?\s*$/i.exec(davor);
+		if (!m) return [];
+		const danach = /^\s*(€|Euro\b|[A-Z]{3}\b)/.exec(text.slice(b.bis));
+		const waehrung = m[1] ?? danach?.[1];
+		return [{ wert: b.wert, waehrung: waehrung?.toUpperCase().replace(/^(?:€|EURO)$/, 'EUR') }];
+	});
+	const betrag_passt = offen.length
+		? offen.every((b) => b.wert === z.betrag && (!b.waehrung || b.waehrung === z.waehrung))
+		: !betraege.length || betrag_steht_da(text, z.betrag);
 	const andere_zahlweise = /(?:zahlungs(?:art|weise|methode)|zahlart)\s*:?\s*(?:per |mit )?(?:(?:SEPA[- ])?Lastschrift|PayPal|Kreditkarte|Barzahlung)\b/i.test(text);
 	let zahlweise = z.zahlweise;
 	if (zahlweise === 'ueberweisen' && (!iban || !iban_gueltig(iban) || !konto_passt || !betrag_passt || andere_zahlweise)) {

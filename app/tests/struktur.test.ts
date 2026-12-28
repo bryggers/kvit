@@ -125,6 +125,27 @@ describe('Zahlungsdaten ohne KI', () => {
 		expect((await lesen({ ...d, content: 'Bitte spenden Sie.' }, heute)).aufgabe).toBeNull();
 	});
 
+	test('abweichende Frist im sichtbaren Text einer XRechnung sperrt die Überweisung', async () => {
+		const d = ablegen(bytes(ubl), 'Zahlbar bis 17.01.2027', true);
+		expect((await lesen(d, heute)).aufgabe).toBeNull();
+	});
+
+	test('derselbe Zahlbetrag in einer anderen Währung ist kein Nachweis', async () => {
+		for (const text of ['Zahlbetrag 157,80 EUR', 'Zu zahlen: € 157,80']) {
+			expect((await lesen(ablegen(bytes(ubl), text, true), heute)).aufgabe, text).toBe('ueberweisen');
+		}
+		for (const text of ['Zahlbetrag 157,80 CHF', 'Zu zahlen: CHF 157,80']) {
+			const d = ablegen(bytes(ubl), text, true);
+			expect((await lesen(d, heute)).aufgabe, text).toBeNull();
+		}
+	});
+
+	test('ein GiroCode für eine Spende ist auch neben einer Abrechnung keine Rechnung', async () => {
+		const bild = pdf([], kaestchen(350, IBANS.glanz));
+		const d = { ...ablegen(bild, 'Jahresabrechnung. Bitte spenden Sie.'), title: 'Post', document_type: null };
+		expect((await lesen(d, heute)).aufgabe).toBeNull();
+	});
+
 	test('bei zwei verschiedenen Zahlungscodes entsteht keine Überweisung', async () => {
 		const bild = pdf([], [...kaestchen(40, IBANS.glanz), ...kaestchen(350, IBANS.tier)]);
 		expect((await lesen(ablegen(bild), heute)).aufgabe).toBeNull();
