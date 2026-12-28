@@ -39,7 +39,9 @@ export async function aktion<T = Record<string, unknown>>(ziel: string, felder: 
 		const r = deserialize(await antwort.text());
 		if (r.type === 'success') return { ok: true, daten: (r.data ?? {}) as T };
 		if (r.type === 'failure') return { ok: false, fehler: String(r.data?.fehler ?? 'Das ging nicht.'), netz: false, status: r.status };
-		return { ok: false, fehler: 'Das ging nicht.', netz: false };
+		// Ohne Sitzung antwortet hooks.server.ts selbst, mit einem Satz statt einem Ergebnis. Sonst ist es ein Proxy davor, und der weiß nicht, ob es ankam.
+		if (r.type !== 'error' && antwort.status >= 500) return { ok: false, fehler: NICHT_ERREICHT, netz: true };
+		return { ok: false, fehler: antwort.status === 401 ? 'Du bist nicht mehr angemeldet.' : 'Das ging nicht.', netz: false };
 	} catch {
 		return { ok: false, fehler: halt.signal.aborted ? 'Kvit antwortet nicht. Ob es ankam, ist noch unklar.' : NICHT_ERREICHT, netz: true };
 	} finally {

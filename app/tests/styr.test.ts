@@ -31,7 +31,7 @@ const andere = async (antwort: Parameters<typeof gegenstelle>[0]) => {
 	return g.url;
 };
 
-const aktion = async (was: 'styr_verbinden' | 'styr_trennen' | 'styr_verhalten', felder: Record<string, string> = {}, p = anna) => {
+const aktion = async (was: keyof typeof einstellen, felder: Record<string, string> = {}, p = anna) => {
 	const { wert } = await fangen(() =>
 		(einstellen[was] as (e: never) => Promise<any>)({ locals: { benutzer: p }, url: new URL('https://kvit.example.org/einstellungen'), request: new Request('https://kvit.example.org/', { method: 'POST', body: new URLSearchParams(felder) }) } as never)
 	);
@@ -73,6 +73,24 @@ describe('Verbinden', () => {
 		expect(await aktion('styr_trennen', {}, bo)).toEqual(nein);
 		expect(w.styr.anfragen).toEqual([]);
 		expect(await styr_stand()).toMatchObject({ url: PAPERLESS_URL, selbst: false });
+	});
+
+	test('wem es in Paperless eben genommen wurde, der trägt hier auch gleich kein anderes Styr mehr ein', async () => {
+		w.konten[0].is_superuser = false;
+		expect(await verbinden(PAPERLESS_URL)).toEqual({ status: 403, fehler: 'Das kann nur, wer in Paperless Superuser ist.' });
+		expect([w.styr.anfragen, await styr_stand()]).toEqual([[], null]);
+	});
+
+	test('beim Klopfen, Trennen und Umschalten wartet niemand auf Paperless: Sonst überholte ein Tipp den davor', async () => {
+		await styr_an();
+		const gefragt: string[] = [];
+		w.stoerung = (weg) => (weg.startsWith('/api/v1/') ? undefined : (gefragt.push(weg), undefined));
+		await aktion('styr_verhalten', { was: 'selbst', an: 'an' });
+		for (const was of ['klopfen', 'klopfen_zurueck', 'klopfen_erlauben', 'klopfen_ablehnen', 'styr_trennen'] as const) await aktion(was, { app: 'styr', url: 'https://styr.example.net', nr: '1' });
+		expect(gefragt).toEqual([]);
+		// Von Hand kann es eine beliebige Adresse sein. Da sieht Kvit nach.
+		await verbinden(PAPERLESS_URL);
+		expect(gefragt.join(' ')).toContain('/api/users/');
 	});
 
 	test.each<[string, (a: { pfad: string }) => { status?: number; json?: unknown } | undefined, string]>([

@@ -221,6 +221,28 @@ Kassenbons kennt. Kvit meldet sich dabei dort an, damit sich die Verbindung auch
 und der bisherige Schlüssel geht nur an die bisherige Adresse. Was von selbst geschieht, steht in `merker` (`styr_selbst`,
 `styr_liste`) und bleibt über ein neues Verbinden hinweg.
 
+**Anklopfen** erspart das Kopieren. Unterscheiden sich die Adressen nur im Namen (`kvit.example.net`, `styr.example.net`), finden sich
+beide selbst. Die eine App klopft an und gibt einen Schlüssel mit, der nur zum Verbinden taugt. In der anderen vergleicht jemand die Zahl
+und tippt „Erlauben“. Das Protokoll steht in Styr (`docs/api.md`, „Anklopfen“), der Kern `lib/server/klopfen.ts` ist in Kvit, Pleje, Styr
+und Vink dieselbe Datei, ebenso `lib/nachbar.ts`, `lib/server/kurz.ts` und ihre Tests. Was in Kvit anders ist:
+
+- **Nur Styr stellt einen Schlüssel aus,** Kvit hält ihn. Styr bekommt von hier nichts, denn es fragt hier nie etwas. Der Schlüssel vom
+  Anklopfen öffnet dort nur die Befehle für Kassenbons.
+- **Ob die Verbindung gilt, weiß allein Styr.** Trennt dort jemand, kommt ein Wink (`DELETE /api/v1/verbund/styr`). Den kann jeder im Netz
+  geben, deshalb glaubt Kvit ihm nicht, sondern fragt in Styr nach, höchstens einmal in der Sekunde (`styr_nachsehen()`). Dasselbe tut es,
+  wenn jemand die Einstellungen öffnet oder zu ihnen zurückkommt. Als getrennt gilt es nur, wenn Styr selbst den Schlüssel ablehnt, nicht
+  ein Proxy davor.
+- **Klopft es, sagt `GET /api/v1/info` auch, bei wem** (`klopft_bei`). Mit dem Schlüssel, mit dem Styr bei Pleje klopft, klingelt es hier
+  deshalb nicht, und mit einem verbrauchten auch nicht mehr.
+- **Trennt jemand hier, meldet sich Kvit dort ab,** und kommt das nicht an, in der nächsten Viertelstunde noch bis zu fünfmal
+  (`abmelden()`). Sonst stünde es in Styr weiter als verbunden, und der Schlüssel gälte noch. Ist Styr länger weg oder startet Kvit
+  derweil neu, bleibt es so, bis dort jemand trennt oder die beiden neu anklopfen.
+- **Der eigene Einmalschlüssel liegt nur im Speicher** (`klopfschluessel.ts`), wie das Klopfen selbst: Nach einem Neustart klopft man noch
+  einmal.
+- **Gefragt wird nur, wer es auch erlauben kann,** in der App und mit der Mitteilung. Hat dieselbe Person in Styr auf „Verbinden“ getippt,
+  klingelt es auch in der Nachtruhe: Sie sitzt davor.
+- Unter `/api/` ist sonst alles zu, auch für Angemeldete (`hooks.server.ts`).
+
 ## Mitteilungen
 
 | Anlass | An wen |

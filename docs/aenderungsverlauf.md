@@ -1,5 +1,17 @@
 # Änderungsverlauf
 
+## 0.6.0 – 2026-12-28
+
+- Styr verbinden, ohne einen Schlüssel zu kopieren: Steht es nebenan, erscheint es in den Einstellungen unter „Gefunden“. „Verbinden“
+  antippen, dort die Zahl vergleichen und erlauben. Aus Styr geht es genauso, dann fragt Kvit. Von Hand geht es weiter wie bisher.
+- Der Schlüssel, den Kvit dabei bekommt, öffnet in Styr nur die Kassenbons. Ein kopierter darf dort mehr. Den engeren bekommt, wer trennt und
+  neu anklopft.
+- Trennt jemand in Styr, steht es auch hier nicht länger als verbunden da, und umgekehrt, auch wenn Styr in dem Augenblick neu startet.
+  Offene Einstellungen zeigen es gleich, egal auf welchem Gerät es geschah.
+- Läuft die Anmeldung ab, während Kvit offen ist, steht beim nächsten Tipp „Du bist nicht mehr angemeldet“ statt „Das ging nicht“.
+
+**Beim Update:** keine Migration. Neue Variable, freiwillig: `EIGENE_ADRESSE`.
+
 ## 0.5.1 – 2026-12-27
 
 - Wer zügig untereinander abhakte, traf oft die Rechnung darunter: Die Zeilen rücken nach, und unter der Maus liegt schon die nächste.

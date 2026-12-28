@@ -110,6 +110,13 @@ export const variables = defineEnvVars({
 		schema: liste
 	},
 
+	/* --- Styr ----------------------------------------------------------- */
+	EIGENE_ADRESSE: {
+		description:
+			'Unter welcher Adresse Styr Kvit erreicht, z. B. http://kvit:3000. Nur nötig, wenn sie sich von der im Browser (ORIGIN) unterscheidet. Daraus ergibt sich, unter welcher Kvit nach Styr sucht.',
+		schema: adresse('EIGENE_ADRESSE')
+	},
+
 	/* --- Web Push. Fehlen die Schlüssel, gibt es keine Mitteilungen. --- */
 	VAPID_PUBLIC_KEY: {
 		description: 'Öffentlicher VAPID-Schlüssel für Web Push. Erzeugen mit `npx web-push generate-vapid-keys`.',

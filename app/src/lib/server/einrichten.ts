@@ -37,6 +37,15 @@ export async function darf_einrichten(p: Wer): Promise<boolean> {
 	return namen.some((n) => ist_konto_von(p, n));
 }
 
+/**
+ * Dasselbe, aber gerade nachgesehen: Wem es in Paperless eben genommen wurde, der soll es hier nicht noch fünf Minuten lang dürfen. Nur, wo jemand
+ * eine beliebige Adresse eintragen kann. Es dauert, solange Paperless braucht: Beim Klopfen überholte das Abbrechen sonst das Verbinden.
+ */
+export async function darf_jetzt(p: Wer): Promise<boolean> {
+	if (paperless_stand().fehler === null) await superuser_merken(true).catch(() => undefined);
+	return darf_einrichten(p);
+}
+
 /* ------------------------------------------------------------------ */
 /* Verbinden                                                           */
 /* ------------------------------------------------------------------ */
@@ -45,9 +54,7 @@ export async function darf_einrichten(p: Wer): Promise<boolean> {
 const TOKEN = /^[\x21-\x7e]{1,1000}$/;
 
 export async function verbinden(e: { url: string; schluessel: string; link: string }, p: Person): Promise<void> {
-	// Wem es in Paperless eben genommen wurde, der soll es hier nicht noch fünf Minuten lang dürfen.
-	if (paperless_stand().fehler === null) await superuser_merken(true).catch(() => undefined);
-	if (!(await darf_einrichten(p))) throw new EingabeFehler('Das kann nur, wer in Paperless Superuser ist.', 403);
+	if (!(await darf_jetzt(p))) throw new EingabeFehler('Das kann nur, wer in Paperless Superuser ist.', 403);
 
 	const adressen = adressen_lesen(e.url);
 	if (adressen.length === 0) throw new EingabeFehler('Bitte die Adresse von Paperless angeben, etwa https://paperless.example.org.');

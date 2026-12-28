@@ -1,11 +1,12 @@
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
-import { json, redirect } from '@sveltejs/kit';
+import { json, redirect, type RequestEvent } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { ANTHROPIC_API_KEY, KI_MODELL, PAPERLESS_NUR_LESEN, PAPERLESS_URL, SCHEIN_BENUTZER } from '$app/env/private';
 import { abgleich_wenn_faellig, alle_wenn_faellig } from '#lib/server/abgleich';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { SITZUNGS_COOKIE, benutzer_nach_namen, person_aufnehmen, sitzung_pruefen, sitzungs_cookie_setzen, sitzungs_hash } from '#lib/server/auth';
 import { db_schliessen } from '#lib/server/db';
+import { klopfschluessel_aufloesen } from '#lib/server/klopfschluessel';
 import { alle_stroeme_schliessen } from '#lib/server/live';
 import { alten_weg_schliessen } from '#lib/server/paperless_konto';
 import { log_schuetzen } from '#lib/server/protokoll';
@@ -59,8 +60,35 @@ const unter = (pfad: string, wurzel: string) => pfad === wurzel || pfad.startsWi
 /** Niemand rahmt Kvit ein, um einen Tipp auf „Überwiesen“ zu stehlen, und wohin ein Link führt, verrät nicht, von welchem Beleg er kam. */
 const SCHUTZ = { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
 
+/**
+ * Unter `/api/` spricht nur Styr von nebenan, ohne Anmeldung (lib/server/klopfen.ts). Zwei Dinge gehen ganz ohne Schlüssel: anklopfen, und der
+ * Wink, dass dort jemand getrennt hat. Geglaubt wird beides nicht, Kvit fragt in Styr nach. Der Schlüssel vom Anklopfen öffnet drei Wege. Alles
+ * andere ist zu, auch für Angemeldete.
+ */
+const OHNE_SCHLUESSEL = /^((GET|POST|DELETE) \/api\/v1\/anklopfen|DELETE \/api\/v1\/verbund\/styr)$/;
+const MIT_KLOPFSCHLUESSEL = /^(GET \/api\/v1\/info|POST \/api\/v1\/verbund|DELETE \/api\/v1\/verbund\/styr)$/;
+function abweisen(event: RequestEvent): Response | null {
+	const nein = (status: number, fehler: string) => json({ fehler }, { status });
+	const weg = `${event.request.method} ${event.url.pathname}`;
+	// Etwas anderes als „Bearer“ meint nicht Kvit, das setzt vielleicht ein Proxy davor.
+	const schluessel = /^Bearer\s+(\S+)$/i.exec(event.request.headers.get('authorization') ?? '')?.[1];
+	if (!schluessel) return OHNE_SCHLUESSEL.test(weg) ? null : nein(401, 'Hier geht es nur mit einem Schlüssel.');
+	const k = klopfschluessel_aufloesen(schluessel);
+	if (!k) return nein(401, 'Dieser Schlüssel gilt nicht (mehr).');
+	if (!MIT_KLOPFSCHLUESSEL.test(weg)) return nein(403, 'Dieser Schlüssel taugt nur zum Verbinden.');
+	event.locals.klopft = k;
+	return null;
+}
+
+function schuetzen(antwort: Response): Response {
+	for (const [k, w] of Object.entries(SCHUTZ)) if (!antwort.headers.has(k)) antwort.headers.set(k, w);
+	return antwort;
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
 	const pfad = event.url.pathname;
+	// Auch wenn jemand den Pfad verschlüsselt schreibt (`/%61pi`): SvelteKit findet den Weg trotzdem.
+	if (unter(pfad, '/api') || event.route?.id?.startsWith('/api/')) return schuetzen(abweisen(event) ?? (await resolve(event)));
 	const sitzungs_id = event.cookies.get(SITZUNGS_COOKIE);
 	if (dev && SCHEIN_BENUTZER) {
 		// Nur in `npm run dev`: angemeldet ohne Anmeldung. Im gebauten Server ist `dev` falsch, dort greift das nie.
@@ -96,7 +124,5 @@ export const handle: Handle = async ({ event, resolve }) => {
 		redirect(303, `/anmelden?weiter=${encodeURIComponent(pfad + event.url.search)}`);
 	}
 
-	const antwort = await resolve(event);
-	for (const [k, w] of Object.entries(SCHUTZ)) if (!antwort.headers.has(k)) antwort.headers.set(k, w);
-	return antwort;
+	return schuetzen(await resolve(event));
 };

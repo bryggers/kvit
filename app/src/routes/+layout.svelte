@@ -35,6 +35,7 @@
 	import Aktualisieren from '#lib/components/Aktualisieren.svelte';
 	import Hinweis from '#lib/components/Hinweis.svelte';
 	import EinstellungenBlatt from '#lib/components/EinstellungenBlatt.svelte';
+	import Klopft from '#lib/components/Klopft.svelte';
 	import Plakette from '#lib/components/Plakette.svelte';
 	import { nach_tipp_sehen } from '#lib/angetippt';
 	import { aufgesetzt, doppelklick, gehalten } from '#lib/doppelklick';
@@ -426,6 +427,7 @@
 	{/if}
 
 	{#if data.benutzer}<EinstellungenBlatt />{/if}
+	{#if data.benutzer}<Klopft gaeste={data.klopft} />{/if}
 </div>
 
 <style>

@@ -9,14 +9,18 @@
 	 * nach einer Änderung frische Daten.
 	 */
 	import type { EinstellungenDaten } from '#lib/einstellungen';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import Anklopfen from './Anklopfen.svelte';
 	import PaperlessBlatt from './PaperlessBlatt.svelte';
 	import Plakette from './Plakette.svelte';
 	import Symbol from './Symbol.svelte';
 	import Schalter from './Schalter.svelte';
 	import StyrBlatt from './StyrBlatt.svelte';
 	import { erreichbar } from '#lib/erreichbar';
+	import type { Partner } from '#lib/klopfen';
+	import { NAMEN } from '#lib/nachbar';
 	import { neues_ansagen } from '#lib/neues.svelte';
 	import { am_netz, keine_verbindung, NICHT_ERREICHT } from '#lib/netz';
 	import {
@@ -147,6 +151,44 @@
 
 	let paperless_offen = $state(false);
 	let styr_offen = $state(false);
+
+	/** Antwortet Styr unter einer Nachbaradresse (lib/server/klopfen.ts)? Kommt nach: Die Einstellungen warten nicht darauf. */
+	let gefunden = $state<{ app: Partner; url: string; klopfen: boolean }[]>([]);
+	const nebenan = $derived(data.styr_zugang && !data.styr_zugang.stand ? gefunden : []);
+	let blick = 0;
+	async function umsehen() {
+		if (!data.styr_zugang) return;
+		const dieser = ++blick;
+		const r = await fetch('/einstellungen/klopfen', { redirect: 'manual' }).catch(() => null);
+		if (!r?.ok) return;
+		const d = (await r.json()) as { gefunden: typeof gefunden; verbunden: boolean };
+		// Verbunden oder getrennt hat inzwischen jemand woanders: Dann stimmt auch `data` nicht mehr.
+		if (d.verbunden !== !!data.styr_zugang.stand) await neu_laden();
+		if (dieser === blick) gefunden = d.gefunden;
+	}
+	/** Nach einer Änderung an der Verbindung. */
+	const styr_geaendert = async () => {
+		await neu_laden();
+		await umsehen();
+	};
+	/* Beim Öffnen, wenn der Rahmen erfährt, dass Styr kam oder ging, und beim Wiederkommen, vielleicht aus Styr. */
+	const styr_da = $derived(page.data.styr_da);
+	$effect(() => {
+		void styr_da;
+		untrack(() => void umsehen());
+	});
+	onMount(() => {
+		const wieder_da = () => void (document.visibilityState === 'visible' && umsehen());
+		document.addEventListener('visibilitychange', wieder_da);
+		return () => document.removeEventListener('visibilitychange', wieder_da);
+	});
+	let klopft_an = $state<(typeof nebenan)[number] | null>(null);
+	/** Mit Schlüssel, wie bisher: bei einer älteren Fassung oder wenn Styr woanders steht. */
+	let vorschlag = $state('');
+	function von_hand(url: string) {
+		vorschlag = url;
+		styr_offen = true;
+	}
 
 	let meldet_ab = false;
 	async function abmelden_vom_konto() {
@@ -291,6 +333,37 @@
 	</section>
 {/if}
 
+{#if nebenan.length}
+	<section class="gruppe">
+		<h2>Gefunden</h2>
+		<ul class="liste">
+			{#each nebenan as n (n.app)}
+				<li class="fund">
+					<div class="zeile" {...EIN_SATZ}>
+						<img src="/apps/{n.app}.svg" alt="" width="40" height="40" />
+						<div class="inhalt">
+							<div class="haupt">{NAMEN[n.app]}</div>
+							<div class="neben">{n.url.replace(/^https?:\/\//, '')}</div>
+						</div>
+					</div>
+					<button class="verbinden" type="button" aria-label="{NAMEN[n.app]} verbinden" onclick={() => (n.klopfen ? (klopft_an = n) : von_hand(n.url))}>Verbinden</button>
+				</li>
+			{/each}
+			<li>
+				<button class="zeile" type="button" onclick={() => von_hand('')}>
+					<span class="haupt">Andere Adresse …</span>
+					<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+				</button>
+			</li>
+		</ul>
+		<p class="fuss">
+			<!-- Das weiche Trennzeichen: Safari trennt bei großer Schrift sonst „Nachbara-dresse“. -->
+			Unter der Nachbar&shy;adresse gefunden. Verbunden ist es erst, wenn du es dort erlaubst. Danach räumt Kvit Kassenbons in den Vorrat ein, dafür geht das
+			Bild des Bons an Claude.
+		</p>
+	</section>
+{/if}
+
 <section class="gruppe">
 	<h2>Verbindungen</h2>
 	<ul class="liste">
@@ -305,9 +378,11 @@
 				<div class="zeile" {...EIN_SATZ}><span class="haupt">Paperless</span><span class="wert" class:fehler={data.paperless_fehler}>{data.paperless}</span></div>
 			{/if}
 		</li>
-		{#if data.styr_zugang}
+		{#if nebenan.length}
+			<!-- steht schon oben -->
+		{:else if data.styr_zugang}
 			<li>
-				<button class="zeile" type="button" onclick={() => (styr_offen = true)}>
+				<button class="zeile" type="button" onclick={() => von_hand('')}>
 					<span class="haupt">Styr</span>
 					<span class="wert" class:fehler={data.styr === 'gestört'}>{data.styr ?? 'nicht verbunden'}</span>
 					<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
@@ -333,7 +408,8 @@
 <p class="fassung">Kvit {data.version}</p>
 
 {#if data.zugang}<PaperlessBlatt offen={paperless_offen} zugang={data.zugang} onschliessen={() => (paperless_offen = false)} ongeaendert={neu_laden} />{/if}
-{#if data.styr_zugang}<StyrBlatt offen={styr_offen} styr={data.styr_zugang.stand} onschliessen={() => (styr_offen = false)} ongeaendert={neu_laden} />{/if}
+{#if data.styr_zugang}<StyrBlatt offen={styr_offen} {vorschlag} styr={data.styr_zugang.stand} onschliessen={() => (styr_offen = false)} ongeaendert={styr_geaendert} />{/if}
+<Anklopfen bei={klopft_an} onschliessen={() => (klopft_an = null)} onverbunden={umsehen} onvonhand={() => von_hand(nebenan[0]?.url ?? '')} />
 
 <style>
 	/* Stunde wählen: der Wert rechts wie in den iOS-Einstellungen, die
@@ -410,6 +486,67 @@
 
 	.wahl .haken {
 		color: var(--akzent);
+	}
+
+	/* Was gefunden wurde, taucht auf, sobald es antwortet. */
+	.fund {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		--trenner-links: calc(var(--raum-4) + 40px + var(--raum-3));
+	}
+
+	/* Bleiben Name und Adresse keine 13em, rückt der Knopf darunter. */
+	.fund .zeile {
+		/* Die Trennlinie geht über den Knopf hinweg bis zum Rand. */
+		position: static;
+		--einzug: calc(40px + var(--raum-3));
+		flex: 1 1 min(13em, 100%);
+		flex-wrap: nowrap;
+		min-width: 0;
+		width: auto;
+		padding-block: var(--raum-2);
+	}
+
+	/* Die Adresse steht ganz da, auch ihr Ende, und bricht ohne Trennstrich um: Der sähe aus, als gehörte er dazu. */
+	.fund .neben {
+		white-space: normal;
+		overflow-wrap: anywhere;
+		hyphens: none;
+	}
+
+	.fund img {
+		flex: none;
+		border-radius: 23%;
+	}
+
+	.verbinden {
+		flex: none;
+		min-height: var(--treffflaeche-eng);
+		margin: var(--raum-2) var(--raum-4) var(--raum-2) auto;
+		padding: 7px 16px;
+		border: 0;
+		border-radius: var(--radius-rund);
+		background: var(--akzent-leise);
+		color: var(--akzent);
+		font: inherit;
+		font-size: var(--unterzeile);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.fund {
+			animation: auftauchen 0.5s cubic-bezier(0.32, 0.72, 0, 1) both;
+		}
+	}
+
+	@keyframes auftauchen {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
 	}
 
 	.konto {

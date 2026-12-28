@@ -1,17 +1,19 @@
 import { fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import type { Actions, PageServerLoad } from './$types';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { ANTHROPIC_API_KEY } from '$app/env/private';
 import { VAPID_PUBLIC_KEY } from '$app/env/public';
 import { VERSION } from '#lib/fassung';
+import type { Partner } from '#lib/klopfen';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { db } from '#lib/server/db';
 import { benutzer, pushAnmeldung } from '#lib/server/db/schema';
 import { vorname, type Person } from '#lib/server/dokumente';
-import { darf_einrichten, verbinden } from '#lib/server/einrichten';
+import { darf_einrichten, darf_jetzt, verbinden } from '#lib/server/einrichten';
 import { EingabeFehler } from '#lib/server/fehler';
 import { paperless_stand } from '#lib/server/metriken';
 import { push_bereit } from '#lib/server/push';
+import { ablehnen, erlauben, ist_partner, klopfen, zuruecknehmen, type Lage } from '#lib/server/klopfen';
 import { styr_stand, styr_trennen, styr_verbinden, verhalten_setzen } from '#lib/server/styr';
 import { paperless_zugang } from '#lib/server/zugang';
 import { zeitpunkt } from '#lib/zeit';
@@ -56,20 +58,34 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 /** Was nicht ging, steht als Satz im Blatt. */
-async function als_antwort(tun: () => Promise<void>) {
+async function als_antwort<T extends object>(tun: () => Promise<T | void>) {
 	try {
-		await tun();
-		return {};
+		return (await tun()) ?? {};
 	} catch (e) {
 		if (e instanceof EingabeFehler) return fail(e.status, { fehler: e.message });
 		throw e;
 	}
 }
-async function darf_sein(p: Person) {
-	if (!(await darf_einrichten(p))) throw new EingabeFehler('Das kann nur, wer in Paperless Superuser ist.', 403);
+async function darf_sein(p: Person, darf = darf_einrichten) {
+	if (!(await darf(p))) throw new EingabeFehler('Das kann nur, wer in Paperless Superuser ist.', 403);
 }
 
+/** Anklopfen statt Schlüssel kopieren (lib/server/klopfen.ts), nur für die, die Verbindungen auch sonst ändern dürfen. */
+const am_klopfen = (tun: (d: { app: Partner; nr: number; url: string }, ich: Person) => Promise<Lage | void>) => async ({ request, locals }: RequestEvent) => {
+	const f = await request.formData();
+	return als_antwort(async () => {
+		await darf_sein(locals.benutzer!);
+		const app = f.get('app');
+		if (!ist_partner(app)) throw new EingabeFehler('Diese App kennt Kvit nicht.');
+		return tun({ app, nr: Number(f.get('nr')), url: String(f.get('url') ?? '') }, locals.benutzer!);
+	});
+};
+
 export const actions: Actions = {
+	klopfen: am_klopfen(({ app, url }, ich) => klopfen(app, url, ich)),
+	klopfen_zurueck: am_klopfen(({ app }) => zuruecknehmen(app)),
+	klopfen_erlauben: am_klopfen(({ app, nr }, ich) => erlauben(app, nr, ich)),
+	klopfen_ablehnen: am_klopfen(({ app, nr }) => ablehnen(app, nr)),
 	paperless: async ({ request, locals }) => {
 		const f = await request.formData();
 		const text = (n: string) => String(f.get(n) ?? '').trim();
@@ -80,7 +96,7 @@ export const actions: Actions = {
 		const f = await request.formData();
 		const text = (n: string) => String(f.get(n) ?? '').slice(0, 2000);
 		return als_antwort(async () => {
-			await darf_sein(locals.benutzer!);
+			await darf_sein(locals.benutzer!, darf_jetzt);
 			await styr_verbinden({ url: text('url'), schluessel: text('schluessel') }, { von: locals.benutzer!.id, eigene: url.origin });
 		});
 	},

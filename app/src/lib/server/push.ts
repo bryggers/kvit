@@ -61,14 +61,18 @@ const GEDULD_MS = 8000;
 /** So lange bis zum zweiten Versuch, wenn der Push-Dienst nur kurz nicht konnte. */
 const PAUSE_MS = 500;
 
-async function senden(g: PushAnmeldung, nutzlast: string) {
+/** Drei Tage: Auch nach einem Wochenende ohne Netz soll noch ankommen, was zu tun ist. */
+const BLEIBT = { TTL: 3 * 24 * 3600, urgency: 'normal' } as const;
+/** Danach steht die Frage in Kvit auch nicht mehr da. */
+const FRAGE = { TTL: 270, urgency: 'high' } as const;
+
+async function senden(g: PushAnmeldung, nutzlast: string, wie: typeof BLEIBT | typeof FRAGE) {
 	let uhr: NodeJS.Timeout | undefined;
 	const zu_lange = new Promise<never>((_, nein) => (uhr = setTimeout(() => nein(new Error('Der Push-Dienst antwortet nicht.')), GEDULD_MS)));
 	const antwort = sendNotification(
 		{ endpoint: g.endpunkt, keys: { p256dh: g.p256dh, auth: g.auth } },
 		nutzlast,
-		// Drei Tage: Auch nach einem Wochenende ohne Netz soll noch ankommen, was zu tun ist.
-		{ timeout: GEDULD_MS, TTL: 3 * 24 * 3600, urgency: 'normal' }
+		{ timeout: GEDULD_MS, ...wie }
 	);
 	await Promise.race([antwort, zu_lange]).finally(() => clearTimeout(uhr));
 }
@@ -76,14 +80,15 @@ async function senden(g: PushAnmeldung, nutzlast: string) {
 /** Überlastet, gestört oder die Leitung gerissen: Gleich noch einmal, dann geht es meist. Wer gar nicht antwortet, hat schon lange genug aufgehalten. */
 const nur_kurz = (f: unknown) => (f instanceof WebPushError ? f.statusCode === 429 || f.statusCode >= 500 : typeof (f as { code?: unknown } | null)?.code === 'string');
 
-async function an_geraet(g: PushAnmeldung, m: Fertig): Promise<boolean> {
+async function an_geraet(g: PushAnmeldung, m: Fertig, wie: typeof BLEIBT | typeof FRAGE = BLEIBT): Promise<boolean> {
 	try {
-		await senden(g, m.inhalt).catch(async (f) => {
+		await senden(g, m.inhalt, wie).catch(async (f) => {
 			if (!nur_kurz(f)) throw f;
 			await new Promise((weiter) => setTimeout(weiter, PAUSE_MS));
-			await senden(g, m.inhalt);
+			await senden(g, m.inhalt, wie);
 		});
-		gemeldet(g.endpunkt, m);
+		// Eine Frage steht in Kvit von selbst da. Nachzureichen ist sie nicht (lib/angetippt.ts).
+		if (wie !== FRAGE) gemeldet(g.endpunkt, m);
 		await db
 			.update(pushAnmeldung)
 			.set({ zuletztBenutztAm: new Date(), letzterFehler: null })
@@ -119,6 +124,17 @@ export async function an_person(benutzer_id: string, mitteilung: Mitteilung, jet
 	const m = fertig(mitteilung);
 	const ergebnisse = await Promise.all(alle.filter((g) => !ruhend.includes(g.id)).map((g) => an_geraet(g, m)));
 	return ergebnisse.filter(Boolean).length;
+}
+
+/**
+ * Eine Frage, die nur ein paar Minuten gilt, etwa beim Anklopfen (klopfen.ts). In der Nachtruhe bleibt sie weg und zählt auch morgens nicht als
+ * verpasst. `trotz_ruhe`: Die Person sitzt davor und wartet darauf. Gibt zurück, auf wie vielen Geräten sie ankam.
+ */
+export async function kurze_frage(benutzer_id: string, mitteilung: Mitteilung, { trotz_ruhe = false } = {}): Promise<number> {
+	if (!einrichten()) return 0;
+	const alle = await db.select().from(pushAnmeldung).where(eq(pushAnmeldung.benutzerId, benutzer_id));
+	const m = fertig(mitteilung);
+	return (await Promise.all(alle.filter((g) => trotz_ruhe || !in_ruhe(g.ruheVon, g.ruheBis, new Date())).map((g) => an_geraet(g, m, FRAGE)))).filter(Boolean).length;
 }
 
 /** Probe aus den Einstellungen, auch in der Nachtruhe. */

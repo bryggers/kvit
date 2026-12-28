@@ -56,7 +56,9 @@ Ohne `SCHEIN_BENUTZER` in `.env` kommt die Anmeldeseite, dann gilt `anna` oder `
   ([docs/betrieb.md](docs/betrieb.md)).
 - Paperless wird nur über `lib/server/paperless.ts` angesprochen und nur gezielt
   geändert (einzelnes Tag, einzelnes Feld), nie ein ganzes Dokument überschrieben.
-- Styr wird nur über `lib/server/styr.ts` angesprochen und bekommt nie Preise, Titel oder das Dokument.
+- Styr wird nur über `lib/server/styr.ts` angesprochen, beim Anklopfen auch über `klopfen.ts`, und bekommt nie Preise, Titel oder das Dokument.
+- `lib/nachbar.ts`, `lib/server/klopfen.ts`, `lib/server/kurz.ts` und ihre Tests (`nachbar.test.ts`, `klopfen_gemeinsam.ts`) sind in Kvit,
+  Pleje, Styr und Vink dieselben Dateien: immer in allen vieren ändern. Was hier anders ist, steht in `klopfen_hier.ts`.
 - Gehört ein Dokument in Paperless jemandem, sieht es nur diese Person (`darf_sehen`).
 - Schema ändern: `schema.ts`, dann `npm run db:generate`, das SQL lesen. Eingespielte
   Migrationen nie ändern.

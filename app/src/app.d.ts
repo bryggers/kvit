@@ -6,6 +6,8 @@ declare global {
 			benutzer?: Benutzer;
 			/** Hash der Sitzung, mit der jemand hereinkam. Fehlt bei der Schein-Anmeldung. */
 			sitzung?: string;
+			/** Styr weist sich mit dem Schlüssel vom Anklopfen aus (hooks.server.ts). */
+			klopft?: import('#lib/server/klopfschluessel').Klopfschluessel;
 		}
 		interface Error {
 			message: string;

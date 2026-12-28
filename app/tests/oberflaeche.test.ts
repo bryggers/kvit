@@ -310,10 +310,16 @@ describe('Ein Tipp, der etwas auslöst', () => {
 		antwortet(409, { type: 'failure', data: { fehler: 'Das ist schon erledigt.' } });
 		expect(await tun()).toEqual({ ok: false, fehler: 'Das ist schon erledigt.', netz: false });
 		antwortet(401, { fehler: 'Nicht angemeldet.' });
-		expect(await tun()).toEqual({ ok: false, fehler: 'Das ging nicht.', netz: false });
+		expect(await tun()).toEqual({ ok: false, fehler: 'Du bist nicht mehr angemeldet.', netz: false });
 		// Der Server startet gerade neu, der Proxy davor antwortet.
 		antwortet(502, '<h1>Bad Gateway</h1>');
 		expect(await tun()).toEqual(NICHT_DA);
+		for (const inhalt of [{ error: 'Gateway Timeout' }, { type: 'about:blank', title: 'Gateway Timeout', status: 504 }]) {
+			antwortet(504, inhalt);
+			expect(await tun()).toEqual(NICHT_DA);
+		}
+		antwortet(500, { type: 'error', error: { message: 'Internal Error' } });
+		expect(await tun()).toEqual({ ok: false, fehler: 'Das ging nicht.', netz: false });
 		vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('Load failed')));
 		expect(await tun()).toEqual(NICHT_DA);
 	});

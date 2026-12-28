@@ -16,7 +16,7 @@
 	import Schalter from './Schalter.svelte';
 
 	type Stand = { url: string; fehler: string | null; selbst: boolean; liste: boolean };
-	let { offen, styr, onschliessen, ongeaendert }: { offen: boolean; styr: Stand | null; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
+	let { offen, vorschlag = '', styr, onschliessen, ongeaendert }: { offen: boolean; /** Unter dieser Adresse hat Styr geantwortet. */ vorschlag?: string; styr: Stand | null; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
 
 	let adresse = $state('');
 	let schluessel = $state('');
@@ -30,7 +30,7 @@
 	$effect.pre(() => {
 		if (offen && !war_offen) {
 			mal++;
-			adresse = styr?.url ?? '';
+			adresse = styr?.url ?? vorschlag;
 			schluessel = '';
 			fehler = null;
 			sicher = false;

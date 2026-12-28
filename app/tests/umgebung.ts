@@ -32,13 +32,15 @@ export function probewelt_unter(url: string) {
 export const KI_MODELL = 'claude-haiku-5-5';
 export let KI_OHNE: string[] = [];
 export let [FELD_BETRAG, FELD_FAELLIG, FELD_ERLEDIGT]: (string | undefined)[] = ['Betrag', 'Fällig am', 'Erledigt am'];
+export let EIGENE_ADRESSE: string | undefined = undefined;
 export const METRIK_URL: string | undefined = undefined;
 export let METRIK_SCHLUESSEL: string | undefined = undefined;
 /** Einzelne Werte anders als oben. Ohne Angabe gilt wieder, was oben steht. */
-export function umgebung_setzen(o: { KI_OHNE?: string[]; FELD_BETRAG?: string | null; FELD_FAELLIG?: string | null; FELD_ERLEDIGT?: string | null; METRIK_SCHLUESSEL?: string; PAPERLESS_TOKEN?: string; PAPERLESS_LINK?: string } = {}) {
+export function umgebung_setzen(o: { KI_OHNE?: string[]; FELD_BETRAG?: string | null; FELD_FAELLIG?: string | null; FELD_ERLEDIGT?: string | null; METRIK_SCHLUESSEL?: string; PAPERLESS_TOKEN?: string; PAPERLESS_LINK?: string; EIGENE_ADRESSE?: string } = {}) {
 	const feld = (wert: string | null | undefined, sonst: string) => (wert === undefined ? sonst : (wert ?? undefined));
 	KI_OHNE = o.KI_OHNE ?? [];
 	METRIK_SCHLUESSEL = o.METRIK_SCHLUESSEL;
+	EIGENE_ADRESSE = o.EIGENE_ADRESSE;
 	PAPERLESS_TOKEN = o.PAPERLESS_TOKEN ?? 'test';
 	PAPERLESS_LINK = o.PAPERLESS_LINK ?? 'https://paper.example.org';
 	[FELD_BETRAG, FELD_FAELLIG, FELD_ERLEDIGT] = [feld(o.FELD_BETRAG, 'Betrag'), feld(o.FELD_FAELLIG, 'Fällig am'), feld(o.FELD_ERLEDIGT, 'Erledigt am')];

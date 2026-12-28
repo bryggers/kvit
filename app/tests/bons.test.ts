@@ -9,6 +9,7 @@ import { live_stand } from '#lib/server/live';
 import { neue_melden, STAPEL_RUHE_MS } from '#lib/server/melden';
 import { styr_stand, verhalten_setzen } from '#lib/server/styr';
 import { neue_mit_bon, zeile_neu } from '#lib/server/zeilen';
+import { tag_schluessel } from '#lib/zeit';
 import { actions as beleg, load as beleg_laden } from '../src/routes/dokument/[id]/+page.server';
 import { GET as wissen } from '../src/routes/dokument/wissen/+server';
 import { load as neu_laden } from '../src/routes/neu/+page.server';
@@ -1365,7 +1366,7 @@ describe('Wenn etwas klemmt', () => {
 		await dok.wartende_lesen();
 		await db.update(dokument).set({ datum: '2062-05-04' }).where(eq(dokument.id, d.id));
 		await bons.bons_lesen();
-		expect(befehle('abgleichen')[0].tag <= new Date().toISOString().slice(0, 10)).toBe(true);
+		expect(befehle('abgleichen')[0].tag <= tag_schluessel(new Date())).toBe(true);
 	});
 
 	test('scheitert „Artikel lesen“, versucht es der nächste Lauf wirklich, auch wenn es nach keinem Bon aussieht', async () => {

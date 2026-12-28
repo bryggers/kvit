@@ -105,4 +105,6 @@ dem Papier, als Textmarker.
 - **Geht beim Einräumen etwas von der Einkaufsliste, das der Vorrat nicht führt,** steht das unter der Liste. Sonst wundert man sich,
   wo das Brot blieb.
 - **Was Styr nicht führt, bleibt liegen,** bis jemand auf das Plus tippt. Das Plus lässt sich zurücknehmen wie jeder Haken.
+- **Unter „Gefunden“ steht die Adresse von Styr,** nicht wozu es gut ist: Unter einer geteilten Domain könnte dort jemand Fremdes wohnen.
+  Darunter und in der Frage, wenn Styr klopft, steht auch, dass das Bild des Bons an Claude geht. Wer verbindet, stimmt dem zu.
 - Belege liegen nicht auf dem Gerät: kein Zwischenspeicher im Service Worker.

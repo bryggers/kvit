@@ -112,15 +112,29 @@ Alle Variablen stehen in [app/.env.example](../app/.env.example), mit Erklärung
 Wer [Styr](https://github.com/sty-re/styr) betreibt, kann Kassenbons damit in den Vorrat räumen. Es braucht dafür eine Fassung, die
 Kassenbons kennt, das prüft Kvit beim Verbinden.
 
+Unterscheiden sich die Adressen nur im Namen, etwa `kvit.example.net` und `styr.example.net`, finden sich die beiden selbst:
+
+1. In Kvit in die Einstellungen, dort steht Styr unter „Gefunden“. „Verbinden“ antippen, Kvit zeigt eine Zahl. Das kann, wer in Paperless
+   Superuser ist.
+2. Styr fragt nach, auch mit einer Mitteilung. Steht dort dieselbe Zahl, „Erlauben“ antippen.
+
+Aus Styr geht es genauso (Einstellungen › Verbindungen). Die Adresse steht dabei: Verbinde und erlaube nur, was du kennst. Der Schlüssel,
+den Kvit so bekommt, öffnet in Styr nur die Kassenbons.
+
+Fehlt „Gefunden“, läuft eine der beiden unter einer IP-Adresse, die Namen passen nicht zusammen, oder die Server erreichen sich nicht, auch
+aus dem Container. Sehen sie sich unter einer anderen Adresse als der Browser, hilft `EIGENE_ADRESSE` in der `.env`, etwa
+`http://kvit:3000`: Kvit sucht dann auch unter `http://styr:3000`. Sonst geht es von Hand:
+
 1. In Styr unter Einstellungen › Siri und Kurzbefehle einen Schlüssel anlegen, Name „Kvit“, Bereich „Haushalt (API v1)“.
-2. In Kvit unter Einstellungen › Verbindungen › Styr Adresse und Schlüssel eintragen. Das kann, wer in Paperless Superuser ist.
-   Kvit muss Styr unter dieser Adresse erreichen, auch aus dem Container.
+2. In Kvit unter Einstellungen › Verbindungen › Styr Adresse und Schlüssel eintragen. Steht Styr schon unter „Gefunden“, führt „Andere
+   Adresse …“ dorthin.
 
 Danach liest Kvit neue Bons und die der letzten sieben Tage. **Dafür geht das Bild des Bons an die Claude-API**, dazu die Namen der
 Lebensmittel aus Styr. Ein gewöhnlicher Bon kostet rund 0,3 US-Cent, einer mit neunzig Zeilen gut einen. An Styr gehen Laden, Tag, Artikel
 und Mengen, keine Preise.
 
-Trennen lässt es sich auf beiden Seiten. Was eingeräumt ist, bleibt in Styr.
+Trennen lässt es sich auf beiden Seiten. Was eingeräumt ist, bleibt in Styr. Wer bisher einen kopierten Schlüssel hat, bekommt den engeren,
+wenn er trennt und neu anklopft.
 
 ## Aktualisieren
 
