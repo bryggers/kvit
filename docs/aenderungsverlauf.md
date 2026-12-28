@@ -1,6 +1,6 @@
 # Änderungsverlauf
 
-## Noch nicht veröffentlicht
+## 0.8.1 (2026-12-28)
 
 - Der einmalige Einrichtungslink öffnet das Formular auch im bereits geöffneten Tab.
 - Im Lesemodus zeigt Kvit auf dem Beleg, welche Angaben sich in Kvit berichtigen lassen.
