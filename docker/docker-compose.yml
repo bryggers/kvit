@@ -1,7 +1,8 @@
 # Kvit mit Datenbank, neben einem Paperless, das schon läuft.
 #
-#   cp ../app/.env.example .env && chmod 600 .env   # ORIGIN und PAPERLESS_… ausfüllen
-#   docker compose up -d --build
+#   curl -L -o .env https://raw.githubusercontent.com/bryggers/kvit/main/app/.env.example
+#   chmod 600 .env          # dann darin ORIGIN und PAPERLESS_… ausfüllen
+#   docker compose up -d
 #
 # Danach die Adresse aus ORIGIN öffnen und sich mit dem Konto aus Paperless
 # anmelden. Das Datenbank-Passwort und die Schlüssel für Mitteilungen
@@ -15,20 +16,20 @@ name: kvit
 
 services:
   kvit:
-    build: ../app
-    image: kvit:lokal
+    image: ${KVIT_IMAGE:-ghcr.io/bryggers/kvit:latest}
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - ${KVIT_PORT:-3000}:3000
-    # Alle Einstellungen aus .env (Vorlage: ../app/.env.example).
+      - ${KVIT_PORT:-3400}:3000
+    # Alle Einstellungen aus .env. Vorlage:
+    # https://github.com/bryggers/kvit/blob/main/app/.env.example
     env_file: .env
     environment:
       # Die Adresse, unter der Kvit im Browser aufgerufen wird. SvelteKit
       # lehnt Formulare von anderen Adressen ab.
-      ORIGIN: ${ORIGIN:-http://localhost:${KVIT_PORT:-3000}}
+      ORIGIN: ${ORIGIN:-http://localhost:${KVIT_PORT:-3400}}
       TZ: ${TZ:-Europe/Berlin}
       # DATABASE_URL baut start.sh aus /geheim/db_passwort. Wer eine
       # eigene Datenbank nimmt, setzt sie in .env.

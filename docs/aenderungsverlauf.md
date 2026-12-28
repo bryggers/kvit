@@ -1,5 +1,13 @@
 # Änderungsverlauf
 
+## Noch ohne Nummer
+
+- Kvit gibt es fertig gebaut für amd64 und arm64: `ghcr.io/bryggers/kvit`. Zum Installieren genügen die Compose-Datei und eine `.env`, das
+  Repo braucht man nicht mehr.
+- Die mitgelieferte Compose-Datei nimmt Port 3400 statt 3000, den auch Styr hatte. Wer die Datei neu holt und bei 3000 bleiben will,
+  schreibt `KVIT_PORT=3000` in die `.env`.
+- In der Vorlage für die Einstellungen stand, Lohnabrechnungen blieben immer im Haus. Das gilt nur, wenn sie in Paperless diesen Typ haben.
+
 ## 0.7.3 – 2026-12-28
 
 - Wer unter „Was du mitbekommst“ kurz auf „Nur, wenn etwas zu tun ist“ stellte und wieder zurück, fand „Neu“ leer vor. Kvit hielt alles für

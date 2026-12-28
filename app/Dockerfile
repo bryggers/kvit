@@ -1,5 +1,5 @@
-# Kvit – Abbild für amd64 und arm64, gebaut aus diesem Ordner. Start mit
-# docker/docker-compose.yml.
+# Kvit – Abbild für amd64 und arm64. Fertig gebaut unter
+# ghcr.io/bryggers/kvit, Start mit docker/docker-compose.yml.
 FROM node:26-alpine AS quellen
 
 WORKDIR /bau

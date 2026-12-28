@@ -48,8 +48,11 @@ jobs:
     timeout-minutes: 15
     env:
       KEKSE: /tmp/kekse
+      # Das eben gebaute statt des veröffentlichten.
+      KVIT_IMAGE: kvit:lokal
     steps:
       - uses: actions/checkout@v7
+      - run: docker build -t kvit:lokal app
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -59,25 +62,25 @@ jobs:
         run: |
           (cd ../app && WELT_ADRESSE=0.0.0.0 nohup node --experimental-strip-types werkzeuge/probewelt/server.ts > /tmp/welt.log 2>&1 &)
           cp ../app/.env.example .env && chmod 600 .env
-          sed -i -e 's#^ORIGIN=.*#ORIGIN=http://localhost:3000#' -e 's#^PAPERLESS_URL=.*#PAPERLESS_URL=http://host.docker.internal:59110#' \
+          sed -i -e 's#^ORIGIN=.*#ORIGIN=http://localhost:3400#' -e 's#^PAPERLESS_URL=.*#PAPERLESS_URL=http://host.docker.internal:59110#' \
             -e 's#^PAPERLESS_TOKEN=.*#PAPERLESS_TOKEN=probewelt#' -e 's/^# METRIK_SCHLUESSEL=.*/METRIK_SCHLUESSEL=probe/' .env
-          docker compose up -d --build --wait --wait-timeout 180
-          curl -fsS http://localhost:3000/gesundheit
+          docker compose up -d --wait --wait-timeout 180
+          curl -fsS http://localhost:3400/gesundheit
           # Ohne Anmeldung führt jeder Weg zur Anmeldeseite.
-          test "$(curl -fsS -o /dev/null -L -w '%{url_effective}' http://localhost:3000/offen)" = 'http://localhost:3000/anmelden?weiter=%2Foffen'
+          test "$(curl -fsS -o /dev/null -L -w '%{url_effective}' http://localhost:3400/offen)" = 'http://localhost:3400/anmelden?weiter=%2Foffen'
 
       - name: Anmelden mit dem Konto aus Paperless
         run: |
           anmelden() {
-            curl -sS -o /tmp/antwort.html -w '%{http_code} %{redirect_url}' -c "$KEKSE" -H 'Accept: text/html' -H 'Origin: http://localhost:3000' \
-              --data-urlencode benutzername=anna --data-urlencode "passwort=$1" --data-urlencode weiter=/neu http://localhost:3000/anmelden
+            curl -sS -o /tmp/antwort.html -w '%{http_code} %{redirect_url}' -c "$KEKSE" -H 'Accept: text/html' -H 'Origin: http://localhost:3400' \
+              --data-urlencode benutzername=anna --data-urlencode "passwort=$1" --data-urlencode weiter=/neu http://localhost:3400/anmelden
           }
           test "$(anmelden falsch)" = '400 '
           grep -q 'Benutzername oder Passwort stimmt nicht.' /tmp/antwort.html
-          test "$(anmelden probewelt)" = '303 http://localhost:3000/neu'
-          test "$(curl -sS -o /dev/null -w '%{http_code}' -b "$KEKSE" http://localhost:3000/ablage)" = 200
-          test "$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:3000/metrics)" = 401
-          curl -fsS -H 'Authorization: Bearer probe' http://localhost:3000/metrics | grep '^kvit_dokumente'
+          test "$(anmelden probewelt)" = '303 http://localhost:3400/neu'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -b "$KEKSE" http://localhost:3400/ablage)" = 200
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:3400/metrics)" = 401
+          curl -fsS -H 'Authorization: Bearer probe' http://localhost:3400/metrics | grep '^kvit_dokumente'
 
       - name: Sichern und auf einem leeren Rechner zurückspielen
         working-directory: docker
@@ -98,7 +101,7 @@ jobs:
           test "$(frage "select anzeigename from benutzer")" = 'Anna Muster'
           docker compose exec -T kvit sha256sum /geheim/db_passwort /geheim/vapid.json | diff /tmp/vorher -
           # Die Sitzung gilt weiter.
-          test "$(curl -sS -o /dev/null -w '%{http_code}' -b "$KEKSE" http://localhost:3000/neu)" = 200
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -b "$KEKSE" http://localhost:3400/neu)" = 200
           # Ohne laufende Datenbank muss das Skript scheitern, nicht „OK“ sagen.
           # Und ohne laufendes Kvit auch, sonst fehlten die Schlüssel unbemerkt.
           for dienst in kvit db; do

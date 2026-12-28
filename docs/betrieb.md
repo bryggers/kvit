@@ -1,20 +1,20 @@
 # Betrieb
 
 Kvit besteht aus zwei Containern, der App und einer PostgreSQL-Datenbank, und braucht ein
-Paperless-ngx ab 3.1, das schon läuft. Das Abbild baut sich auf amd64 und arm64.
+Paperless-ngx ab 3.1, das schon läuft. Das Abbild `ghcr.io/bryggers/kvit` gibt es für amd64 und arm64.
 
 ## Einrichten
 
 Voraussetzung ist Docker mit Compose ab 2.24.
 
 ```sh
-git clone https://github.com/bryggers/kvit.git
-cd kvit/docker
-cp ../app/.env.example .env && chmod 600 .env
-docker compose up -d --build
+mkdir kvit && cd kvit
+curl -LO https://raw.githubusercontent.com/bryggers/kvit/main/docker/docker-compose.yml
+curl -L -o .env https://raw.githubusercontent.com/bryggers/kvit/main/app/.env.example && chmod 600 .env
+docker compose up -d    # erst .env ausfüllen
 ```
 
-In `.env` gehören drei Angaben:
+In `.env` gehören drei Angaben, die Vorlage sagt, wohin:
 
 | Variable | Was |
 |---|---|
@@ -151,19 +151,20 @@ wenn er trennt und neu anklopft.
 ## Aktualisieren
 
 ```sh
-git pull
-docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
 
-Migrationen laufen beim Start. Vorher sichern.
+Migrationen laufen beim Start. Vorher sichern. Wer bei einer bestimmten Fassung bleiben will, trägt sie in `.env`
+ein, etwa `KVIT_IMAGE=ghcr.io/bryggers/kvit:0.7`. Selbst gebaut geht auch: im geklonten Repo
+`docker build -t kvit:lokal app`, dann `KVIT_IMAGE=kvit:lokal`.
 
 ## Sicherung
 
 [backup_run.sh](../docker/sicherung/backup_run.sh) legt einen Dump der Datenbank, die Geheimnisse und
-`.env` ab, 30 Tage lang:
+`.env` ab, 30 Tage lang. Einmal neben die Compose-Datei legen, hier unter `/opt/kvit`, dann per Cron:
 
 ```
-10 3 * * * root KVIT_DIR=/pfad/zu/kvit/docker KVIT_BACKUP_ZIEL=/backup/kvit /pfad/zu/kvit/docker/sicherung/backup_run.sh
+10 3 * * * root KVIT_DIR=/opt/kvit KVIT_BACKUP_ZIEL=/backup/kvit /opt/kvit/backup_run.sh
 ```
 
 Die Dokumente selbst liegen in Paperless. In Kvit steht, was gelesen, abgehakt und überwiesen ist, und

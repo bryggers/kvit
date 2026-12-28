@@ -44,8 +44,10 @@ services:
       options: { max-size: '20m', max-file: '3' }
 
   kvit:
-    build: ${KVIT_QUELLEN:-../../../app}
-    image: kvit:lokal
+    image: ${KVIT_IMAGE:-ghcr.io/bryggers/kvit:latest}
+    # Selbst bauen statt das fertige Abbild zu ziehen: die Quellen nach
+    # ./app legen und die Zeile darunter einschalten.
+    # build: ./app
     container_name: kvit
     restart: unless-stopped
     # Startet der Sidecar neu, bleibt die App im alten, verwaisten

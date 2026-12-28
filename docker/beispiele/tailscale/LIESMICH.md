@@ -48,7 +48,7 @@ lässt den Init-Container weg.
 Dann starten:
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 curl -s https://kvit.tailnet-name.ts.net/gesundheit   # ok
 ```
 
@@ -75,8 +75,7 @@ man es im Browser öffnet.
 ## Aktualisieren
 
 ```sh
-git pull
-docker compose up -d --build --no-deps kvit
+docker compose pull kvit && docker compose up -d --no-deps kvit
 ```
 
 `--no-deps` lässt den Sidecar in Ruhe. Migrationen laufen beim Start von Kvit.
