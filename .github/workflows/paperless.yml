@@ -1,0 +1,17 @@
+name: Kvit mit Paperless-ngx
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lesemodus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Frisches Archiv, persönliche Anmeldung und Lesemodus
+        run: bash .github/probe/paperless.sh
