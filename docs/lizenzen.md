@@ -5,7 +5,7 @@ Kvit steht unter der **GNU Affero General Public License 3.0 oder später**
 `app/package.json`). Wer Kvit verändert und anderen über das Netz anbietet,
 muss ihnen den Quelltext seiner Fassung geben.
 
-Geprüft am 2026-12-27.
+Geprüft am 2026-12-28.
 
 ## Aus den Schwester-Apps übernommen
 
@@ -20,12 +20,12 @@ AGPL-3.0-or-later.
 Aus `app/package-lock.json` (Feld `license` je Paket), getrennt nach dem, was
 der Server zur Laufzeit braucht, und dem, was nur zum Bauen und Testen dient:
 
-| Lizenz | Laufzeit (46) | Bauen und Testen (192) |
+| Lizenz | Laufzeit (49) | Bauen und Testen (192) |
 |---|---|---|
-| MIT | 34, darunter `openid-client`, `zod`, `qrcode-generator` und `@napi-rs/canvas` mit seinen Plattform-Paketen | 163 |
-| Apache-2.0 | 6: `pdfjs-dist`, `@anthropic-ai/sdk`, `drizzle-orm`, `@electric-sql/pglite`, `@opentelemetry/api`, `ecdsa-sig-formatter` | 14 |
+| MIT | 35, darunter `xmlchars`, `openid-client`, `zod`, `qrcode-generator` und `@napi-rs/canvas` mit seinen Plattform-Paketen | 163 |
+| Apache-2.0 | 7: `jsqr`, `pdfjs-dist`, `@anthropic-ai/sdk`, `drizzle-orm`, `@electric-sql/pglite`, `@opentelemetry/api`, `ecdsa-sig-formatter` | 14 |
 | MPL-2.0 | 1: `web-push` | 12: `lightningcss` mit seinen Plattform-Paketen |
-| ISC | 2: `inherits`, `minimalistic-assert` | 1: `picocolors` |
+| ISC | 3: `saxes`, `inherits`, `minimalistic-assert` | 1: `picocolors` |
 | BSD-3-Clause | 1: `buffer-equal-constant-time` | 2: `source-map`, `source-map-js` |
 | Unlicense | 2: `postgres`, `fast-sha256` | – |
 

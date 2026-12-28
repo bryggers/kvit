@@ -103,11 +103,11 @@ Wortteile genügen, auch mehrere: „versich“, „38,20“ oder „becker 2024
 
 | Freiwillig | Dann |
 |---|---|
-| Schlüssel für die [Claude-API](https://platform.claude.com) | liest Kvit Betrag, Frist und Bankverbindung. Ohne ihn steht an Rechnungen meist nur „Bitte ansehen“, und Fristen in Briefen fallen nicht auf |
-| [Styr](https://github.com/sty-re/styr), neuer als 0.2.0 | räumt Kvit dort Kassenbons in den Vorrat ([so verbindet man beide](docs/betrieb.md#kassenbons-in-den-vorrat-styr)). Auch das braucht den Schlüssel für die Claude-API |
+| [Claude, OpenAI oder ein eigener KI-Server](docs/betrieb.md#lesen-mit-und-ohne-ki) | liest Kvit freie Texte, etwa Fristen in Briefen. Zahlungsdaten aus XRechnungen, ZUGFeRD und GiroCodes in PDFs erkennt Kvit auch ohne KI |
+| [Styr](https://github.com/sty-re/styr), neuer als 0.2.0 | räumt Kvit dort Kassenbons in den Vorrat ([so verbindet man beide](docs/betrieb.md#kassenbons-in-den-vorrat-styr)). Dafür braucht Kvit eine KI, die Bilder lesen kann |
 | Anmeldedienst mit OpenID Connect, etwa Authentik, Keycloak oder Pocket ID | meldet man sich darüber an, sonst mit dem Konto aus Paperless |
 
-Zum Lesen gehen Text, Titel und Absender an Anthropic. Ist Styr verbunden, geht von allem, was nach Kassenbon aussieht, auch das Bild hinaus, dazu die Namen der Lebensmittel aus Styr. Lohnabrechnungen bleiben im Haus, weitere Typen nennt man in `KI_OHNE`. Fehlt der Typ in Paperless, geht auch eine Lohnabrechnung hinaus.
+Mit KI gehen Text, Titel, Absender, Art und Datum an den gewählten Anbieter. Ist zusätzlich Styr verbunden, geht von allem, was nach Kassenbon aussieht, auch das Bild hinaus, dazu die Namen der Lebensmittel aus Styr. Lohnabrechnungen bleiben im Haus, weitere Typen nennt man in `KI_OHNE`. Fehlt der Typ in Paperless, geht auch eine Lohnabrechnung hinaus.
 
 In Paperless füllt Kvit die Felder Betrag, Fällig am und Erledigt am, wenn nötig legt es sie an. Das Eingangs-Tag nimmt es weg, sobald alle abgehakt haben, die jedes Dokument gemeldet bekommen. Nach neunzig Tagen geschieht das von selbst, außer Kvit konnte es nicht lesen. Sonst ändert es dort nur, was man selbst berichtigt, hinzufügt oder wegwirft. Weggeworfenes liegt dort im Papierkorb.
 

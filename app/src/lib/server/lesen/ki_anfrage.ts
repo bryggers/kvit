@@ -1,0 +1,141 @@
+/** Eine Leitung für Belegtext und Bonbilder. Antworten werden bei allen Anbietern am selben Schema geprüft. */
+import Anthropic from '@anthropic-ai/sdk';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import { z } from 'zod';
+import type { Bild } from './bon';
+import { ki_konfig, type Lesekonfig } from './ki_konfig';
+
+export class KiFehler extends Error {
+	constructor(message: string, readonly spaeter: boolean) {
+		super(message);
+		this.name = 'KiFehler';
+	}
+}
+
+export const verbrauch = { anfragen: 0, hinein: 0, heraus: 0 };
+
+type Frage = {
+	name: 'dokument' | 'bon';
+	anweisung: string;
+	text: string;
+	bilder?: Bild[];
+	nachhaken?: boolean;
+	ende?: AbortSignal;
+};
+
+const base64 = (b: Bild) => Buffer.from(b.daten).toString('base64');
+const daten_url = (b: Bild) => `data:${b.art};base64,${base64(b)}`;
+
+/** Keine Antworten, Fehlermeldungen des Anbieters oder Teile des Dokuments ins Log. */
+function fehler(status?: number) {
+	if (status === 401 || status === 403) return new KiFehler('Der Schlüssel für die KI wird nicht angenommen.', true);
+	if (status) return new KiFehler(`Der KI-Anbieter meldet HTTP ${status}.`, status !== 400);
+	return new KiFehler('Die KI hat keine brauchbare Antwort geliefert.', true);
+}
+
+const tokens = z.number().int().nonnegative().optional();
+const antwort_openai = z.object({
+	status: z.literal('completed'),
+	output: z.array(z.object({ type: z.string(), content: z.array(z.object({ type: z.string(), text: z.string().optional() })).nullish() })),
+	usage: z.object({ input_tokens: tokens, output_tokens: tokens }).optional()
+});
+const antwort_kompatibel = z.object({
+	choices: z.array(z.object({ finish_reason: z.literal('stop'), message: z.object({ content: z.string(), refusal: z.null().optional() }) })),
+	usage: z.object({ prompt_tokens: tokens, completion_tokens: tokens }).optional()
+});
+
+async function antwort_lesen(r: Response): Promise<unknown> {
+	if (!r.body) throw fehler();
+	const teile: Uint8Array[] = [];
+	let groesse = 0;
+	for await (const teil of r.body) {
+		groesse += teil.byteLength;
+		if (groesse > 2 * 1024 * 1024) throw fehler();
+		teile.push(teil);
+	}
+	return JSON.parse(Buffer.concat(teile).toString('utf8'));
+}
+
+async function fragen(k: Lesekonfig, f: Frage, schema: object) {
+	const openai = k.anbieter === 'openai';
+	const bilder = f.bilder ?? [];
+	const format = { name: f.name, strict: true, schema };
+	const signal = AbortSignal.timeout(openai ? 150_000 : 290_000);
+	const anfrage = (mit_schema: boolean) => fetch(k.adresse + (openai ? '/responses' : '/chat/completions'), {
+		method: 'POST',
+		redirect: 'error',
+		headers: { 'content-type': 'application/json', ...(k.schluessel ? { authorization: `Bearer ${k.schluessel}` } : {}) },
+		signal: f.ende ? AbortSignal.any([signal, f.ende]) : signal,
+		body: JSON.stringify(openai ? {
+			model: k.modell,
+			store: false,
+			instructions: f.anweisung,
+			input: [{ role: 'user', content: [...bilder.map((b) => ({ type: 'input_image', image_url: daten_url(b) })), { type: 'input_text', text: f.text }] }],
+			text: { format: { type: 'json_schema', ...format } },
+			max_output_tokens: 16_000
+		} : {
+			model: k.modell,
+			stream: false,
+			temperature: 0,
+			messages: [
+				{ role: 'system', content: `${f.anweisung}\n\nAntworte nur mit JSON nach diesem Schema:\n${JSON.stringify(schema)}` },
+				{ role: 'user', content: bilder.length ? [...bilder.map((b) => ({ type: 'image_url', image_url: { url: daten_url(b) } })), { type: 'text', text: f.text }] : f.text }
+			],
+			...(mit_schema ? { response_format: { type: 'json_schema', json_schema: format } } : {})
+		})
+	});
+	let r = await anfrage(true);
+	// Manche eigenen Server verstehen response_format nicht. Das Schema steht auch in der Anweisung.
+	if (!openai && [400, 422].includes(r.status)) {
+		await r.body?.cancel();
+		r = await anfrage(false);
+	}
+	if (!r.ok) {
+		await r.body?.cancel();
+		throw fehler(r.status);
+	}
+	const daten = await antwort_lesen(r);
+	verbrauch.anfragen++;
+	if (openai) {
+		const a = antwort_openai.parse(daten);
+		verbrauch.hinein += a.usage?.input_tokens ?? 0;
+		verbrauch.heraus += a.usage?.output_tokens ?? 0;
+		const teile = a.output.filter((o) => o.type === 'message').flatMap((o) => o.content ?? []);
+		if (!teile.length || teile.some((t) => t.type !== 'output_text' || !t.text)) throw fehler();
+		return JSON.parse(teile.map((t) => t.text).join(''));
+	}
+	const a = antwort_kompatibel.parse(daten);
+	verbrauch.hinein += a.usage?.prompt_tokens ?? 0;
+	verbrauch.heraus += a.usage?.completion_tokens ?? 0;
+	return JSON.parse(a.choices[0].message.content);
+}
+
+let client: Anthropic | undefined;
+
+export async function anfragen<T extends z.ZodObject>(fund: T, f: Frage): Promise<z.output<T>> {
+	const k = ki_konfig();
+	if (!k) throw new KiFehler('Es ist keine KI eingerichtet.', false);
+	try {
+		const format = zodOutputFormat(fund);
+		if (k.anbieter !== 'claude') return fund.parse(await fragen(k, f, format.schema));
+		// authToken: null verhindert, dass das SDK einen fremden Token aus der Umgebung nimmt.
+		client ??= new Anthropic({ apiKey: k.schluessel, authToken: null, baseURL: k.adresse, timeout: 60_000 });
+		const inhalt: Anthropic.ContentBlockParam[] = (f.bilder ?? []).map((b) => ({ type: 'image', source: { type: 'base64', media_type: b.art, data: base64(b) } }));
+		inhalt.push({ type: 'text', text: f.text });
+		const a = await client.messages.parse({
+			model: k.modell,
+			max_tokens: f.bilder ? 64_000 : 16_000,
+			system: f.anweisung,
+			output_config: { effort: f.nachhaken ? 'high' : 'medium', format },
+			messages: [{ role: 'user', content: f.bilder ? inhalt : f.text }]
+		}, f.bilder ? { timeout: 200_000, maxRetries: 1, signal: f.ende } : undefined);
+		verbrauch.anfragen++;
+		verbrauch.hinein += a.usage.input_tokens;
+		verbrauch.heraus += a.usage.output_tokens;
+		if (a.stop_reason !== 'end_turn' || !a.parsed_output) throw new KiFehler('Die KI hat nichts Brauchbares geliefert.', a.stop_reason !== 'refusal');
+		return a.parsed_output;
+	} catch (f) {
+		if (f instanceof KiFehler) throw f;
+		throw fehler(f instanceof Anthropic.APIError ? f.status : undefined);
+	}
+}

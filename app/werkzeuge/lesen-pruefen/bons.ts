@@ -5,7 +5,7 @@
  *   BONS=/pruefung/bons npx vitest run --config werkzeuge/lesen-pruefen/bons.config.ts
  *
  * BEKANNT ist eine Datei mit einem Namen je Zeile, wie sie aus Styr kämen. Es
- * gehen echte Anfragen an die Claude-API, je Bon deutlich unter einem Cent.
+ * gehen echte Anfragen an den gewählten KI-Anbieter.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';

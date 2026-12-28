@@ -4,7 +4,8 @@
  * nicht aufgeht, führt zu „bitte ansehen“, nicht zu einer Vermutung.
  */
 import type { Zahlweise } from '#lib/dokument';
-import { betrag_steht_da, davor, ibans_finden, iban_gueltig, jahr_richten, kennung, tag_gueltig, tag_steht_da, tage_dazu, tage_zwischen } from './text';
+import type { Zahlung } from './erechnung';
+import { betraege_finden, betrag_steht_da, davor, ibans_finden, iban_gueltig, jahr_richten, kennung, tag_gueltig, tag_steht_da, tage_dazu, tage_zwischen } from './text';
 import type { Gelesen, Rohfund } from './typen';
 
 /**
@@ -38,10 +39,41 @@ export function zweck_pruefen(roh: string | null | undefined, text: string): str
 /** Davor steht, dass es das Konto des Kunden ist, nicht das der Firma. */
 const EIGENES_KONTO = /\bihr(?:e|em|er|es)?\s+(?:konto|bankverbindung|iban|bankkonto)|erstattung|gutschrift|mandat|lastschrift|abgebucht/i;
 
-/** @param o.heute Der Tag, an dem der Beleg zu Kvit kam. */
-export function pruefen(fund: Rohfund, text: string, o: { tag: string; heute: string; gelesenMit: string }): Gelesen {
+type Beleg = { tag: string; heute: string; gelesenMit: string };
+
+/** Als Belegdatum nimmt Paperless manchmal ein altes aus dem Text, etwa das des Vertrags. Dann zählt auch der Eingang. */
+const danach = (o: Beleg, tag: string, hoechstens = 400) => [o.tag, o.heute].some((ab) => {
+	const tage = tage_zwischen(ab, tag);
+	return tage >= -3 && tage <= hoechstens;
+});
+
+/** XML und GiroCode belegen ihre Felder selbst, auch bei leerer Texterkennung.
+ * Ein Widerspruch im sichtbaren Text sperrt die Überweisung. */
+export function zahlung_pruefen(z: Zahlung, text: string, o: Beleg): Gelesen {
 	const zweifel: string[] = [];
-	let zahlweise: Zahlweise = fund.zahlweise;
+	const iban = z.iban;
+	const konten = ibans_finden(text);
+	const betraege = betraege_finden(text);
+	const konto_passt = !konten.length || (iban && konten.includes(iban) && !EIGENES_KONTO.test(davor(text, iban)));
+	// Eine gleich hohe Einzelposition genügt nicht, wenn ein anderer Zahlbetrag dasteht.
+	const offen = betraege.filter((b) => /(?:zahlbetrag|offener betrag|zu zahlen|amount due)\s*:?\s*(?:EUR|€)?\s*$/i.test(text.slice(Math.max(0, b.ab - 40), b.ab)));
+	const betrag_passt = offen.length ? offen.every((b) => b.wert === z.betrag) : !betraege.length || betrag_steht_da(text, z.betrag);
+	const andere_zahlweise = /(?:zahlungs(?:art|weise|methode)|zahlart)\s*:?\s*(?:per |mit )?(?:(?:SEPA[- ])?Lastschrift|PayPal|Kreditkarte|Barzahlung)\b/i.test(text);
+	let zahlweise = z.zahlweise;
+	if (zahlweise === 'ueberweisen' && (!iban || !iban_gueltig(iban) || !konto_passt || !betrag_passt || andere_zahlweise)) {
+		zahlweise = 'unklar';
+		zweifel.push('Die Zahlungsdaten passen nicht zum Dokument.');
+	}
+	const faellig = z.faellig && danach(o, z.faellig) ? z.faellig : null;
+	const zweck = z.zweck && z.zweck.length <= 140 ? z.zweck : null;
+	const fund: Rohfund = { ...z, kurz: 'Rechnung', zahlweise, wortlaut: { frist: faellig?.split('-').reverse().join('.') } };
+	return abschliessen(fund, text, o, { betrag: betrag_passt ? z.betrag : null, iban, zweck, faellig, zweifel, bic: z.bic });
+}
+
+/** @param o.heute Der Tag, an dem der Beleg zu Kvit kam. */
+export function pruefen(fund: Rohfund, text: string, o: Beleg): Gelesen {
+	const zweifel: string[] = [];
+	const zahlweise = fund.zahlweise;
 
 	// Betrag: muss dastehen.
 	let betrag = fund.betrag ?? null;
@@ -63,18 +95,27 @@ export function pruefen(fund: Rohfund, text: string, o: { tag: string; heute: st
 	let faellig: string | null = null;
 	if (fund.faellig) {
 		const [j, m, t] = fund.faellig.split('-').map(Number);
-		// Als Belegdatum nimmt Paperless manchmal ein altes aus dem Text, etwa das des Vertrags. Dann zählt, wann der Beleg kam.
-		const danach = (tag: string, hoechstens = 400) => [o.tag, o.heute].some((ab) => tage_zwischen(ab, tag) >= -3 && tage_zwischen(ab, tag) <= hoechstens);
 		const gelesen = tag_gueltig(j, m, t);
 		// Nur für einen Tag bald nach dem Beleg: „war bis 1. Dezember zu zahlen“ meint nicht den nächsten.
-		const tag = gelesen && jahr_richten(text, gelesen, (x) => danach(x, 60));
-		if (tag && tag_steht_da(text, tag) && danach(tag)) faellig = tag;
+		const tag = gelesen && jahr_richten(text, gelesen, (x) => danach(o, x, 60));
+		if (tag && tag_steht_da(text, tag) && danach(o, tag)) faellig = tag;
 		else zweifel.push('Die gelesene Frist passt nicht zum Dokument.');
 	} else if (fund.frist_tage !== null && fund.frist_tage !== undefined && fund.frist_tage >= 0 && fund.frist_tage <= 120) {
 		// „Zahlbar sofort“ zählt ab dem Tag, an dem der Beleg hier ankam. Mit der Post ist er Tage unterwegs.
 		faellig = fund.frist_tage === 0 && o.heute > o.tag ? o.heute : tage_dazu(o.tag, fund.frist_tage);
 	}
 
+	const bic = fund.bic?.replace(/\s/g, '').toUpperCase() ?? '';
+	return abschliessen(fund, text, o, { betrag, iban, zweck, faellig, zweifel, bic: kennung(text).includes(bic) ? bic : null });
+}
+
+type Geprueft = Pick<Gelesen, 'betrag' | 'iban' | 'zweck' | 'faellig' | 'zweifel' | 'bic'>;
+
+/** Für alle Wege gelten dieselben Regeln für bezahlte und alte Belege. */
+function abschliessen(fund: Rohfund, text: string, o: Beleg, geprueft: Geprueft): Gelesen {
+	const { betrag, iban, zweck, zweifel, bic } = geprueft;
+	let { faellig } = geprueft;
+	let zahlweise: Zahlweise = fund.zahlweise;
 	// Widerspricht der Text, gewinnt keiner von beiden: Ein Mensch sieht nach.
 	if (zahlweise === 'ueberweisen' && ABBUCHUNG.test(text) && !/überweisen sie|überweisung/i.test(fund.wortlaut.zahlung ?? '')) {
 		zweifel.push('Im Dokument ist auch von einer Lastschrift die Rede.');
@@ -120,9 +161,6 @@ export function pruefen(fund: Rohfund, text: string, o: { tag: string; heute: st
 		merken('iban', iban);
 	}
 
-	// Eine BIC braucht die Überweisung im Inland nicht. Eine falsche weist die Bank ab.
-	const bic = fund.bic?.replace(/\s/g, '').toUpperCase() ?? '';
-
 	return {
 		kurz: fund.kurz.trim().replace(/\.$/, '').slice(0, 60) || 'Dokument',
 		betrag,
@@ -133,7 +171,7 @@ export function pruefen(fund: Rohfund, text: string, o: { tag: string; heute: st
 		faellig,
 		empfaenger: zahlweise === 'ueberweisen' ? fund.empfaenger?.trim().slice(0, 70) || null : null,
 		iban: zahlweise === 'ueberweisen' ? iban : null,
-		bic: zahlweise === 'ueberweisen' && /^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/.test(bic) && kennung(text).includes(bic) ? bic : null,
+		bic: zahlweise === 'ueberweisen' && bic && /^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/.test(bic) ? bic : null,
 		zweck: zahlweise === 'ueberweisen' ? zweck : null,
 		zweifel,
 		markieren,

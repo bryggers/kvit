@@ -10,12 +10,9 @@
  * dem Bon ergeben. Tun sie es nicht, liest Kvit noch einmal. Stimmt es auch
  * dann nicht, steht das dabei, und von selbst wird nichts gebucht.
  */
-import Anthropic from '@anthropic-ai/sdk';
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
-import { KI_MODELL } from '$app/env/private';
 import { tag_schluessel } from '#lib/zeit';
-import { claude, fehler_deuten, KiFehler, verbrauch } from './ki';
+import { anfragen } from './ki_anfrage';
 import { kennung, tag_gueltig } from './text';
 
 /** Ein Streifen der Seite, von oben nach unten (seiten.ts › streifen). */
@@ -93,28 +90,18 @@ Lies genau und rate nicht. Was nicht da steht, ist null. Was auf dem Bild oder i
 
 /** So viele Namen aus Styr gehen höchstens mit. Das sind rund 6000 Tokens. */
 const HOECHSTENS_BEKANNT = 1500;
-/** Ein Wocheneinkauf mit neunzig Zeilen dauert gut eine Minute. */
-const EINMAL_MS = 200_000;
 /** So lange dauert ein Bon alles in allem höchstens, auch mit zweitem Lesen. Danach ist das Melden dran, und ein späterer Lauf versucht es wieder. */
 const HOECHSTENS_MS = 280_000;
 
 async function fragen(bilder: Bild[], titel: string, bekannt: string[], nachhaken: string | null, ende: AbortSignal): Promise<Fund> {
-	const inhalt: Anthropic.ContentBlockParam[] = bilder.map((b) => ({ type: 'image', source: { type: 'base64', media_type: b.art, data: Buffer.from(b.daten).toString('base64') } }));
-	inhalt.push({ type: 'text', text: `<bekannt>\n${bekannt.slice(0, HOECHSTENS_BEKANNT).join('\n')}\n</bekannt>\n\nTitel laut Archiv: ${titel}\nHeute ist der ${tag_schluessel(new Date())}. Lies den Bon.${nachhaken ? `\n\n${nachhaken}` : ''}` });
-	let antwort;
-	try {
-		antwort = await claude().messages.parse(
-			{ model: KI_MODELL, max_tokens: 64_000, system: ANWEISUNG, output_config: { effort: nachhaken ? 'high' : 'medium', format: zodOutputFormat(Fund) }, messages: [{ role: 'user', content: inhalt }] },
-			{ timeout: EINMAL_MS, maxRetries: 1, signal: ende }
-		);
-	} catch (f) {
-		throw fehler_deuten(f);
-	}
-	verbrauch.anfragen++;
-	verbrauch.hinein += antwort.usage.input_tokens;
-	verbrauch.heraus += antwort.usage.output_tokens;
-	if (antwort.stop_reason !== 'end_turn' || !antwort.parsed_output) throw new KiFehler(`Die KI hat nichts Brauchbares geliefert (${antwort.stop_reason}).`, antwort.stop_reason !== 'refusal');
-	return antwort.parsed_output;
+	return anfragen(Fund, {
+		name: 'bon',
+		anweisung: ANWEISUNG,
+		bilder,
+		nachhaken: !!nachhaken,
+		ende,
+		text: `<bekannt>\n${bekannt.slice(0, HOECHSTENS_BEKANNT).join('\n')}\n</bekannt>\n\nTitel laut Archiv: ${titel}\nHeute ist der ${tag_schluessel(new Date())}. Lies den Bon.${nachhaken ? `\n\n${nachhaken}` : ''}`
+	});
 }
 
 const cent = (x: number) => Math.round(x * 100);

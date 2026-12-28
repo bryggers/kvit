@@ -1,6 +1,6 @@
 # Betrieb
 
-Kvit besteht aus zwei Containern, der App und einer PostgreSQL-Datenbank, und braucht ein
+Kvit besteht aus drei Containern für App, PostgreSQL und Sicherung, und braucht ein
 Paperless-ngx ab 3.1, das schon läuft. Das Abbild `ghcr.io/bryggers/kvit` gibt es für amd64 und arm64.
 
 ## Einrichten
@@ -29,7 +29,7 @@ Hat das Konto weniger Rechte, sagt Kvit beim Einrichten, wenn etwas Nötiges feh
 „Betrag“, „Fällig am“ und „Erledigt am“ schon da sein, sonst stehen diese Angaben nur in Kvit.
 
 Passwort der Datenbank und VAPID-Schlüssel entstehen beim ersten Start im Volume `kvit_geheim`.
-Mit eigener Datenbank `DATABASE_URL` setzen und den Dienst `db` samt `depends_on` aus der
+Mit eigener Datenbank `DATABASE_URL` setzen und die Dienste `db` und `sicherung` samt `depends_on` aus der
 Compose-Datei nehmen; getestet ist PostgreSQL 18.
 
 ## Paperless zieht um oder bekommt einen neuen Token
@@ -119,12 +119,51 @@ fehlen. Wer solche Felder schon hat, nennt sie mit `FELD_BETRAG`, `FELD_FAELLIG`
 Alle Variablen stehen in [app/.env.example](../app/.env.example), mit Erklärung in
 [app/src/env.ts](../app/src/env.ts).
 
+## Lesen mit und ohne KI
+
+**Ohne KI** liest Kvit neben festen Wendungen auch XRechnungen (UBL oder CII als XML) und
+ZUGFeRD 2 (Factur-X im Original-PDF). Es zählt der noch offene Betrag. Als Überweisung gilt
+nur eine entsprechende Zahlungsanweisung mit gültiger IBAN. Aus Rechnungen mit GiroCode
+liest Kvit Betrag, Konto, Empfänger und Zweck. Der Code enthält keine Frist. Die kann Kvit
+aus einem Satz wie „Zahlbar bis 02.01.2027“ ergänzen. Prüfe die Angaben vor dem Überweisen.
+
+Dafür muss Paperless das Original zum Herunterladen anbieten. Kvit prüft Dateien bis 32 MiB,
+XML bis 4 MiB und sucht GiroCodes auf den ersten beiden Seiten und der letzten Seite.
+Bei Widersprüchen bleibt die Überweisung aus. Fristen in gewöhnlichen Briefen und einzelne
+Artikel auf Kassenbons erkennt Kvit nur mit KI.
+
+**Mit KI** bleibt der bisherige Weg über den Dokumenttext erhalten. Wer schon
+`ANTHROPIC_API_KEY` eingetragen hat, braucht nichts zu ändern. Sonst wählt man in
+`.env` mit `KI_ANBIETER`, wer Dokumente und Bons lesen darf.
+
+| `KI_ANBIETER` | Weitere Angaben | Vorgabe für `KI_MODELL` |
+|---|---|---|
+| `aus` | Auch ein vorhandener Schlüssel bleibt unbenutzt | – |
+| `claude` | `KI_SCHLUESSEL` oder der bisherige `ANTHROPIC_API_KEY` | `claude-haiku-5-5` |
+| `openai` | `KI_SCHLUESSEL` für die Responses API | `gpt-6.1-terra` |
+| `kompatibel` | `KI_ADRESSE` für Chat Completions, bei Bedarf `KI_SCHLUESSEL` | `qwen3-vl:8b` |
+
+Für Ollama im selben Docker-Netz etwa so, wenn der Dienst `ollama` heißt und das Modell dort installiert ist.
+
+```dotenv
+KI_ANBIETER=kompatibel
+KI_ADRESSE=http://ollama:11434/v1
+KI_MODELL=qwen3-vl:8b
+```
+
+Danach `docker compose up -d`. **Maßgeblich ist die Einstellung in der Umgebung.** In der App
+steht an einigen Stellen noch pauschal Claude. Der gewählte Anbieter erhält Text, Titel, Art,
+Datum und Absender der zugelassenen Dokumente. Für Kassenbons muss das Modell Bilder lesen können.
+
 ## Kassenbons in den Vorrat (Styr)
 
 Wer [Styr](https://github.com/sty-re/styr) betreibt, kann Kassenbons damit in den Vorrat räumen. Es braucht dafür eine Fassung, die
 Kassenbons kennt, das prüft Kvit beim Verbinden.
 
-Unterscheiden sich die Adressen nur im Namen, etwa `kvit.example.net` und `styr.example.net`, finden sich die beiden selbst:
+Auf einem Rechner genügt ein gemeinsamer Hostname
+oder eine IP mit den Standardports (Styr 3000, Pleje 3100, Vink 3300, Kvit 3400).
+Auch getrennte Namen wie `kvit.example.net` und `styr.example.net` gehen.
+Beide Adressen müssen aus den Containern erreichbar sein. Dann finden sich die beiden selbst:
 
 1. In Kvit in die Einstellungen, dort steht Styr unter „Gefunden“. „Verbinden“ antippen, Kvit zeigt eine Zahl. Das kann, wer in Paperless
    Superuser ist.
@@ -133,17 +172,15 @@ Unterscheiden sich die Adressen nur im Namen, etwa `kvit.example.net` und `styr.
 Aus Styr geht es genauso (Einstellungen › Verbindungen). Die Adresse steht dabei: Verbinde und erlaube nur, was du kennst. Der Schlüssel,
 den Kvit so bekommt, öffnet in Styr nur die Kassenbons.
 
-Fehlt „Gefunden“, läuft eine der beiden unter einer IP-Adresse, die Namen passen nicht zusammen, oder die Server erreichen sich nicht, auch
-aus dem Container. Sehen sie sich unter einer anderen Adresse als der Browser, hilft `EIGENE_ADRESSE` in der `.env`, etwa
+Fehlt „Gefunden“, prüfe Namen, Ports und Erreichbarkeit aus beiden Containern. Sehen sie sich unter einer anderen Adresse als der Browser, hilft `EIGENE_ADRESSE` in der `.env`, etwa
 `http://kvit:3000`: Kvit sucht dann auch unter `http://styr:3000`. Sonst geht es von Hand:
 
 1. In Styr unter Einstellungen › Siri und Kurzbefehle einen Schlüssel anlegen, Name „Kvit“, Bereich „Haushalt (API v1)“.
 2. In Kvit unter Einstellungen › Verbindungen › Styr Adresse und Schlüssel eintragen. Steht Styr schon unter „Gefunden“, führt „Andere
    Adresse …“ dorthin.
 
-Danach liest Kvit neue Bons und die der letzten sieben Tage. **Dafür geht das Bild des Bons an die Claude-API**, dazu die Namen der
-Lebensmittel aus Styr. Ein gewöhnlicher Bon kostet rund 0,3 US-Cent, einer mit neunzig Zeilen gut einen. An Styr gehen Laden, Tag, Artikel
-und Mengen, keine Preise.
+Mit KI liest Kvit danach neue Bons und die der letzten sieben Tage. **Das Bild des Bons und die Namen
+der Lebensmittel aus Styr gehen an den gewählten KI-Anbieter.** An Styr gehen Laden, Tag, Artikel und Mengen, keine Preise.
 
 Trennen lässt es sich auf beiden Seiten. Was eingeräumt ist, bleibt in Styr. Wer bisher einen kopierten Schlüssel hat, bekommt den engeren,
 wenn er trennt und neu anklopft.
@@ -159,6 +196,32 @@ ein, etwa `KVIT_IMAGE=ghcr.io/bryggers/kvit:0.7`. Selbst gebaut geht auch: im ge
 `docker build -t kvit:lokal app`, dann `KVIT_IMAGE=kvit:lokal`.
 
 ## Sicherung
+
+Mit der Standarddatei läuft ein dritter Dienst. Er sichert zwischen 3 und 4 Uhr
+die mitgelieferte Datenbank und das Volume `geheim`. Er prüft den Dump und
+löscht erst nach einer erfolgreichen Sicherung Stände ab 30 Tagen.
+Pro Tag gibt es einen Stand. Vorzeitig sichern geht mit
+`docker compose run --rm sicherung jetzt`. Die Meldungen stehen in
+`docker compose logs sicherung`.
+
+Kopiere `sicherungen/`, die Compose-Datei und deine `.env` regelmäßig
+verschlüsselt auf einen anderen Rechner. Die Dateien enthalten Schlüssel.
+Für eine externe Datenbank brauchst du eine eigene Sicherung.
+
+Auf einem leeren Rechner vor dem ersten Start die Dateien zurückkopieren.
+Das Datum aus `sicherungen/kvit-JJJJ-MM-TT` einsetzen.
+
+```sh
+docker compose run --rm sicherung zurueck 2026-12-28
+docker compose up -d
+```
+
+Der erste Befehl startet die Datenbank, prüft die Prüfsummen und spielt den
+Stand in einer Transaktion ein. Die Datenbank behält ihr neues Passwort.
+Die Schlüssel für Mitteilungen kommen aus der Sicherung. Bei vorhandenen
+Tabellen bricht der Befehl ab.
+
+## Alternative mit eigener Sicherung
 
 [backup_run.sh](../docker/sicherung/backup_run.sh) legt einen Dump der Datenbank, die Geheimnisse und
 `.env` ab, 30 Tage lang. Einmal neben die Compose-Datei legen, hier unter `/opt/kvit`, dann per Cron:
@@ -197,7 +260,7 @@ scrape_configs:
 
 Wichtig ist `kvit_paperless_zeitstempel`: Steht er länger als eine Stunde, kommt nichts Neues an, ohne
 dass es jemand merkt. `kvit_dokumente{stand="ungelesen"}` über null heißt meist, dass der Schlüssel für
-die Claude-API nicht mehr gilt oder das Guthaben leer ist. `/gesundheit` antwortet mit `ok`, solange
+die KI nicht mehr gilt oder das Guthaben leer ist. `/gesundheit` antwortet mit `ok`, solange
 Server und Datenbank laufen.
 
 ## Lesetest

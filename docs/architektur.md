@@ -27,7 +27,7 @@ Versuch, und die übrigen kommen dran. Ist Paperless ganz weg, zählt nichts, un
 macht dort weiter.
 
 Nach zehn Versuchen kommt die Mitteilung ohne Einzelheiten. Aufgegeben ist das Dokument damit
-nicht: War die Claude-API gestört oder das Guthaben leer, versucht Kvit es nach 1, 2, 4 und
+nicht: War die KI gestört oder das Guthaben leer, versucht Kvit es nach 1, 2, 4 und
 8 Stunden und dann täglich wieder, zwei Wochen lang. Stellt sich dabei heraus, dass etwas zu
 tun ist, kommt eine neue Mitteilung.
 
@@ -36,7 +36,14 @@ startet. Die Nachfrage kostet eine kleine Anfrage je Minute und verliert nichts.
 
 ## Lesen
 
-`regeln.ts` (feste Sätze) → sonst `ki.ts` (Claude) → immer `pruefen.ts`.
+Zuerst gelten die festen Sätze aus `regeln.ts`. Danach entscheidet `ki_konfig.ts` über den Weg.
+
+- Mit KI gehen Text oder Bonbilder über `ki_anfrage.ts` an genau einen Anbieter. Claude, OpenAI und
+  eigene Server antworten nach demselben Schema. Kvit prüft die Antwort mit Zod.
+- Ohne KI liest `struktur.ts` das Original aus Paperless. `erechnung.ts` kennt die Felder für die
+  Zahlungsanweisung im XML. `girocode.ts` liest den EPC-Code aus dem Seitenbild. Bei mehreren
+  widersprüchlichen Zahlungsanweisungen entsteht keine Aufgabe. Für beide Wege prüft `pruefen.ts`
+  unter anderem auf Lastschrift, schon bezahlte und alte Rechnungen.
 
 Die KI liefert zu Betrag, Zahlungsweise und Frist den Wortlaut mit. `pruefen.ts` lässt nur
 durch, was am Text stimmt:
@@ -259,7 +266,7 @@ Cent. Sonst liest Kvit noch einmal. Geht es dann nicht auf, steht das am Beleg, 
 
 - Mit hinaus gehen die Namen der Lebensmittel aus Styr, damit die Vorschläge passen. Antwortet Styr nicht, wartet der Bon bis zu
   zwei Wochen darauf, und am Beleg steht, warum: Ohne die Namen wären die Vorschläge schlecht, und zwar für immer.
-- Scheitert die Claude-API, oder Styr nur an diesem einen Bon, wartet Kvit jedes Mal doppelt so lange, höchstens einen Tag, und gibt
+- Scheitert die KI, oder Styr nur an diesem einen Bon, wartet Kvit jedes Mal doppelt so lange, höchstens einen Tag, und gibt
   nach 24 Versuchen auf, das sind zwei Wochen. Das gilt auch, wenn die API das Bild ablehnt: Bei leerem Guthaben tut sie das genauso.
   Die anderen Bons sind trotzdem dran, die Mitteilung zum Beleg kommt gleich, und am Beleg steht, dass Kvit es weiter versucht.
 - **Storniertes war nicht in der Tasche:** Kvit nimmt es beim passenden Artikel heraus. Ist nicht zu sagen, welcher das war, räumt es
@@ -301,7 +308,10 @@ Kassenbons kennt. Kvit meldet sich dabei dort an, damit sich die Verbindung auch
 und der bisherige Schlüssel geht nur an die bisherige Adresse. Was von selbst geschieht, steht in `merker` (`styr_selbst`,
 `styr_liste`) und bleibt über ein neues Verbinden hinweg.
 
-**Anklopfen** erspart das Kopieren. Unterscheiden sich die Adressen nur im Namen (`kvit.example.net`, `styr.example.net`), finden sich
+**Anklopfen** erspart das Kopieren. Auf einem Rechner genügt ein gemeinsamer Hostname
+oder eine IP mit den Standardports (Styr 3000, Pleje 3100, Vink 3300, Kvit 3400).
+Auch getrennte Namen wie `kvit.example.net` und `styr.example.net` gehen.
+Beide Adressen müssen aus den Containern erreichbar sein. Dann finden sich
 beide selbst. Die eine App klopft an und gibt einen Schlüssel mit, der nur zum Verbinden taugt. In der anderen vergleicht jemand die Zahl
 und tippt „Erlauben“. Das Protokoll steht in Styr (`docs/api.md`, „Anklopfen“), der Kern `lib/server/klopfen.ts` ist in Kvit, Pleje, Styr
 und Vink dieselbe Datei, ebenso `lib/nachbar.ts`, `lib/server/kurz.ts` und ihre Tests. Was in Kvit anders ist:

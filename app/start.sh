@@ -16,7 +16,7 @@ GEHEIM=${KVIT_GEHEIM:-/geheim}
 
 # Geheimnisse aus Dateien, etwa Docker-Secrets: <NAME>_DATEI nennt den
 # Pfad. Steht der Wert selbst in der Umgebung, gilt der.
-for name in DATABASE_URL OIDC_CLIENT_SECRET PAPERLESS_TOKEN ANTHROPIC_API_KEY VAPID_PRIVATE_KEY METRIK_SCHLUESSEL; do
+for name in DATABASE_URL OIDC_CLIENT_SECRET PAPERLESS_TOKEN ANTHROPIC_API_KEY KI_SCHLUESSEL VAPID_PRIVATE_KEY METRIK_SCHLUESSEL; do
 	eval "wert=\${$name:-} datei=\${${name}_DATEI:-}"
 	[ -z "$wert" ] && [ -n "$datei" ] || continue
 	if [ ! -r "$datei" ]; then

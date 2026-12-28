@@ -171,6 +171,24 @@ async function zeichnen(s: PDFPageProxy, breite: number): Promise<Canvas> {
 	return leinwand;
 }
 
+/** Das Original bleibt nur für das Lesen der Anlagen und der GiroCodes offen. */
+export async function mit_original_pdf<T>(daten: Uint8Array, tun: (pdf: PDFDocumentProxy) => Promise<T>): Promise<T> {
+	const pdf = await pdf_lesen(daten);
+	try {
+		return await tun(pdf);
+	} finally {
+		await pdf.loadingTask.destroy();
+	}
+}
+
+/** Auch bei ungewöhnlich langen Seiten bleibt das Bild für die QR-Suche klein. */
+export const fuer_qr = (pdf: PDFDocumentProxy, nummer: number) => nacheinander(async () => {
+	const seite = await pdf.getPage(nummer);
+	const v = seite.getViewport({ scale: 1 });
+	const bild = await zeichnen(seite, Math.min(1400, 2000 * v.width / v.height));
+	return bild.getContext('2d').getImageData(0, 0, bild.width, bild.height);
+});
+
 export const seite_als_bild = (id: number, seite: number, breite: number): Promise<{ daten: Uint8Array; art: string } | null> =>
 	mit_datei(id, async (o) => {
 		if (o.art === 'bild') return seite !== 1 ? null : bildtyp(o.typ) ? { daten: o.daten, art: o.typ } : als_miniatur(id);

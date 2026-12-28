@@ -445,6 +445,40 @@ const datei = async (pfad: string): Promise<Datei> => {
 	return { daten: new Uint8Array(await r.arrayBuffer().catch(abgebrochen)), art: r.headers.get('content-type')?.split(';')[0] ?? 'application/octet-stream' };
 };
 
+/** In der durchsuchbaren Kopie können die Anlagen einer E-Rechnung fehlen.
+ * Nur für die automatische Suche, keine beliebig großen Dateien vorab laden. */
+export async function original(id: number): Promise<Uint8Array | null> {
+	let r: Response;
+	try {
+		r = await ruf(`/api/documents/${id}/download/?original=true`, { headers: { accept: '*/*' }, redirect: 'error' }, 30_000);
+	} catch (f) {
+		const status = f instanceof PaperlessFehler ? f.status : 0;
+		// Fehlt der Zugriff aufs Original, bleibt die bisherige Einordnung.
+		if (status === 403 || status === 404) return null;
+		throw new PaperlessFehler('Das Original konnte nicht geladen werden.', status);
+	}
+	const grenze = 32 * 1024 * 1024;
+	if (Number(r.headers.get('content-length')) > grenze || !r.body) {
+		await r.body?.cancel();
+		return null;
+	}
+	const teile: Uint8Array[] = [];
+	let groesse = 0;
+	for await (const teil of r.body) {
+		groesse += teil.byteLength;
+		if (groesse > grenze) return null;
+		teile.push(teil);
+	}
+	// pdf.js übernimmt den Puffer. Er darf keine anderen Daten mit umfassen.
+	const daten = new Uint8Array(groesse);
+	let ab = 0;
+	for (const teil of teile) {
+		daten.set(teil, ab);
+		ab += teil.byteLength;
+	}
+	return daten;
+}
+
 /** Die durchsuchbare Fassung, wenn es eine gibt, sonst das Original. */
 export const vorschau = (id: number) => datei(`/api/documents/${id}/preview/`);
 export const miniatur = (id: number) => datei(`/api/documents/${id}/thumb/`);

@@ -462,11 +462,11 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 		else tun();
 		return { inhalt: { result: 'OK' } };
 	}
-	const m = pfad.match(/^\/api\/documents\/(\d+)\/(preview\/|thumb\/)?$/);
+	const m = pfad.match(/^\/api\/documents\/(\d+)\/(preview\/|download\/|thumb\/)?$/);
 	if (m) {
 		const d = w.dokumente.find((x) => x.id === Number(m[1]));
 		if (!d) return nicht_da;
-		if (m[2] === 'preview/') return d.datei ?? { art: 'application/pdf', inhalt: blatt(d) };
+		if (m[2] === 'preview/' || (m[2] === 'download/' && p.get('original') === 'true')) return d.datei ?? { art: 'application/pdf', inhalt: blatt(d) };
 		if (m[2] === 'thumb/') return { art: 'image/webp', inhalt: await miniatur(d) };
 		if (q.method === 'PATCH') {
 			const a = JSON.parse(await lesen(q)) as Partial<Dok>;

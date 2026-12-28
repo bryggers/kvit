@@ -1,14 +1,12 @@
-/**
- * Ein Dokument lesen: erst die festen Regeln, dann die KI, danach immer
- * die Prüfung am Text. Dazu der Vergleich der IBAN mit früheren Belegen
- * desselben Absenders.
- */
+/** Auf die festen Regeln folgen je nach Einrichtung die KI oder die
+ * Zahlungsdaten aus dem Original. Für beides gilt die Prüfung am Beleg. */
 import { tag_schluessel } from '#lib/zeit';
 import { geht_an_ki, ist_rechnung } from '../arten';
 import { namen, vom_selben_absender, type PlDokument } from '../paperless';
 import { ki_bereit, mit_ki } from './ki';
-import { pruefen } from './pruefen';
+import { pruefen, zahlung_pruefen } from './pruefen';
 import { nach_regel } from './regeln';
+import { strukturiert } from './struktur';
 import { glatt, ibans_finden } from './text';
 import type { Gelesen } from './typen';
 
@@ -42,9 +40,14 @@ export async function lesen(d: PlDokument, heute = tag_schluessel(new Date())): 
 	const regel = nach_regel(text, d.created);
 	if (regel) return pruefen(regel.fund, text, { tag: d.created, heute, gelesenMit: `regel:${regel.name}` });
 	if (!geht_an_ki(art)) return ohne(art!, 'keine', 'regel:ohne-ki');
+	const mit_ki_lesen = ki_bereit();
+	if (!mit_ki_lesen) {
+		const struktur = await strukturiert(d, art, text);
+		if (struktur) return zahlung_pruefen(struktur.zahlung, struktur.text, { tag: d.created, heute, gelesenMit: `regel:${struktur.quelle}` });
+	}
 	// Ein leeres Blatt oder ein Foto ohne Text: Da ist nichts zu lesen.
 	if (text.length < 40) return ohne(art ?? 'Dokument', 'unklar', 'regel:ohne-text');
-	if (!ki_bereit()) return ohne(art ?? 'Dokument', ist_rechnung(art) ? 'unklar' : 'keine', 'regel:keine-ki');
+	if (!mit_ki_lesen) return ohne(art ?? 'Dokument', ist_rechnung(art) ? 'unklar' : 'keine', 'regel:keine-ki');
 	const fund = await mit_ki(text.slice(0, HOECHSTENS), { titel: d.title, absender, art, tag: d.created });
 	return pruefen(fund, text, { tag: d.created, heute, gelesenMit: 'ki' });
 }

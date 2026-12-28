@@ -2,6 +2,13 @@
 
 ## Noch ohne Nummer
 
+- **Lesen ohne Claude.** Ohne KI erkennt Kvit Zahlungsdaten in XRechnungen, ZUGFeRD und GiroCodes.
+  Für Dokumenttexte und Bonbilder lassen sich auch OpenAI und eigene Server wie Ollama
+  [einrichten](betrieb.md#lesen-mit-und-ohne-ki). Der bisherige Claude-Schlüssel genügt weiter.
+
+- 2026-12-28: **Installation mit Docker Compose.** Die Standarddatei sichert nachts die Datenbank
+  und die Schlüssel. Einstellungen stehen in `.env`. Apps auf demselben Rechner finden sich
+  auch über ihre Standardports. Die Dateien fürs Anklopfen kommen aus Pleje.
 - Kvit gibt es fertig gebaut für amd64 und arm64: `ghcr.io/bryggers/kvit`. Zum Installieren genügen die Compose-Datei und eine `.env`, das
   Repo braucht man nicht mehr.
 - Die mitgelieferte Compose-Datei nimmt Port 3400 statt 3000, den auch Styr hatte. Wer die Datei neu holt und bei 3000 bleiben will,

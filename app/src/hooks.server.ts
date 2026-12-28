@@ -1,12 +1,13 @@
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { json, redirect, type RequestEvent } from '@sveltejs/kit';
 import { dev } from '$app/env';
-import { ANTHROPIC_API_KEY, KI_MODELL, PAPERLESS_NUR_LESEN, PAPERLESS_URL, SCHEIN_BENUTZER } from '$app/env/private';
+import { PAPERLESS_NUR_LESEN, PAPERLESS_URL, SCHEIN_BENUTZER } from '$app/env/private';
 import { abgleich_wenn_faellig, alle_wenn_faellig } from '#lib/server/abgleich';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { SITZUNGS_COOKIE, benutzer_nach_namen, person_aufnehmen, sitzung_pruefen, sitzungs_cookie_setzen, sitzungs_hash } from '#lib/server/auth';
 import { db_schliessen } from '#lib/server/db';
 import { klopfschluessel_aufloesen } from '#lib/server/klopfschluessel';
+import { ki_konfig } from '#lib/server/lesen/ki_konfig';
 import { alle_stroeme_schliessen } from '#lib/server/live';
 import { alten_weg_schliessen } from '#lib/server/paperless_konto';
 import { log_schuetzen } from '#lib/server/protokoll';
@@ -26,7 +27,8 @@ export const init: ServerInit = () => {
 		(z) => console.log(`Kvit: Paperless unter ${z.url}${z.url === PAPERLESS_URL ? '' : ', aus den Einstellungen'}${PAPERLESS_NUR_LESEN ? ', nur lesend' : ''}.`),
 		(f) => console.error('Kvit: Verbindung zu Paperless nicht gelesen:', (f as Error).message)
 	);
-	console.log(ANTHROPIC_API_KEY ? `Kvit: Belege liest ${KI_MODELL}.` : 'Kvit: Ohne ANTHROPIC_API_KEY gelten nur die festen Regeln.');
+	const ki = ki_konfig();
+	console.log(ki ? `Kvit: Belege liest ${ki.anbieter}.` : 'Kvit: Belege werden ohne KI gelesen.');
 	if (!push_bereit()) console.warn('Kvit: Keine Mitteilungen, es fehlt VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY oder VAPID_SUBJECT.');
 	void alten_weg_schliessen().catch((f) => console.error('[anmeldung] Alte Sitzungen nicht beendet:', (f as Error).message));
 	starten();

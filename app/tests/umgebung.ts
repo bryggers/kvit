@@ -29,7 +29,13 @@ export let ANTHROPIC_BASE_URL: string | undefined = undefined;
 export function probewelt_unter(url: string) {
 	PAPERLESS_URL = ANTHROPIC_BASE_URL = url;
 }
-export const KI_MODELL = 'claude-haiku-5-5';
+export let KI_ANBIETER: string | undefined;
+export let KI_SCHLUESSEL: string | undefined;
+export let KI_ADRESSE: string | undefined;
+export let KI_MODELL: string | undefined;
+export function ki_setzen(anbieter?: string, adresse?: string, modell?: string, schluessel?: string) {
+	[KI_ANBIETER, KI_ADRESSE, KI_MODELL, KI_SCHLUESSEL] = [anbieter, adresse, modell, schluessel];
+}
 export let KI_OHNE: string[] = [];
 export let [FELD_BETRAG, FELD_FAELLIG, FELD_ERLEDIGT]: (string | undefined)[] = ['Betrag', 'Fällig am', 'Erledigt am'];
 export let EIGENE_ADRESSE: string | undefined = undefined;

@@ -153,13 +153,12 @@ export const variables = defineEnvVars({
 	FELD_ERLEDIGT: { description: 'Dasselbe für den Tag, an dem es erledigt war, Datentyp Datum. Standard: Erledigt am.', schema: feld('Erledigt am') },
 
 	/* --- Lesen mit KI (freiwillig) -------------------------------------- */
-	ANTHROPIC_API_KEY: {
-		description:
-			'Schlüssel für die Claude-API. Damit liest Kvit Betrag, Frist und Bankverbindung; der Text des Dokuments geht dafür an Anthropic. Leer = nur feste Regeln, der Rest heißt „bitte ansehen“.',
-		schema: freiwillig
-	},
+	KI_ANBIETER: { description: 'claude, openai, kompatibel oder aus. Ohne Angabe wie bisher Claude mit ANTHROPIC_API_KEY, sonst ohne KI.', schema: freiwillig },
+	KI_SCHLUESSEL: { description: 'Schlüssel für den gewählten Anbieter. Bei einem eigenen Server freiwillig.', schema: freiwillig },
+	KI_ADRESSE: { description: 'Nur für kompatibel, etwa http://ollama:11434/v1.', schema: freiwillig },
+	KI_MODELL: { description: 'Modell für Dokumente und Bons. Ohne Angabe gilt die Vorgabe des Anbieters in ki_konfig.ts.', schema: freiwillig },
+	ANTHROPIC_API_KEY: { description: 'Bisheriger Schlüssel für die Claude-API.', schema: freiwillig },
 	ANTHROPIC_BASE_URL: { description: 'Andere Adresse für die Claude-API, etwa die Attrappe der Probewelt. Leer = die echte.', schema: adresse('ANTHROPIC_BASE_URL') },
-	KI_MODELL: { description: 'Modell zum Lesen. Standard: claude-haiku-5-5.', schema: (wert) => wert?.trim() || 'claude-haiku-5-5' },
 	KI_OHNE: {
 		description:
 			'Kommaliste weiterer Dokumenttypen, deren Text Kvit nicht an die KI gibt und die nie mit Betrag in einer Mitteilung stehen. Was nach Lohn heißt (Lohnabrechnung, Gehaltsabrechnung, Payslip, …), gehört immer dazu. "keine" = auch Lohn geht hinaus.',
