@@ -27,14 +27,24 @@ const nummern = () => {
 	const { stand = 0, seite_stand = stand, lauf } = page.data as Nummern;
 	return { von: Math.min(stand, seite_stand), bis: Math.max(stand, seite_stand), lauf };
 };
+/** Wie weit die Seite, die gerade offen ist, über diese Meldung hinaus ist. Unter null weiß sie noch nichts davon, und nach einem Neustart des Servers sagt der Vergleich nichts (`null`). */
+export function seite_voraus(nummer: number, von?: string): number | null {
+	const { stand = 0, seite_stand = stand, lauf } = page.data as Nummern;
+	return von === lauf ? seite_stand - nummer : null;
+}
+
+let nicht_vor = () => 0;
+/** Wer gerade etwas abhakt, sagt hier, bis wann nichts rücken soll (lib/abhaken.ts). */
+export const erst_wenn = (bis: () => number) => void (nicht_vor = bis);
 
 const lader = nachlader({
 	laden: (abbruch) => still(() => invalidate('app:dokumente', true), abbruch),
 	stand: () => nummern().von,
 	lauf: () => nummern().lauf,
-	sichtbar
+	sichtbar,
+	nicht_vor: () => nicht_vor()
 });
-export const { jetzt: nachladen, frisch, verpasst, waehrend } = lader;
+export const { jetzt: nachladen, frisch, verpasst, waehrend, anhalten } = lader;
 
 let gehoert = 0;
 /** Der Server meldet eine Änderung. Was andere Seiten zuletzt zeigten, stimmt dann vielleicht nicht mehr. */

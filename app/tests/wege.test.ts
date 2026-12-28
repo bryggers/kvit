@@ -61,6 +61,9 @@ const status = async (tun: () => unknown) => {
 	return wurf?.status ?? (wert as { status?: number })?.status ?? 200;
 };
 
+/** So antwortet, was geklappt hat und sonst nichts zu sagen hat (server/live.ts). */
+const NUMMER = { stand: expect.any(Number), lauf: expect.any(String) };
+
 describe('Der Beleg', () => {
 	const laden = (id: number | string, p = anna) => fangen(() => beleg_laden(ereignis({ params: { id: String(id) }, locals: { benutzer: p } })) as Promise<any>);
 
@@ -170,14 +173,33 @@ describe('Listen', () => {
 		expect(await offen_laden(ereignis({}))).toMatchObject({ summe: null, ohne_betrag: 2 });
 	});
 
+	test('jede Antwort nennt, ab wann Daten sie kennen: Was davor geladen wurde, gilt danach nicht als frisch', async () => {
+		const id = String(rechnung().id);
+		await alles();
+		for (const [laden, hin, zurueck, felder] of [
+			[offen_laden, offen.erledigen, offen.oeffnen, { id }],
+			[neu_laden, neu.gesehen, neu.ungesehen, { ids: id }]
+		] as const) {
+			const kennt = async () => ((await laden(ereignis({}))) as { seite_stand: number }).seite_stand;
+			let vorgang = {};
+			for (const tun of [hin, zurueck]) {
+				const davor = await kennt();
+				const a = (await tun!(ereignis({ request: formular({ ...felder, ...vorgang }) }))) as { stand: number; vorgang?: string };
+				expect(a.stand).toBeGreaterThan(davor);
+				expect(await kennt()).toBeGreaterThanOrEqual(a.stand);
+				vorgang = { vorgang: a.vorgang };
+			}
+		}
+	});
+
 	test('abhaken, zurücknehmen, doppelt abhaken', async () => {
 		const d = rechnung();
 		await alles();
 		const tun = (name: 'erledigen' | 'oeffnen', f = {}) => fangen(() => offen[name]!(ereignis({ request: formular({ id: String(d.id), ...f }) })));
 		const vorgang = (await tun('erledigen')).wert as { vorgang: string };
-		expect(vorgang).toEqual({ vorgang: (await von(d.id)).erledigtAm!.toISOString() });
+		expect(vorgang).toMatchObject({ vorgang: (await von(d.id)).erledigtAm!.toISOString() });
 		expect((await tun('erledigen')).wert).toMatchObject({ status: 409 });
-		expect((await tun('oeffnen', vorgang)).wert).toEqual({});
+		expect((await tun('oeffnen', vorgang)).wert).toEqual(NUMMER);
 		expect((await von(d.id)).erledigtAm).toBeNull();
 		expect((await fangen(() => offen.erledigen!(ereignis({ request: formular({ id: '4711' }) })))).wurf?.status).toBe(404);
 	});
@@ -201,8 +223,8 @@ describe('Listen', () => {
 
 		test('den eigenen ja, auch zweimal: Vielleicht kam nur die Antwort nicht an', async () => {
 			const { vorgang } = await tun('erledigen', anna);
-			expect(await tun('oeffnen', anna, vorgang)).toEqual({});
-			expect(await tun('oeffnen', anna, vorgang)).toEqual({});
+			expect(await tun('oeffnen', anna, vorgang)).toEqual(NUMMER);
+			expect(await tun('oeffnen', anna, vorgang)).toEqual(NUMMER);
 			expect(await haken()).toBeNull();
 		});
 
@@ -236,7 +258,7 @@ describe('Listen', () => {
 			await tun('erledigen', bo);
 			const alt = (await am_beleg(anna))!;
 			expect(alt.text).toMatch(/^Bo hat überwiesen/);
-			expect(await tun('oeffnen', anna, alt.vorgang)).toEqual({});
+			expect(await tun('oeffnen', anna, alt.vorgang)).toEqual(NUMMER);
 			await tun('erledigen', bo);
 			// Früh getippt, und bis es ankommt, ist es schon der nächste.
 			expect(await tun('oeffnen', anna, alt.vorgang)).toMatchObject({ status: 409 });
@@ -251,7 +273,7 @@ describe('Listen', () => {
 
 		test('„Muss ich noch überweisen“ stellt hinein, was nie abgehakt war', async () => {
 			await db.update(dokument).set({ aufgabe: null }).where(eq(dokument.id, d.id));
-			expect(await tun('oeffnen', anna)).toEqual({});
+			expect(await tun('oeffnen', anna)).toEqual(NUMMER);
 			expect(await von(d.id)).toMatchObject({ aufgabe: 'ueberweisen', erledigtAm: null });
 		});
 	});
@@ -290,7 +312,7 @@ describe('Listen', () => {
 		await alles();
 		const setzen = (ids: string) => fangen(() => neu.gesehen!(ereignis({ request: formular({ ids }) })));
 		expect((await setzen('abc,,-1')).wert).toMatchObject({ status: 400 });
-		expect((await setzen(`${meins.id},${fremd.id},4711`)).wert).toEqual({ ids: String(meins.id), vorgang: expect.stringMatching(/Z$/) });
+		expect((await setzen(`${meins.id},${fremd.id},4711`)).wert).toEqual({ ...NUMMER, ids: String(meins.id), vorgang: expect.stringMatching(/Z$/) });
 		expect(await neu_laden(ereignis({}))).toMatchObject({ dokumente: [] });
 		expect(fremd.tags).toEqual([2]);
 	});

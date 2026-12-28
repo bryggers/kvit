@@ -1,5 +1,17 @@
 # Änderungsverlauf
 
+## 0.7.1 – 2026-12-28
+
+- Am iPhone und iPad bleiben abgehakte Belege an ihrer Stelle, bis zweieinhalb Sekunden niemand mehr einen Kreis antippt, und gehen dann
+  zusammen. Bisher rückte die Liste nach jedem einzelnen nach, und wer mehrere nacheinander abhakte, verlor dabei Tipps. Ist keiner mehr
+  übrig, gehen sie sofort.
+- So lange nimmt noch ein Tipp auf denselben Kreis den Haken zurück.
+- Trifft nach „Überwiesen“ noch eine ältere Liste ein, etwa beim Zurückgehen mit schwachem Netz, steht die Rechnung dort nicht wieder
+  offen da.
+- Lädt die Liste nach, während die Maus schon auf dem nächsten Kreis liegt, bleiben die Zeilen stehen. Bisher ging der Klick dann verloren.
+
+**Beim Update:** keine Migration.
+
 ## 0.7.0 – 2026-12-28
 
 - Die Ablage lässt sich nach Absender, Art, Jahr und Thema eingrenzen, auch zugleich. Jede Auswahl sagt, wie viel dahintersteht. Themen

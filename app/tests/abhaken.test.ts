@@ -6,10 +6,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Hinweis } from '#lib/hinweis.svelte';
 
+// Wie im Browser. Ohne das bekäme Vitest die Fassung für den Server, und der ist gleich, ob sich etwas ändert.
+// @ts-expect-error Zu seinem Inneren liefert Svelte keine Typen.
+vi.mock('svelte/reactivity', () => import('../node_modules/svelte/src/reactivity/index-client.js'));
+
 /** Was die Seite gerade zeigt; ein Seitenwechsel tauscht es aus. */
 const page = vi.hoisted(() => ({ data: {} as Record<string, unknown>, url: new URL('https://kvit.test/offen') }));
 /** Die Meldung unten, und alle davor. */
-const post = vi.hoisted(() => ({ hinweise: [] as Hinweis[] }));
+const post = vi.hoisted(() => ({ hinweise: [] as Hinweis[], abgenommen: '' }));
 /** `geladen`: wie oft SvelteKit es versuchte. `ersetzt`: wie oft es danach die ganze Seite neu lüde. */
 const kit = vi.hoisted(() => ({ geladen: 0, ersetzt: 0, laden: () => {} }));
 vi.mock('$app/state', () => ({ page, navigating: { to: null } }));
@@ -23,7 +27,10 @@ vi.mock('$app/navigation', () => ({
 		page.data = { ...page.data };
 	}
 }));
-vi.mock('#lib/hinweis.svelte', () => ({ hinweis_zeigen: (h: Hinweis) => post.hinweise.push(h) }));
+vi.mock('#lib/hinweis.svelte', () => ({
+	hinweis_zeigen: (h: Hinweis) => post.hinweise.push(h),
+	hinweis_abnehmbar: (h: Hinweis) => (post.hinweise.push(h), () => void (post.hinweise.at(-1) === h && (post.abgenommen = h.text)))
+}));
 /** Liegt der Tipp dort, wo der davor lag? */
 const fleck = vi.hoisted(() => ({ selber: false }));
 vi.mock('#lib/doppelklick', () => ({ selber_fleck: () => fleck.selber }));
@@ -32,7 +39,7 @@ const gesagt = vi.hoisted(() => [] as string[]);
 vi.mock('#lib/ansage', () => ({ ansagen: (t: string) => gesagt.push(t) }));
 
 /** Je Test frisch: Das Modul merkt sich, was unterwegs ist und wann zuletzt jemand getippt hat. */
-let { erledigen, erledigt_stand, gesehen, gesehen_stand, HAKEN_MS, nachruecken } = await import('#lib/abhaken');
+let { aufgesetzt, erledigen, erledigt_stand, gesehen, gesehen_stand, HAKEN_MS, nachruecken } = await import('#lib/abhaken');
 let gewechselt: (typeof import('#lib/nachladen'))['gewechselt'];
 
 const stadtwerke = { id: 97, name: 'Stadtwerke Musterstadt', aufgabe: 'ueberweisen' };
@@ -44,11 +51,19 @@ let gezeigt: (ids: number[]) => void;
 let maus_liegt: object | null = null;
 /** Meldet, dass sich die Maus bewegt. */
 let maus: (e: { pointerType: string }) => void;
-/** Was „Neu“ und „Offen“ gerade zeigen, sagen sie bei jeder Änderung (routes/neu, routes/offen). */
+/** Was die App sonst noch am Fenster hört. */
+const fenster = new Map<string, () => void>();
+/** Was „Neu“ und „Offen“ gerade zeigen, sagen sie, sobald sich an ihren Zeilen etwas ändert (routes/neu, routes/offen). */
 function zeichnen() {
 	const { gruppen, dokumente = [] } = page.data as Liste;
-	gezeigt((gruppen ? gruppen.flatMap((g) => g.zeilen).filter((z) => erledigt_stand(z.id) !== 'weg') : dokumente.filter((z) => gesehen_stand(z.id) !== 'weg')).map((z) => z.id));
+	const stand = gruppen ? erledigt_stand : gesehen_stand;
+	const ids = (gruppen?.flatMap((g) => g.zeilen) ?? dokumente).map((z) => z.id).filter((id) => stand(id) !== 'weg');
+	const so = `${ids.map((id) => `${id} ${stand(id)}`)}`;
+	if (so === zuletzt.so && gezeigt === zuletzt.gezeigt) return;
+	zuletzt = { so, gezeigt };
+	gezeigt(ids);
 }
+let zuletzt: { so?: string; gezeigt?: typeof gezeigt } = {};
 async function vor(ms: number) {
 	for (; ms > 0; ms -= 5) {
 		zeichnen();
@@ -63,8 +78,9 @@ type Antwort = { status?: number; type: string; data?: object };
 let aufrufe: { weg: string; felder: Record<string, string> }[];
 /** Was der Server antwortet und nach wie vielen Millisekunden; `null`: gar nicht. */
 let antwortet: { nach: number; mit: Antwort | 'kein Netz' } | null;
-/** Kommt beim Nachladen etwas an? */
+/** Kommt beim Nachladen etwas an? Und nach wie vielen Millisekunden? */
 let da: boolean;
+let leitung: number;
 /** Wie lang die Seite ist und wie weit sie gerollt ist. Eine Zeile ist 66 hoch, ihre Gruppe mit Überschrift 110. */
 const rollen = { scrollTop: 0, scrollHeight: 800, clientHeight: 800 };
 let zeilen_je_gruppe = 3;
@@ -75,19 +91,26 @@ const neu = (...l: { id: number }[]) => ((page.url = new URL('https://kvit.test/
 
 beforeEach(async () => {
 	vi.resetModules();
-	({ erledigen, erledigt_stand, gesehen, gesehen_stand, HAKEN_MS, nachruecken } = await import('#lib/abhaken'));
+	({ aufgesetzt, erledigen, erledigt_stand, gesehen, gesehen_stand, HAKEN_MS, nachruecken } = await import('#lib/abhaken'));
 	gezeigt = nachruecken();
 	fleck.selber = false;
 	maus_liegt = null;
 	({ gewechselt } = await import('#lib/nachladen'));
 	vi.useFakeTimers();
-	[aufrufe, antwortet, da] = [[], { nach: 300, mit: { type: 'success', data: {} } }, true];
+	[aufrufe, antwortet, da, leitung] = [[], { nach: 300, mit: { type: 'success', data: {} } }, true, 0];
 	post.hinweise.length = gesagt.length = 0;
+	post.abgenommen = '';
 	Object.assign(kit, { geladen: 0, ersetzt: 0, laden: () => {} });
 	Object.assign(rollen, { scrollTop: 0, scrollHeight: 800, clientHeight: 800 });
 	vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible', documentElement: rollen, querySelector: (w: string) => (w.includes(':hover') ? maus_liegt : { clientHeight: 66, closest: () => gruppe }) }));
 	vi.stubGlobal('location', { get href() { return page.url.href; }, get pathname() { return page.url.pathname; }, get origin() { return page.url.origin; } });
-	vi.stubGlobal('window', { addEventListener: (art: string, f: typeof maus) => art === 'pointermove' && (maus = f), fetch: async () => (da ? new Response('{}', { headers: { 'content-type': 'text/sveltekit-data', 'x-sveltekit-version': '7' } }) : new Response('Bad Gateway', { status: 502 })) });
+	vi.stubGlobal('window', {
+		addEventListener: (art: string, f: typeof maus) => (fenster.set(art, f as () => void), art === 'pointermove' && (maus = f)),
+		fetch: async () => {
+			if (leitung) await new Promise((r) => setTimeout(r, leitung));
+			return da ? new Response('{}', { headers: { 'content-type': 'text/sveltekit-data', 'x-sveltekit-version': '7' } }) : new Response('Bad Gateway', { status: 502 });
+		}
+	});
 	vi.stubGlobal('fetch', (weg: string, { body, signal }: { body?: FormData; signal: AbortSignal }) => {
 		if (weg === '/gesundheit') return da ? Promise.resolve(new Response('ok')) : Promise.reject(new TypeError('Load failed'));
 		aufrufe.push({ weg, felder: Object.fromEntries(body!.entries()) as Record<string, string> });
@@ -202,13 +225,14 @@ describe('Die Zeile', () => {
 		expect(gesehen_stand(97)).toBeUndefined();
 	});
 
-	test('ist die Antwort schnell da, lädt Kvit erst nach, wenn der Haken zu sehen war: Sonst nähme das die Zeile mit', async () => {
-		antwortet = { nach: 20, mit: { type: 'success' } };
+	test('Kvit lädt erst nach, wenn der Haken zu sehen war und die Zeile geht: Sonst nähme das sie mit', async () => {
+		[antwortet, leitung] = [{ nach: 200, mit: { type: 'success' } }, 100];
 		void erledigen(stadtwerke, { zeigen: HAKEN_MS });
-		// So lange wie die Antwort dauert auch das Nachladen: Es ist da, wenn der Haken seine Zeit hatte.
-		await vor(HAKEN_MS - 25);
-		expect(kit.geladen).toBe(0);
+		await vor(HAKEN_MS - 5);
+		expect([erledigt_stand(97), kit.geladen]).toEqual(['bestaetigt', 0]);
 		await vor(10);
+		expect(erledigt_stand(97)).toBe('weg');
+		await vor(100);
 		expect(kit.geladen).toBe(1);
 	});
 
@@ -219,6 +243,7 @@ describe('Die Zeile', () => {
 		await vor(30);
 		expect([erledigt_stand(97), texte()]).toEqual([undefined, ['Stadtwerke Musterstadt: Das ging nicht.']]);
 		// Vielleicht hat es jemand anderes schon getan: Das zeigt sich gleich danach.
+		await vor(HAKEN_MS);
 		expect(kit.geladen).toBe(1);
 	});
 });
@@ -320,11 +345,496 @@ describe('Doppelt getippt', () => {
 			auf = 300;
 			expect(await steht('mouse', 100, 200, 300)).toBe(5000);
 		});
+		test('erreicht sie ihn, während die Antwort noch dauert, zählt der Klick: Auch das Nachladen nimmt ihr die Zeile nicht weg', async () => {
+			offen(stadtwerke, verein);
+			[antwortet, leitung] = [{ nach: 200, mit: { type: 'success' } }, 200];
+			kit.laden = () => void offen(verein);
+			void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			await vor(260);
+			maus_liegt = {};
+			maus({ pointerType: 'mouse' });
+			await vor(300);
+			void erledigen(verein, { zeigen: HAKEN_MS });
+			expect(aufrufe.map((a) => a.felder.id)).toEqual(['97', '98']);
+		});
+
+		test('auch was sonst gerade nachladen will, wartet so lange, aber nicht ewig', async () => {
+			offen(stadtwerke, verein, baumarkt);
+			antwortet = { nach: 20, mit: { type: 'success' } };
+			kit.laden = () => void offen(baumarkt);
+			aufgesetzt({ pointerType: 'mouse' } as PointerEvent);
+			void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			await vor(100);
+			maus_liegt = {};
+			maus({ pointerType: 'mouse' });
+			// Etwa ein „Rückgängig“ von vorhin, dessen Antwort erst jetzt kommt.
+			void (await import('#lib/nachladen')).nachladen();
+			await vor(4800);
+			expect([erledigt_stand(97), kit.geladen]).toEqual(['bestaetigt', 0]);
+			await vor(400);
+			expect((page.data as Liste).gruppen![0].zeilen).toEqual([baumarkt]);
+		});
+
+		test('drückt sie, gehört das dazu: Zwischen Drücken und Loslassen rückt nichts, und danach nicht vor dem Haken', async () => {
+			offen(stadtwerke, verein, baumarkt);
+			antwortet = { nach: 20, mit: { type: 'success' } };
+			kit.laden = () => void offen(baumarkt);
+			const druecken = async (d: typeof stadtwerke, ms: number) => {
+				aufgesetzt({ pointerType: 'mouse' } as PointerEvent);
+				await vor(ms);
+				fenster.get('pointerup')!();
+				void erledigen(d, { zeigen: HAKEN_MS });
+			};
+			await druecken(stadtwerke, 80);
+			await vor(100);
+			maus_liegt = {};
+			maus({ pointerType: 'mouse' });
+			void (await import('#lib/nachladen')).nachladen();
+			await vor(1000);
+			await druecken(verein, 700);
+			expect(aufrufe.map((a) => a.felder.id)).toEqual(['97', '98']);
+			maus_liegt = null;
+			await vor(HAKEN_MS - 10);
+			expect([erledigt_stand(97), erledigt_stand(98), kit.geladen]).toEqual(['bestaetigt', 'bestaetigt', 0]);
+			await vor(100);
+			expect((page.data as Liste).gruppen![0].zeilen).toEqual([baumarkt]);
+		});
+
+		test('und lädt dabei schon etwas, fängt es danach von vorn an', async () => {
+			offen(stadtwerke, verein, baumarkt);
+			antwortet = { nach: 20, mit: { type: 'success' } };
+			leitung = 100;
+			// Die oberste hat gerade jemand anderes abgehakt.
+			kit.laden = () => void offen(verein, baumarkt);
+			void (await import('#lib/nachladen')).nachladen();
+			await vor(60);
+			aufgesetzt({ pointerType: 'mouse' } as PointerEvent);
+			await vor(80);
+			fenster.get('pointerup')!();
+			void erledigen(verein, { zeigen: HAKEN_MS });
+			expect(aufrufe.map((a) => a.felder.id)).toEqual(['98']);
+			await vor(1000);
+			expect(kit.geladen).toBeGreaterThan(1);
+		});
+
 		test('ruht sie, oder ist es ein Finger, geht die Zeile wie immer', async () => {
 			expect([await steht('mouse'), HAKEN_MS]).toEqual([400, 380]);
 		});
 		test('ein Finger zählt nicht als Maus', async () => {
 			expect(await steht('touch', 100, 200, 300)).toBe(400);
+		});
+	});
+
+	describe('Mit dem Finger', () => {
+		const vier = [stadtwerke, verein, baumarkt, { id: 100, name: 'Schornsteinfeger', aufgabe: 'ueberweisen' }];
+		/** Setzt auf und hebt nach 80 ms ab. */
+		const tippen = async (d: (typeof vier)[number], womit = 'touch') => {
+			aufgesetzt({ pointerType: womit } as PointerEvent);
+			await vor(80);
+			void erledigen(d, { zeigen: HAKEN_MS });
+		};
+		const stand = () => vier.map((d) => ((page.data as Liste).gruppen![0].zeilen.includes(d) ? erledigt_stand(d.id) : 'fort'));
+		beforeEach(() => {
+			antwortet = { nach: 20, mit: { type: 'success', data: { vorgang: 'v1' } } };
+			// Frische Daten zeigen, was der Server schon weiß.
+			kit.laden = () => {
+				const weg = new Set<string>();
+				for (const a of aufrufe) a.weg.includes('erledigen') ? weg.add(a.felder.id) : weg.delete(a.felder.id);
+				offen(...vier.filter((d) => !weg.has(String(d.id))));
+			};
+			offen(...vier);
+		});
+
+		test('bleibt Abgehaktes an seiner Stelle, bis 2,5 Sekunden niemand tippt, und geht dann zusammen', async () => {
+			await tippen(stadtwerke);
+			await vor(1500);
+			await tippen(verein);
+			await vor(2400);
+			expect([stand(), kit.geladen]).toEqual([['bestaetigt', 'bestaetigt', undefined, undefined], 0]);
+			await vor(150);
+			expect([stand(), kit.geladen > 0]).toEqual([['fort', 'fort', undefined, undefined], true]);
+		});
+
+		test.each([250, 400, 600, 900, 1400])('alle %i ms der nächste: Jeder Tipp zählt', async (takt) => {
+			for (const d of vier) {
+				await tippen(d);
+				await vor(takt - 80);
+			}
+			expect(aufrufe.map((a) => a.felder.id)).toEqual(['97', '98', '99', '100']);
+		});
+
+		test('ist nichts mehr übrig, geht es gleich: Auf einen einzelnen Beleg wartet niemand', async () => {
+			offen(stadtwerke);
+			await tippen(stadtwerke);
+			await vor(HAKEN_MS - 20);
+			expect(erledigt_stand(97)).toBe('bestaetigt');
+			await vor(40);
+			expect(erledigt_stand(97)).not.toBe('bestaetigt');
+		});
+
+		test('noch ein Tipp nimmt den Haken zurück, die anderen bleiben stehen, und der Hinweis dazu geht', async () => {
+			await tippen(stadtwerke);
+			await vor(700);
+			await tippen(verein);
+			await vor(700);
+			await tippen(verein);
+			await vor(100);
+			expect([stand(), kit.geladen, post.abgenommen]).toEqual([['bestaetigt', undefined, undefined, undefined], 0, 'Turnverein Musterstadt: überwiesen']);
+			expect(aufrufe.at(-1)).toEqual({ weg: '/offen?/oeffnen', felder: { id: '98', vorgang: 'v1' } });
+			await vor(3000);
+			expect(stand()).toEqual(['fort', undefined, undefined, undefined]);
+			// Und wieder abhaken geht auch.
+			await tippen(verein);
+			await vor(100);
+			expect(stand()[1]).toBe('bestaetigt');
+		});
+
+		test('auch „Rückgängig“ unten lässt die anderen stehen, solange noch jemand tippt', async () => {
+			await tippen(stadtwerke);
+			await vor(500);
+			await tippen(verein);
+			await vor(500);
+			void post.hinweise.at(-1)!.rueckgaengig!();
+			await vor(200);
+			expect([stand(), kit.geladen]).toEqual([['bestaetigt', undefined, undefined, undefined], 0]);
+			await vor(3000);
+			expect(stand()).toEqual(['fort', undefined, undefined, undefined]);
+		});
+
+		test('auch das Zurücknehmen zählt doppelt getippt nur einmal, sonst wäre er gleich wieder da', async () => {
+			await tippen(stadtwerke);
+			await vor(1000);
+			await tippen(stadtwerke);
+			await vor(150);
+			await tippen(stadtwerke);
+			await vor(300);
+			expect([stand()[0], aufrufe.map((a) => a.weg)]).toEqual([undefined, ['/offen?/erledigen', '/offen?/oeffnen']]);
+		});
+
+		test('wer zwischendurch eine Zeile wischt, nimmt die anderen nicht mit, und auch sie geht erst mit ihnen', async () => {
+			await tippen(stadtwerke);
+			await vor(500);
+			await tippen(verein);
+			await vor(300);
+			void erledigen(baumarkt);
+			await vor(200);
+			expect([stand(), kit.geladen]).toEqual([['bestaetigt', 'bestaetigt', 'bestaetigt', undefined], 0]);
+			await vor(3000);
+			expect(stand()).toEqual(['fort', 'fort', 'fort', undefined]);
+		});
+
+		test('wer den letzten unten zurücknimmt, hat gleich wieder etwas Offenes vor sich: Bis dahin geht auch das andere nicht', async () => {
+			offen(stadtwerke, verein);
+			await tippen(stadtwerke);
+			await vor(1000);
+			await tippen(verein);
+			await vor(150);
+			antwortet!.nach = 1500;
+			void post.hinweise.at(-1)!.rueckgaengig!();
+			await vor(700);
+			expect([stand().slice(0, 2), kit.geladen]).toEqual([['bestaetigt', 'unterwegs'], 0]);
+			await vor(900);
+			expect([stand().slice(0, 2), kit.geladen]).toEqual([['bestaetigt', undefined], 0]);
+			await vor(1500);
+			expect(stand().slice(0, 2)).toEqual(['fort', undefined]);
+		});
+
+		test('ein doppelter Tipp nimmt nichts zurück', async () => {
+			await tippen(stadtwerke);
+			await vor(150);
+			await tippen(stadtwerke);
+			await vor(300);
+			expect([stand()[0], aufrufe.length]).toEqual(['bestaetigt', 1]);
+		});
+
+		test('tippt jemand noch einmal, ehe die Antwort da ist, gilt es danach, und noch ein Tipp hebt auch das auf', async () => {
+			antwortet!.nach = 1500;
+			await tippen(stadtwerke);
+			await vor(700);
+			await tippen(stadtwerke);
+			expect([stand()[0], aufrufe.length]).toEqual(['unterwegs', 1]);
+			await vor(3200);
+			expect([stand()[0], aufrufe.map((a) => a.weg), texte()]).toEqual([undefined, ['/offen?/erledigen', '/offen?/oeffnen'], []]);
+			await tippen(verein);
+			await vor(620);
+			await tippen(verein);
+			await vor(620);
+			await tippen(verein);
+			await vor(1000);
+			expect([stand()[1], aufrufe.length]).toEqual(['bestaetigt', 3]);
+		});
+
+		test('beim Zurücknehmen dreht sich der Ring, und wer dabei weitertippt, hat am Ende doch abgehakt', async () => {
+			await tippen(stadtwerke);
+			await vor(700);
+			antwortet!.nach = 1500;
+			await tippen(stadtwerke);
+			expect(stand()[0]).toBe('unterwegs');
+			await vor(700);
+			antwortet!.nach = 20;
+			await tippen(stadtwerke);
+			await vor(2000);
+			expect([stand()[0], aufrufe.map((a) => a.weg)]).toEqual(['bestaetigt', ['/offen?/erledigen', '/offen?/oeffnen', '/offen?/erledigen']]);
+		});
+
+		test('scheitert das Zurücknehmen an der Verbindung, versucht es noch ein Tipp auf den Kreis, und der Hinweis dazu geht', async () => {
+			await tippen(stadtwerke);
+			await vor(700);
+			antwortet!.mit = 'kein Netz';
+			await tippen(stadtwerke);
+			await vor(700);
+			expect(stand()[0]).toBe('bestaetigt');
+			const hinweis = texte().at(-1);
+			antwortet!.mit = { type: 'success', data: {} };
+			await tippen(stadtwerke);
+			await vor(100);
+			expect([stand()[0], aufrufe.at(-1), post.abgenommen]).toEqual([undefined, { weg: '/offen?/oeffnen', felder: { id: '97', vorgang: 'v1' } }, hinweis]);
+		});
+
+		test('nach „Rückgängig“ unten zählt der nächste Tipp auf den Kreis sofort', async () => {
+			await tippen(stadtwerke);
+			await vor(150);
+			void post.hinweise.at(-1)!.rueckgaengig!();
+			await vor(150);
+			await tippen(stadtwerke);
+			await vor(100);
+			expect(stand()[0]).toBe('bestaetigt');
+		});
+
+		test('war jemand schneller, bleibt auch diese Zeile stehen und nimmt die anderen nicht mit', async () => {
+			await tippen(stadtwerke);
+			await vor(1000);
+			antwortet!.mit = { type: 'failure', status: 409, data: { fehler: 'Das ist schon erledigt.' } };
+			await tippen(verein);
+			await vor(200);
+			expect([stand(), kit.geladen]).toEqual([['bestaetigt', 'bestaetigt', undefined, undefined], 0]);
+			// Zurücknehmen lässt sich nur der eigene Haken.
+			await vor(500);
+			await tippen(verein);
+			await vor(100);
+			expect(aufrufe).toHaveLength(2);
+			await vor(3000);
+			expect(stand().slice(0, 2)).toEqual(['fort', 'fort']);
+		});
+
+		test('nach einem Nein ist nur diese Zeile wieder frei, die anderen bleiben stehen', async () => {
+			await tippen(stadtwerke);
+			await vor(700);
+			antwortet!.mit = { type: 'failure', status: 500, data: { fehler: 'Das ging nicht.' } };
+			await tippen(verein);
+			await vor(100);
+			expect([stand(), kit.geladen]).toEqual([['bestaetigt', undefined, undefined, undefined], 0]);
+		});
+
+		test('wird daraus Rollen, zählt der nächste Klick von der Tastatur nicht als Finger', async () => {
+			await tippen(stadtwerke);
+			await vor(1000);
+			aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+			fenster.get('pointercancel')!();
+			void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			await vor(100);
+			expect(aufrufe).toHaveLength(1);
+		});
+
+		test('und wer nur rollt, hält damit auch nichts länger fest', async () => {
+			await tippen(stadtwerke);
+			await vor(2000);
+			aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+			await vor(50);
+			fenster.get('pointercancel')!();
+			await vor(500);
+			expect(stand()[0]).toBe('fort');
+		});
+
+		test('wer nach einem Tipp daneben zu rollen beginnt, verkürzt die Ruhe nicht', async () => {
+			await tippen(stadtwerke);
+			fenster.get('pointerup')!();
+			await vor(700);
+			// Dieser Finger kam auf den Text, nicht auf einen Kreis.
+			fenster.get('pointercancel')!();
+			await vor(1500);
+			expect([stand()[0], kit.geladen]).toEqual(['bestaetigt', 0]);
+		});
+
+		describe('Lädt gerade schon etwas nach,', () => {
+			/** Hakt jemand anderes etwas ab, erfährt es diese Seite über `/live`. */
+			const meldung = async () => (await import('#lib/nachladen')).gemeldet(2);
+			beforeEach(() => {
+				const liste = kit.laden;
+				kit.laden = () => (liste(), void (page.data.stand = 2));
+			});
+
+			test('fängt es von vorn an, sobald ein Finger auf einen Kreis setzt: Sonst rückten die Zeilen zwischen zwei Tipps', async () => {
+				leitung = 650;
+				await meldung();
+				await vor(300);
+				await tippen(stadtwerke);
+				await vor(600);
+				await tippen(verein);
+				await vor(2400);
+				expect(stand()).toEqual(['bestaetigt', 'bestaetigt', undefined, undefined]);
+				await vor(1000);
+				expect(stand()).toEqual(['fort', 'fort', undefined, undefined]);
+			});
+
+			test('weil nichts Offenes mehr da war, und dann scheitert eins: Wieder steht etwas offen da, und nichts rückt', async () => {
+				offen(stadtwerke, verein, baumarkt);
+				leitung = 600;
+				await tippen(stadtwerke);
+				await vor(400);
+				antwortet!.nach = 1200;
+				await tippen(verein);
+				await vor(400);
+				antwortet = { nach: 700, mit: { type: 'failure', status: 500, data: { fehler: 'Das ging nicht.' } } };
+				await tippen(baumarkt);
+				await vor(500);
+				expect([kit.geladen, stand()[2]]).toEqual([1, 'unterwegs']);
+				await vor(1900);
+				expect(stand().slice(1, 3)).toEqual(['bestaetigt', undefined]);
+				await vor(800);
+				expect(stand().slice(0, 3)).toEqual(['fort', 'fort', 'fort']);
+			});
+
+			test('und kommt dabei eine ältere Liste an, gilt das nicht als frisch: Was jemand anderes erledigt hat, bleibt weg', async () => {
+				page.url = new URL('https://kvit.test/dokument/97?von=/offen');
+				page.data = { stand: 1, id: 97, offen: {} };
+				[leitung, antwortet] = [900, { nach: 50, mit: { type: 'failure', status: 409, data: { fehler: 'Das ist schon erledigt.' } } }];
+				void erledigen(stadtwerke);
+				await meldung();
+				await vor(300);
+				expect([kit.geladen, erledigt_stand(97)]).toEqual([1, 'weg']);
+				offen(...vier);
+				gezeigt = nachruecken();
+				gewechselt();
+				[da, antwortet] = [false, null];
+				await tippen(verein);
+				await vor(400);
+				expect(erledigt_stand(97)).toBe('weg');
+			});
+
+			test('und der Finger liegt auf dem letzten, um ihn zurückzunehmen: Die Zeile bleibt, bis er loslässt', async () => {
+				offen(stadtwerke, verein);
+				leitung = 900;
+				await tippen(stadtwerke);
+				await vor(300);
+				antwortet!.nach = 1100;
+				await tippen(verein);
+				await vor(1150);
+				expect([kit.geladen, stand()[1]]).toEqual([1, 'bestaetigt']);
+				[leitung, antwortet!.nach] = [100, 20];
+				aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+				await vor(300);
+				expect(stand()[1]).toBe('bestaetigt');
+				void erledigen(verein, { zeigen: HAKEN_MS });
+				await vor(100);
+				expect([stand()[1], aufrufe.at(-1)!.weg]).toEqual([undefined, '/offen?/oeffnen']);
+			});
+		});
+
+		test('hört jemand gar nicht auf, kommt nach einer halben Minute trotzdem an, was andere geändert haben', async () => {
+			const { gemeldet } = await import('#lib/nachladen');
+			await tippen(stadtwerke);
+			gemeldet(2);
+			const liste = kit.laden;
+			let da = Infinity;
+			kit.laden = () => {
+				liste();
+				page.data.stand = 2;
+				da = Math.min(da, performance.now());
+			};
+			const beginn = performance.now();
+			for (let i = 0; i < 45; i++) {
+				await tippen(verein);
+				await vor(920);
+			}
+			expect(Math.round((da - beginn) / 100)).toBe(300);
+		});
+
+		test('nach dem Wischen kommt kein Klick: Was dann ohne Zeiger drückt, etwa VoiceOver, ist kein Finger', async () => {
+			await tippen(stadtwerke);
+			await vor(1000);
+			aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+			await vor(200);
+			fenster.get('pointerup')!();
+			await vor(500);
+			void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			await vor(100);
+			expect(aufrufe).toHaveLength(1);
+		});
+
+		test('und umgekehrt: Kommt der Klick ein wenig nach dem Loslassen, war es einer', async () => {
+			await tippen(stadtwerke);
+			await vor(1000);
+			aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+			await vor(80);
+			fenster.get('pointerup')!();
+			await vor(250);
+			void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			await vor(100);
+			expect(aufrufe.at(-1)!.weg).toBe('/offen?/oeffnen');
+		});
+
+		test('wird einer gleich wieder zurückgenommen, ist noch etwas offen: So lange geht auch der andere nicht', async () => {
+			offen(stadtwerke, verein);
+			antwortet!.nach = 1900;
+			await tippen(stadtwerke);
+			await vor(700);
+			await tippen(stadtwerke);
+			await vor(200);
+			antwortet!.nach = 20;
+			await tippen(verein);
+			await vor(800);
+			expect([stand().slice(0, 2), kit.geladen]).toEqual([['unterwegs', 'bestaetigt'], 0]);
+			await vor(1200);
+			expect([stand().slice(0, 2), kit.geladen]).toEqual([[undefined, 'bestaetigt'], 0]);
+		});
+
+		test('nach einem Wisch gilt der letzte Tipp auf den Kreis: Die Zeile bleibt so lange stehen wie nach jedem anderen', async () => {
+			antwortet!.nach = 1500;
+			void erledigen(stadtwerke);
+			await vor(700);
+			await tippen(stadtwerke);
+			await vor(1200);
+			await tippen(stadtwerke);
+			antwortet!.nach = 20;
+			await vor(2300);
+			expect([stand()[0], aufrufe.length]).toEqual(['bestaetigt', 3]);
+			await vor(300);
+			expect(stand()[0]).not.toBe('bestaetigt');
+		});
+
+		test('wer die Seite verlässt, wartet nicht: Die Zahlen in der Leiste stimmen gleich', async () => {
+			kit.laden = () => {};
+			await tippen(stadtwerke);
+			await vor(300);
+			neu({ id: 12 });
+			await vor(200);
+			expect(kit.geladen).toBe(1);
+		});
+
+		test('ohne Zeiger, etwa mit VoiceOver, geht die Zeile gleich, auch nach einem Finger', async () => {
+			await tippen(stadtwerke);
+			await vor(4000);
+			void erledigen(verein, { zeigen: HAKEN_MS });
+			await vor(HAKEN_MS + 20);
+			expect(stand()[1]).not.toBe('bestaetigt');
+		});
+
+		test('mit der Maus gilt weiter deren Regel, und noch ein Klick nimmt nichts zurück', async () => {
+			await tippen(stadtwerke, 'mouse');
+			await vor(HAKEN_MS + 20);
+			expect(stand()[0]).not.toBe('bestaetigt');
+			await vor(3000);
+			// Hier hält sie die Zeile fest, weil sie auf dem nächsten Kreis lag.
+			await tippen(verein, 'mouse');
+			await vor(20);
+			maus({ pointerType: 'mouse' });
+			maus_liegt = {};
+			await vor(1000);
+			expect(stand()[1]).toBe('bestaetigt');
+			await tippen(verein, 'mouse');
+			await vor(200);
+			expect(aufrufe.map((a) => a.weg)).toEqual(['/offen?/erledigen', '/offen?/erledigen']);
 		});
 	});
 
@@ -455,6 +965,19 @@ describe('Doppelt getippt', () => {
 		});
 	});
 
+	test('nimmt jemand bei „Alle“ gleich eins wieder heraus, bleibt „Rückgängig“ für die anderen', async () => {
+		neu(stadtwerke, verein, { id: 99 });
+		antwortet = { nach: 1000, mit: { type: 'success', data: { vorgang: 'v1' } } };
+		void gesehen([stadtwerke, verein, { id: 99, name: 'Baumarkt' }], { zeigen: HAKEN_MS });
+		await vor(500);
+		aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+		void gesehen([stadtwerke], { zeigen: HAKEN_MS });
+		await vor(1000);
+		expect([texte(), post.abgenommen]).toEqual([['2 Dokumente gesehen'], '']);
+		void post.hinweise[0].rueckgaengig!();
+		expect(aufrufe.slice(1).map((a) => a.felder)).toEqual([{ ids: '97', vorgang: 'v1' }, { ids: '98,99', vorgang: 'v1' }]);
+	});
+
 	test('„Alle als gesehen“ nimmt nur, was nicht schon unterwegs ist', async () => {
 		neu(stadtwerke, verein, { id: 99 });
 		void gesehen([stadtwerke]);
@@ -462,6 +985,68 @@ describe('Doppelt getippt', () => {
 		await vor(1000);
 		expect(aufrufe.map((a) => a.felder.ids)).toEqual(['97', '98,99']);
 		expect(texte()).toEqual(['Stadtwerke Musterstadt gesehen', '2 Dokumente gesehen']);
+	});
+});
+
+describe('Es trifft noch etwas von davor ein', () => {
+	const seite = (stand: number, ...zeilen: { id: number }[]) => {
+		offen(...zeilen);
+		Object.assign(page.data, { stand, lauf: 'a' });
+		gezeigt = nachruecken();
+		gewechselt();
+	};
+	const erledigt = () => {
+		antwortet = { nach: 20, mit: { type: 'success', data: { vorgang: 'v1', stand: 7, lauf: 'a' } } };
+		page.url = new URL('https://kvit.test/dokument/97?von=/offen');
+		page.data = { id: 97, offen: {}, stand: 6, lauf: 'a' };
+		void erledigen(stadtwerke);
+	};
+
+	test('die Liste, die beim Zurückgehen schon unterwegs war, zeigt nicht wieder offen, was bestätigt ist, auch ohne Verbindung', async () => {
+		erledigt();
+		await vor(100);
+		da = false;
+		seite(6, stadtwerke, verein);
+		await vor(20_000);
+		expect([erledigt_stand(97), erledigt_stand(98)]).toEqual(['weg', undefined]);
+		// Steht sie wieder, weiß es auch die Seite, und wer sie danach wieder öffnet, sieht sie.
+		da = true;
+		kit.laden = () => void Object.assign(offen(verein) && page.data, { stand: 8, lauf: 'a' });
+		await vor(4000);
+		seite(9, stadtwerke, verein);
+		expect(erledigt_stand(97)).toBeUndefined();
+	});
+
+	test('auch wenn der Auftrag da schon fertig war', async () => {
+		kit.laden = () => void (page.data = { id: 97, offen: null, stand: 7, lauf: 'a' });
+		erledigt();
+		await vor(1000);
+		da = false;
+		seite(6, stadtwerke, verein);
+		await vor(100);
+		expect(erledigt_stand(97)).toBe('weg');
+		void post.hinweise[0].rueckgaengig!();
+		await vor(100);
+		expect(erledigt_stand(97)).toBeUndefined();
+	});
+
+	test('kommt die Antwort so spät, dass die Liste schon mehr weiß, gilt die Liste: Jemand hat den Beleg wieder geöffnet', async () => {
+		antwortet = { nach: 1200, mit: { type: 'success', data: { vorgang: 'v1', stand: 7, lauf: 'a' } } };
+		void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+		await vor(300);
+		seite(8, stadtwerke, verein);
+		da = false;
+		await vor(20_000);
+		expect(erledigt_stand(97)).toBeUndefined();
+	});
+
+	test('nach einem Neustart zählt der Server neu, vielleicht von weiter unten: Dann gilt, was da ist', async () => {
+		erledigt();
+		await vor(100);
+		kit.laden = () => void Object.assign(offen(stadtwerke) && page.data, { stand: 3, lauf: 'b' });
+		seite(6, stadtwerke, verein);
+		await vor(2000);
+		expect(erledigt_stand(97)).toBeUndefined();
 	});
 });
 
@@ -544,6 +1129,178 @@ describe('Jemand war schneller', () => {
 });
 
 describe('Zurückgenommen', () => {
+	test('mit der Maus lässt sich gleich danach wieder abhaken', async () => {
+		antwortet = { nach: 20, mit: { type: 'success', data: { vorgang: 'v1' } } };
+		aufgesetzt({ pointerType: 'mouse' } as PointerEvent);
+		void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+		await vor(200);
+		void post.hinweise.at(-1)!.rueckgaengig!();
+		await vor(200);
+		aufgesetzt({ pointerType: 'mouse' } as PointerEvent);
+		fleck.selber = true;
+		void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+		expect(aufrufe).toHaveLength(3);
+	});
+
+	test('solange es unterwegs ist, bleibt die Zeile mit Ring stehen, auch mit der Maus: Sonst ginge sie und käme gleich wieder', async () => {
+		antwortet = { nach: 20, mit: { type: 'success', data: { vorgang: 'v1' } } };
+		aufgesetzt({ pointerType: 'mouse' } as PointerEvent);
+		void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+		await vor(200);
+		antwortet.nach = 1500;
+		void post.hinweise.at(-1)!.rueckgaengig!();
+		await vor(1000);
+		expect(erledigt_stand(97)).toBe('unterwegs');
+		await vor(600);
+		expect(erledigt_stand(97)).toBeUndefined();
+	});
+
+	test('und in der Liste neu abgehakt, zählt, was der Kreis dort sagt, nicht, was vorher im Beleg gedrückt war', async () => {
+		page.url = new URL('https://kvit.test/dokument/97?von=/offen');
+		antwortet = { nach: 1500, mit: { type: 'success', data: { vorgang: 'v1' } } };
+		void erledigen(stadtwerke, { als: 'unnoetig' });
+		offen(stadtwerke, verein);
+		await vor(100);
+		for (let i = 0; i < 2; i++) {
+			aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+			void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			await vor(1600);
+		}
+		await vor(1500);
+		expect(aufrufe.map((a) => a.felder.als)).toEqual(['unnoetig', undefined, 'getan']);
+	});
+
+	describe('Die Antwort darauf trödelt,', () => {
+		const mit = (nach: number, stand: number, vorgang?: string) => (antwortet = { nach, mit: { type: 'success', data: { stand, lauf: 'a', ...(vorgang && { vorgang }) } } });
+		/** Die Liste kommt an, etwa beim Zurückgehen. So viel weiß sie schon. */
+		const kommt_an = (stand: number, ...l: { id: number }[]) => {
+			(page.url.pathname === '/neu' ? neu : offen)(...l);
+			Object.assign(page.data, { stand, lauf: 'a' });
+			gezeigt = nachruecken();
+			gewechselt();
+		};
+
+		test('und die Liste zeigt ihn schon wieder offen: Wer ihn neu abhakt, kommt danach dran, und es bleibt dabei', async () => {
+			kommt_an(1, stadtwerke, verein);
+			mit(20, 2, 'v2');
+			kit.laden = () => void Object.assign(offen(verein) && page.data, { stand: 2, lauf: 'a' });
+			void erledigen(stadtwerke);
+			await vor(500);
+			mit(3000, 3);
+			void post.hinweise.at(-1)!.rueckgaengig!();
+			await vor(500);
+			kommt_an(3, stadtwerke, verein);
+			mit(20, 4, 'v4');
+			void erledigen(stadtwerke);
+			await vor(2400);
+			expect([erledigt_stand(97), aufrufe.length]).toEqual(['unterwegs', 2]);
+			await vor(200);
+			expect(aufrufe.map((a) => a.weg)).toEqual(['/offen?/erledigen', '/offen?/oeffnen', '/offen?/erledigen']);
+			// Eine ältere Liste kommt an, und die Verbindung ist weg.
+			da = false;
+			kommt_an(3, stadtwerke, verein);
+			await vor(5000);
+			expect(erledigt_stand(97)).toBe('weg');
+		});
+
+		test('und die Seite wusste vom Haken vor ihm: Auch dann wartet der nächste Tipp auf sie', async () => {
+			mit(1500, 2, 'v2');
+			const tippen = () => {
+				aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+				fenster.get('pointerup')!();
+				void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			};
+			tippen();
+			await vor(700);
+			tippen();
+			page.url = new URL('https://kvit.test/dokument/97?von=/offen');
+			page.data = { stand: 2, lauf: 'a', id: 97, offen: null };
+			gewechselt();
+			mit(3000, 3);
+			await vor(1200);
+			expect(aufrufe.at(-1)!.weg).toBe('/offen?/oeffnen');
+			kommt_an(3, stadtwerke, verein);
+			await vor(700);
+			mit(20, 4, 'v4');
+			tippen();
+			await vor(100);
+			expect(aufrufe).toHaveLength(2);
+			await vor(2500);
+			expect(aufrufe).toHaveLength(3);
+		});
+
+		test('und hier ist sie schon neu abgehakt, und auch das soll zurück: Die letzte Zeile bleibt so lange stehen', async () => {
+			const tippen = () => {
+				aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+				fenster.get('pointerup')!();
+				void erledigen(stadtwerke, { zeigen: HAKEN_MS });
+			};
+			kommt_an(1, stadtwerke);
+			mit(20, 2, 'v2');
+			kit.laden = () => void Object.assign(offen() && page.data, { stand: 2, lauf: 'a' });
+			void erledigen(stadtwerke);
+			await vor(500);
+			mit(3000, 3);
+			void post.hinweise.at(-1)!.rueckgaengig!();
+			await vor(500);
+			kommt_an(3, stadtwerke);
+			await vor(1300);
+			tippen();
+			await vor(700);
+			// Die Antwort auf das erste „Rückgängig“ kommt bei 3000 und lädt nach. Da ist auch der neue Haken schon beim Server.
+			mit(2000, 4, 'v4');
+			tippen();
+			kit.laden = () => void Object.assign(offen() && page.data, { stand: 4, lauf: 'a' });
+			await vor(1500);
+			expect([(page.data as Liste).gruppen![0].zeilen, erledigt_stand(97)]).toEqual([[stadtwerke], 'unterwegs']);
+		});
+
+		test('und gilt einem älteren Haken: Der neuere bleibt bestätigt', async () => {
+			page.url = new URL('https://kvit.test/neu');
+			kommt_an(1, stadtwerke, verein);
+			mit(20, 2, 'v2');
+			void gesehen([stadtwerke]);
+			await vor(500);
+			const erster = post.hinweise.at(-1)!;
+			// Anderswo wieder als neu markiert, hier noch einmal abgehakt, und dann der Hinweis von vorhin.
+			kommt_an(3, stadtwerke, verein);
+			mit(1000, 4, 'v4');
+			void gesehen([stadtwerke]);
+			await vor(100);
+			mit(20, 4);
+			void erster.rueckgaengig!();
+			await vor(1000);
+			da = false;
+			kommt_an(3, stadtwerke, verein);
+			await vor(5000);
+			expect([gesehen_stand(97), aufrufe.at(-1)!.felder.vorgang]).toEqual(['weg', 'v2']);
+		});
+	});
+
+	test('läuft daneben noch etwas, lädt Kvit trotzdem noch einmal: Dessen Daten sind vielleicht von davor', async () => {
+		offen(stadtwerke, verein, baumarkt);
+		antwortet = { nach: 20, mit: { type: 'success', data: { vorgang: 'v1' } } };
+		kit.laden = () => void offen(verein, baumarkt);
+		void erledigen(stadtwerke);
+		await vor(800);
+		let zurueck = false;
+		kit.laden = async () => {
+			// Gelesen wird am Anfang, da ist die Rücknahme noch nicht durch.
+			const zeilen = zurueck ? [stadtwerke, baumarkt] : [baumarkt];
+			await new Promise((r) => setTimeout(r, 500));
+			offen(...zeilen);
+		};
+		antwortet = { nach: 150, mit: { type: 'success', data: { vorgang: 'v2' } } };
+		void erledigen(verein);
+		await vor(50);
+		antwortet = { nach: 250, mit: { type: 'success', data: {} } };
+		void post.hinweise[0].rueckgaengig!();
+		await vor(245);
+		zurueck = true;
+		await vor(4000);
+		expect([gesagt, (page.data as Liste).gruppen![0].zeilen]).toEqual([['Rückgängig gemacht.'], [stadtwerke, baumarkt]]);
+	});
+
 	test('steht es sofort wieder offen da, auch wenn die frischen Daten ausbleiben', async () => {
 		da = false;
 		void erledigen(stadtwerke);
@@ -615,6 +1372,24 @@ describe('Der Server stimmt zu, aber die frischen Daten kommen nicht', () => {
 	});
 });
 
+test('ist eine Zeile wieder offen, erfährt es die Liste von Svelte, auch wenn in ihr dieselben stehen', async () => {
+	// @ts-expect-error Wie oben.
+	const { effect_root, flush, user_pre_effect } = await import('svelte/internal/client');
+	let mal = 0;
+	const ende = effect_root(() => user_pre_effect(() => (gezeigt([97, 98]), void mal++)));
+	const gefragt = async (ms: number) => {
+		const davor = mal;
+		await vi.advanceTimersByTimeAsync(ms);
+		flush();
+		return mal > davor;
+	};
+	flush();
+	antwortet = { nach: 200, mit: { type: 'failure', status: 500, data: { fehler: 'Das ging nicht.' } } };
+	void erledigen(stadtwerke);
+	expect([await gefragt(100), await gefragt(50), await gefragt(100)]).toEqual([true, false, true]);
+	ende();
+});
+
 test('reißt die Verbindung bei „Rückgängig“ ab, bleibt der Knopf stehen', async () => {
 	void erledigen(stadtwerke);
 	await vor(1000);
@@ -626,4 +1401,21 @@ test('reißt die Verbindung bei „Rückgängig“ ab, bleibt der Knopf stehen',
 	void post.hinweise.at(-1)!.rueckgaengig!();
 	await vor(100);
 	expect(aufrufe.map((a) => a.weg)).toEqual(['/offen?/erledigen', '/offen?/oeffnen', '/offen?/oeffnen']);
+});
+
+test('was im Papierkorb rückgängig gemacht wurde, meldet Kvit gleich, nicht erst nach dem Nachladen: Sonst verdrängte es den Hinweis zu einem neueren Haken', async () => {
+	const { papierkorb } = await import('#lib/papierkorb');
+	neu(verein, baumarkt);
+	antwortet = { nach: 80, mit: { type: 'success', data: { auftrag: 'p1', zahl: 1 } } };
+	void papierkorb([stadtwerke]);
+	await vor(1000);
+	antwortet = { nach: 400, mit: { type: 'success', data: { zahl: 1 } } };
+	void post.hinweise.at(-1)!.rueckgaengig!();
+	await vor(300);
+	antwortet = { nach: 200, mit: { type: 'success', data: { vorgang: 'v1' } } };
+	aufgesetzt({ pointerType: 'touch' } as PointerEvent);
+	fenster.get('pointerup')!();
+	void gesehen([verein], { zeigen: HAKEN_MS });
+	await vor(5000);
+	expect(texte()).toEqual(['Stadtwerke Musterstadt: im Papierkorb.', 'Liegt wieder in der Ablage.', 'Turnverein Musterstadt gesehen']);
 });

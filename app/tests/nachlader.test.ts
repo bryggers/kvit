@@ -16,6 +16,8 @@ let geladen: number;
 /** Scheitert gerade alles? */
 let da: boolean;
 let sehen: (() => void) | null;
+/** Bis dahin soll nichts rücken. */
+let nicht_vor: number;
 let n: Nachlader;
 const vor = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -29,6 +31,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	[server, gezeigt, dauer, laeuft, zugleich, geladen, da, sehen] = [100, 100, 300, 0, 0, 0, true, null];
 	[lauf, gezeigt_von] = ['a', 'a'];
+	nicht_vor = 0;
 	n = nachlader({
 		laden: async (abbruch) => {
 			geladen++;
@@ -48,7 +51,8 @@ beforeEach(() => {
 		},
 		stand: () => gezeigt,
 		lauf: () => gezeigt_von,
-		sichtbar: () => (sehen === null ? Promise.resolve() : new Promise<void>((r) => (sehen = r)))
+		sichtbar: () => (sehen === null ? Promise.resolve() : new Promise<void>((r) => (sehen = r))),
+		nicht_vor: () => nicht_vor
 	});
 });
 afterEach(() => vi.useRealTimers());
@@ -105,6 +109,107 @@ describe('Nach eigenem Abhaken', () => {
 		expect(geladen).toBe(0);
 		await vor(600);
 		expect([geladen, gezeigt]).toEqual([1, 101]);
+	});
+});
+
+describe('Hakt gerade jemand mehrere ab', () => {
+	const jetzt = () => performance.now();
+	test('beginnt keins, bis Ruhe ist, auch nicht eins, das schon wartete, und danach genügt eins für alle', async () => {
+		void n.jetzt();
+		await vor(100);
+		void n.jetzt();
+		aenderung();
+		nicht_vor = jetzt() + 2000;
+		await vor(1000);
+		// Das erste war schon unterwegs. Es kommt noch jemand dazu, und es wird noch einmal getippt.
+		let frisch = false;
+		void n.frisch().then(() => (frisch = true));
+		nicht_vor = jetzt() + 2000;
+		await vor(1950);
+		expect([geladen, frisch]).toEqual([1, false]);
+		await vor(500);
+		expect([geladen, frisch, gezeigt]).toEqual([2, true, 101]);
+	});
+
+	test('ein laufendes lässt sich anhalten und beginnt von vorn, sobald Ruhe ist', async () => {
+		void n.jetzt();
+		await vor(1000);
+		// Es ist fertig: Da gibt es nichts anzuhalten.
+		n.anhalten();
+		await vor(5000);
+		expect(geladen).toBe(1);
+		[dauer, geladen] = [1000, 0];
+		aenderung();
+		await vor(1000);
+		nicht_vor = jetzt() + 2000;
+		n.anhalten();
+		await vor(1900);
+		expect([geladen, gezeigt]).toEqual([1, 100]);
+		await vor(1300);
+		expect([geladen, gezeigt, zugleich]).toEqual([2, 101, 1]);
+	});
+
+	test('nach einer halben Minute kommt trotzdem an, was andere geändert haben, und das hält auch niemand mehr an', async () => {
+		nicht_vor = Infinity;
+		aenderung();
+		await vor(29_900);
+		expect(geladen).toBe(0);
+		await vor(300);
+		n.anhalten();
+		await vor(500);
+		expect([geladen, gezeigt]).toEqual([1, 101]);
+	});
+
+	test.each(['anhalten', 'verpasst'] as const)('und kurz davor abgebrochen (%s), beginnt es trotzdem zur selben Frist', async (wie) => {
+		nicht_vor = jetzt() + 29_000;
+		dauer = 900;
+		aenderung();
+		await vor(29_300);
+		expect(geladen).toBe(1);
+		nicht_vor = Infinity;
+		n[wie]();
+		await vor(1800);
+		expect([geladen, gezeigt]).toEqual([2, 101]);
+	});
+
+	test('jede Änderung hat ihre eigene halbe Minute: Was ein laufendes schon mitbrachte, nimmt der nächsten nichts weg', async () => {
+		dauer = 600;
+		void n.jetzt();
+		await vor(50);
+		aenderung();
+		await vor(31_000);
+		expect([geladen, gezeigt]).toEqual([1, 101]);
+		nicht_vor = Infinity;
+		aenderung();
+		await vor(29_900);
+		expect(geladen).toBe(1);
+		await vor(300);
+		expect(geladen).toBe(2);
+	});
+
+	test('auch nach einer langen Störung wartet der nächste Versuch auf Ruhe', async () => {
+		da = false;
+		aenderung();
+		await vor(41_000);
+		da = true;
+		nicht_vor = jetzt() + 10_000;
+		geladen = 0;
+		await vor(9900);
+		expect(geladen).toBe(0);
+		await vor(500);
+		expect([geladen, gezeigt]).toEqual([1, 101]);
+	});
+
+	test('wartet schon eins auf Ruhe, gilt für beide die frühere Frist', async () => {
+		nicht_vor = Infinity;
+		void n.waehrend(pause(5000));
+		aenderung();
+		await vor(4000);
+		void n.jetzt();
+		await vor(25_900);
+		expect(geladen).toBe(0);
+		await vor(300);
+		expect(geladen).toBe(1);
 	});
 });
 

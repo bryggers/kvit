@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { zusammen } from '#lib/dokument';
 import { abgehakt_von, eines, erledigen, offene, wieder_oeffnen, type Erledigt } from '#lib/server/dokumente';
-import { live_stand } from '#lib/server/live';
+import { live_nummer, live_stand } from '#lib/server/live';
 import { bald_melden, wieder_offen_melden } from '#lib/server/melden';
 import { erledigt_stueck, offen_gruppen } from '#lib/server/zeilen';
 import { zugriff } from '#lib/server/zugriff';
@@ -20,6 +20,7 @@ export const load: PageServerLoad = async ({ locals, depends, url }) => {
 	return { seite_stand, ansicht: 'offen' as const, erledigt: [], weiter: null, gruppen, ...zusammen(gruppen.flatMap((g) => g.zeilen)) };
 };
 
+/** Jede Antwort nennt mit `live_nummer()`, ab wann Daten sie kennen: Sonst hielte die Liste eine von davor für frisch (lib/abhaken.ts). */
 export const actions: Actions = {
 	erledigen: async ({ request, locals }) => {
 		const f = await request.formData();
@@ -27,7 +28,7 @@ export const actions: Actions = {
 		const d = await erledigen(await zugriff(String(f.get('id')), locals.benutzer!), als, locals.benutzer!);
 		if (!d) return fail(409, { fehler: 'Das ist schon erledigt.' });
 		bald_melden();
-		return { vorgang: d.erledigtAm!.toISOString() };
+		return { vorgang: d.erledigtAm!.toISOString(), ...live_nummer() };
 	},
 	/**
 	 * „Rückgängig“, „Doch noch offen“ und „Muss ich noch überweisen“. Die ersten
@@ -44,7 +45,7 @@ export const actions: Actions = {
 		if (!vorher) return fail(404, { fehler: 'Das Dokument gibt es nicht mehr.' });
 		const haken = vorher.erledigtAm;
 		// Schon offen: Der erste Versuch kam an, nur seine Antwort nicht.
-		if (!haken && vorgang !== null) return {};
+		if (!haken && vorgang !== null) return live_nummer();
 		// Das schickt nur eine Seite aus einer Fassung vor 0.2.1.
 		if (haken && vorgang === null) return fail(409, { fehler: 'Kvit ist inzwischen neu. Bitte einmal neu laden.' });
 		const d = !haken || haken.toISOString() === vorgang ? await wieder_oeffnen(id, p, haken) : null;
@@ -54,6 +55,6 @@ export const actions: Actions = {
 		}
 		// Nur wer schon „erledigt“ gehört hat, muss vom Gegenteil hören.
 		if (haken && vorher.erledigtGemeldet) void wieder_offen_melden(d, p).catch((f) => console.error('[offen] nicht gemeldet:', (f as Error).message));
-		return {};
+		return live_nummer();
 	}
 };

@@ -153,7 +153,7 @@ describe('Was jede Person zu sehen bekommt', () => {
 				() => neu.gesehen!(ereignis('/neu', p, {}, formular({ ids: String(id) }))),
 				() => offen.erledigen!(ereignis('/offen', p, {}, formular({ id: String(id), als: 'getan' }))),
 				...['aendern', 'gesehen', 'ungesehen', 'dran', 'lesen', 'artikel', 'einraeumen', 'ausraeumen', 'zuordnen', 'vergessen'].map((a) => () => beleg[a]!(ereignis(`/dokument/${id}`, p, params, formular({ titel: 'X', betrag: '1', nie: 'ja', nr: '1' }))))
-			]) aus.push((await antwort(tun)).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'EBEN').replaceAll(String(id), 'NR'));
+			]) aus.push((await antwort(tun)).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'EBEN').replace(/"stand":\d+,"lauf":"\w+"/g, 'STAND').replaceAll(String(id), 'NR'));
 			return aus;
 		};
 		const erfunden = await wie(4711, bo);

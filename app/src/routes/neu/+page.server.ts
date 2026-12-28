@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { einzuraeumen } from '#lib/server/bons';
 import { gesehen_setzen } from '#lib/server/dokumente';
-import { live_stand } from '#lib/server/live';
+import { live_nummer, live_stand } from '#lib/server/live';
 import { paperless_stand } from '#lib/server/metriken';
 import { geraete_zahl, push_bereit } from '#lib/server/push';
 import { neue_mit_bon, zeile_neu } from '#lib/server/zeilen';
@@ -31,18 +31,20 @@ const ids_lesen = (f: FormData) =>
 		.filter((n) => Number.isInteger(n) && n > 0)
 		.slice(0, 500);
 
+/** Zu `live_nummer()` siehe routes/offen. */
 export const actions: Actions = {
 	gesehen: async ({ request, locals }) => {
 		const ids = ids_lesen(await request.formData());
 		if (ids.length === 0) return fail(400, { fehler: 'Nichts ausgewählt.' });
 		const am = new Date();
-		return { ids: (await gesehen_setzen(ids, true, locals.benutzer!, am)).join(','), vorgang: am.toISOString() };
+		const neu = await gesehen_setzen(ids, true, locals.benutzer!, am);
+		return { ids: neu.join(','), vorgang: am.toISOString(), ...live_nummer() };
 	},
 	/** Mit `vorgang` nur, was dieser Haken gesetzt hat: Wer es inzwischen auf einem anderen Gerät überwiesen hat, hat es auch gesehen. */
 	ungesehen: async ({ request, locals }) => {
 		const f = await request.formData();
 		const am = new Date(String(f.get('vorgang')));
 		await gesehen_setzen(ids_lesen(f), false, locals.benutzer!, Number.isNaN(am.getTime()) ? undefined : am);
-		return {};
+		return live_nummer();
 	}
 };

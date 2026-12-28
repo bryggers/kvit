@@ -76,6 +76,20 @@ Was man dabei leicht wieder kaputtmacht:
   zählt so lange und noch 200 ms danach kein Tipp auf sie, egal, wer das ausgelöst hat: Jede Liste mit Kreisen meldet
   `nachruecken()`, was sie gleich zeigt. Solange die Maus nach einem Haken unterwegs ist oder auf dem nächsten Kreis liegt, bleiben die
   Zeilen stehen, höchstens fünf Sekunden. Sonst träfe, wer zügig untereinander abhakt, die Rechnung darunter.
+- **Mit dem Finger rückt nichts,** bis 2,5 Sekunden niemand mehr einen Kreis antippt. Dann gehen alle Zeilen zusammen, auch gewischte.
+  Jede für sich ging sonst genau dann, wenn jemand die nächste antippte, und dieser Tipp galt nicht. Ist keine offene mehr übrig, wartet
+  auch niemand. So lange beginnt kein Nachladen (`erst_wenn()` in `lib/nachladen.ts`), denn frische Daten nähmen die Zeilen mit. Läuft
+  schon eins, wenn ein Finger auf einen Kreis setzt oder wieder etwas offen dasteht, beginnt es danach von vorn (`anhalten()`). Was
+  jemand anderes in der Zeit abhakt, steht noch offen da. Wer es antippt, erfährt „Das ist schon erledigt“. Hört jemand gar nicht auf,
+  wird nach einer halben Minute trotzdem geladen. Auf die Maus wartet das Nachladen so lange wie die Zeilen.
+- **Je Beleg geschieht eins nach dem anderen.** Wer noch einmal tippt, ehe die Antwort da ist, meint den Stand danach. Die nächste
+  Anfrage dazu geht erst hinaus, wenn die davor beantwortet ist (`schicken()`). Eine Antwort ändert nur, was ihr eigener Auftrag zeigt
+  (`wer` in `lib/auftrag.ts`), denn vielleicht läuft schon der nächste.
+- **Was bestätigt ist, steht nicht wieder offen da.** Jede Antwort nennt die Nummer, ab der Daten sie kennen (`live_nummer()`). Trifft
+  danach noch etwas Älteres ein, etwa die Liste, die beim Zurückgehen schon unterwegs war, bleibt die Zeile weg (`bestaetigt` in
+  `lib/abhaken.ts`), auch wenn die Verbindung gleich danach abreißt.
+- **Änderungen daran** mit vielen zufälligen Reihen gegen den nachgebauten Server prüfen:
+  `REIHEN=2000 npx vitest run tests/abhaken_reihe.test.ts`. Einzelne Tests fanden die Hälfte nicht.
 - **Bevor die App übernimmt,** hebt `app.html` Tipps auf Verweise und Knöpfe auf und holt sie nach, bei Knöpfen nur in den
   ersten vier Sekunden.
 - **Startbilder** im Kopf der Seite ohne `device-height` ([WebKit 326500](https://bugs.webkit.org/show_bug.cgi?id=326500)).
@@ -106,7 +120,7 @@ dem Papier, als Textmarker.
 - **Die Liste neben dem Beleg rollt nicht,** solange die Zeile zu sehen ist.
 - **„Ausgaben“ beginnt mit dem jüngsten Jahr bis heute.** Ein Datum in der Zukunft ist meist verlesen.
 - **Der Kreis steht rechts**, links ist das Blatt. Er hakt ohne Rückfrage ab, dafür mit
-  Rückgängig.
+  Rückgängig. Mit dem Finger genügt noch ein Tipp auf denselben Kreis, solange die Zeile dasteht.
 - **Lohn und andere vertrauliche Typen stehen nie mit Betrag** in einer Zeile oder Mitteilung.
   Unter „Angaben“ fehlt die Zeile dafür ganz: „keiner“ wäre falsch.
 - **Was die andere Person erledigt hat, bleibt unter „Neu“**, mit ihrem Namen, bis man es
