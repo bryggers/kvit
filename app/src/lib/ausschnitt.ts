@@ -7,7 +7,7 @@ import type { Stelle } from './dokument';
 
 export type Ausschnitt = { seite: number; x: number; y: number; b: number; h: number };
 
-const RANG: Stelle['was'][] = ['betrag', 'frist', 'zahlung', 'zweck', 'iban'];
+const RANG: Stelle['was'][] = ['suche', 'betrag', 'frist', 'zahlung', 'zweck', 'iban'];
 /** So viel der Breite ist mindestens zu sehen; darunter fehlt der Zusammenhang. */
 const BREITE_MIN = 0.56;
 /** Höhen gelten für A4. */
@@ -27,7 +27,9 @@ export function ausschnitt(stellen: Stelle[], hochkant = A4): Ausschnitt {
 	const haupt = RANG.map((w) => stellen.find((s) => s.was === w)).find((s) => s !== undefined);
 	if (!haupt) return { seite: 1, x: 0, y: 0, b: 1, h: 0.42 * mass };
 	let [l, r, o, u] = [haupt.x, haupt.x + haupt.b, haupt.y, haupt.y + haupt.h];
-	for (const was of RANG.slice(1)) {
+	for (const was of RANG.slice(2)) {
+		// Wer etwas sucht, will die Stelle sehen und nicht, was Kvit sonst noch gelesen hat.
+		if (haupt.was === 'suche') break;
 		for (const s of stellen.filter((x) => x.was === was && x.seite === haupt.seite)) {
 			const [o2, u2] = [Math.min(o, s.y), Math.max(u, s.y + s.h)];
 			if (u2 - o2 > (HOEHE_MAX - 0.05) * mass) continue;

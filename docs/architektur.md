@@ -10,16 +10,17 @@ Ein Lauf je Minute (`lib/server/takt.ts › lauf`):
    (Merker `erstes_dokument`); nur was dort noch im Posteingang liegt, kommt still dazu.
    Zurück sieht Kvit immer eine Stunde: Lesen in Paperless zwei zugleich ein, taucht die
    kleinere Nummer manchmal erst nach der größeren auf.
-2. **Nachziehen**: Titel, Absender, Art, Datum, Besitzer und Eingangs-Tag, falls sie jemand in
-   Paperless geändert hat. Jede Minute für alles, was frisch oder offen ist oder im Eingang
-   liegt, einmal in der Stunde für jedes Dokument, das Kvit führt: Nimmt jemand einen alten
-   Beleg in Paperless für sich, sieht ihn die andere Person auch hier nicht mehr. In
-   Paperless gelöscht heißt hier auch gelöscht. Vorher fragt Kvit nach jedem einzeln nach,
-   denn mit ihm gingen Haken und „erledigt“ verloren.
-3. **Lesen** (`lesen/`): erst wenn die KI von Paperless ihren Titel gesetzt hat (Aufgaben
+2. **Register** (siehe „Der ganze Bestand“): was sich an irgendeinem Dokument geändert hat.
+3. **Nachziehen**: Titel, Absender, Art, Datum, Besitzer und Eingangs-Tag, falls sie jemand in
+   Paperless geändert hat. Jede Minute für alles, was frisch oder offen ist, im Eingang liegt
+   oder sich laut Register geändert hat, einmal in der Stunde für jedes Dokument, das Kvit
+   führt: Nimmt jemand einen alten Beleg in Paperless für sich, sieht ihn die andere Person
+   auch hier nicht mehr. In Paperless gelöscht heißt hier auch gelöscht. Vorher fragt Kvit nach
+   jedem einzeln nach, denn mit ihm gingen Haken und „erledigt“ verloren.
+4. **Lesen** (`lesen/`): erst wenn die KI von Paperless ihren Titel gesetzt hat (Aufgaben
    `apply_ai_suggestions`), höchstens 15 Minuten nach dem Ablegen.
-4. **Kassenbons** (`bons.ts`), nur wenn Styr verbunden ist: siehe unten.
-5. **Melden** (`melden.ts`).
+5. **Kassenbons** (`bons.ts`), nur wenn Styr verbunden ist: siehe unten.
+6. **Melden** (`melden.ts`).
 
 Klemmt ein Schritt, laufen die anderen trotzdem. Klemmt ein einzelnes Dokument, zählt das als
 Versuch, und die übrigen kommen dran. Ist Paperless ganz weg, zählt nichts, und der nächste Lauf
@@ -81,8 +82,8 @@ Texterkennung und PDF ihn verschieden setzen.
 ## Fremde Bestände
 
 Dokumenttypen heißen in jedem Paperless anders. `arten.ts` kennt die üblichen Namen für Rechnungen,
-Belege, Briefe, Verträge und Lohn, auf Deutsch und Englisch, und immer nur ganze Namen. Daran hängen
-die Knöpfe der Ablage, was ohne KI „bitte ansehen“ heißt und was vertraulich ist. Zusatzfelder
+Belege, Briefe, Verträge und Lohn, auf Deutsch und Englisch, und immer nur ganze Namen. Daran hängt,
+was unter „Ausgaben“ zählt, was ohne KI „bitte ansehen“ heißt und was vertraulich ist. Zusatzfelder
 heißen, wie die Umgebung sagt; ein gleichnamiges von anderer Art fasst Kvit nicht an
 (`paperless.ts › feld_nummer`).
 
@@ -133,9 +134,11 @@ Connect zählt die Großschreibung nicht.
 - **Gesehen** gilt je Person (`gesehen`). Das Eingangs-Tag in Paperless geht weg, wenn alle,
   die „Alles“ eingestellt haben, ein Dokument abgehakt haben. Was vor ihrem Wechsel auf
   „Alles“ kam, zählt dabei nicht. Nimmt es jemand in Paperless weg, gilt es für alle als
-  gesehen. Kvit merkt sich, wann und wie es das Tag selbst geändert hat: Eine Antwort von
-  Paperless, die vorher losging, gilt für dieses Dokument nicht. Änderungen am Tag gehen
-  einzeln nacheinander hinaus, damit sich „abhaken“ und „zurücknehmen“ nicht überholen.
+  gesehen. Kvit merkt sich, wie es das Tag selbst geändert hat, bis es dort angekommen ist:
+  Paperless tut das hinter seiner Warteschlange, und liest es gerade einen Stapel ein, steht
+  das alte Tag noch minutenlang da. Erst danach heißt ein Unterschied, dass es jemand in
+  Paperless war. Änderungen am Tag gehen einzeln nacheinander hinaus, damit sich „abhaken“
+  und „zurücknehmen“ nicht überholen.
 - **Nach neunzig Tagen** (`dokument.neu_seit`) setzt der stündliche Lauf den Haken selbst
   (`altes_abhaken`), für jeden, bei dem etwas noch „Neu“ ist. Es ist ein gewöhnlicher Haken, das
   Eingangs-Tag geht also mit weg.
@@ -157,9 +160,82 @@ Connect zählt die Großschreibung nicht.
 ## Belege von vor Kvit
 
 Kvit liest nur, was nach dem ersten Lauf dazukommt. Für alles Ältere zeigt es, was in
-Paperless steht (`ablage.ts › betrag_von`): erst das Zusatzfeld „Betrag“, dann der Betrag im
+Paperless steht (`register.ts › betrag_von`): erst das Zusatzfeld „Betrag“, dann der Betrag im
 Titel. Wer den alten Bestand vollständig haben will, liest ihn mit dem Lesetest
 ([betrieb.md](betrieb.md)) und trägt die geprüften Beträge in das Feld ein.
+
+Berichtigen, Themen und Papierkorb gehen bei jedem Dokument (`bearbeiten.ts`). Führt Kvit es nicht selbst, schreibt es gleich nach
+Paperless, und klappt das nicht, steht da, warum. Tags und Zusatzfelder nimmt Paperless nur als ganze Liste an, Kvit liest sie deshalb
+unmittelbar davor frisch und schickt die übrigen unverändert mit. Ändern in Kvit zwei Personen dasselbe Dokument, kommt eine nach der
+anderen dran. Ändert jemand genau dazwischen in Paperless selbst etwas an derselben Liste, gilt, was zuletzt ankommt. Der Weg für viele auf
+einmal (`bulk_edit`) ändert zwar einzelne, wartet dort aber hinter der KI, und so lange stünde in Kvit noch das Alte. Solange die KI an
+einem Dokument arbeitet, fasst Kvit es nicht an: Sonst wären ihre Tags weg, oder ihr Titel ersetzte den eben eingetragenen.
+
+Einen Betrag löschen geht nur, wenn er nicht auch im Titel steht. Von dort käme er gleich wieder, und Kvit sagt das. Zu Vertraulichem
+steht in den Angaben keiner, dort lässt er sich deshalb auch nicht ändern: Sonst überschriebe jemand den richtigen, ohne es zu wissen.
+
+## Der ganze Bestand
+
+**Das Register** (`register.ts`) hält von jedem Dokument die Angaben im Speicher, nicht den Text. Damit zählt, begrenzt und summiert
+Kvit sofort, und die Ablage steht auch da, wenn Paperless gerade nicht antwortet. Nur gleich nach einem Neustart von Kvit nicht: Dann
+sagt sie das und füllt sich von selbst, sobald es wieder da ist. Zweitausend Dokumente sind in einer halben Sekunde geladen. Aktuell
+hält es der Lauf:
+
+- Jede Minute fragt er nach dem zuletzt Geänderten. Stimmt danach die Zahl der Dokumente nicht, lädt er alles neu.
+- Alle fünf Minuten lädt er ohnehin alles: Wer in Paperless viele Dokumente auf einmal ändert, hinterlässt an ihnen keinen neuen
+  Zeitpunkt. Dauert das Laden lang, macht er es seltener.
+- Was Kvit selbst ändert, steht sofort darin. Beträge, die es gelesen oder jemand berichtigt hat, kommen aus der eigenen Tabelle: In
+  Paperless trägt sie erst die Warteschlange ein. Fand Kvit selbst keinen, gilt überall der aus Paperless (`betrag_hier`), nur für
+  Überweisung und GiroCode nicht.
+
+Eine Tabelle dafür gibt es nicht. Paperless bleibt der Bestand, und nach einem Neustart ist das Register beim ersten Aufruf wieder da.
+
+**Wer was sieht**, entscheidet eine Stelle (`sichtbare`). Alles andere bekommt nur, was davon übrig bleibt, auch die Auswahl der
+Absender und Themen: Schon ein Name kann verraten, was jemand für sich ablegt.
+
+**Die Suche** (`suche.ts`) verlangt jedes Wort, egal wo: Absender, Titel, Art, Thema, Jahr, Tag, Betrag aus dem Register, dazu der
+Text. Den kennt nur Paperless. Kvit fragt dort je Wort einmal nach allen Nummern und rechnet den Rest selbst. Die alte Fassung 9 der
+Schnittstelle nennt sie in einer Antwort, Fassung 10 nicht mehr; kennt Paperless Fassung 9 nicht, geht es über die neue, nur
+langsamer. Fehlt die Antwort, sucht Kvit in den Angaben und sagt es dazu. Aus Vertraulichem steht nie ein Stück Text in der Liste.
+Mehr als acht Worte zählen nicht. Was kürzer ist als drei Buchstaben, steht in fast jedem Text, mitten in anderen Wörtern: Danach fragt
+Kvit dort nur, wenn ein längeres Wort dabei ist. Sonst bleibt der Text außen vor, und die Seite sagt das.
+
+**Die Ausgaben** (`ausgaben.ts`) sind addiert, was auf Rechnungen und Belegen steht, jede Zahlung einmal. Kvit geht dafür in vier
+Schritten vor, und jeder baut auf dem davor auf:
+
+1. Dieselbe Rechnung per Mail und mit der Post zählt einmal, ebenso Rechnung und Quittung vom selben Absender.
+2. Eine Mahnung wiederholt nur die Rechnung. Kommt eine Gebühr dazu, gilt der höhere Betrag.
+3. Der Beleg von PayPal und die Rechnung des Ladens über denselben Betrag sind eine Zahlung, auch wenn erst die Mahnung bezahlt ist.
+   Fangen beide Namen gleich an, dürfen drei Wochen dazwischenliegen (`selber_name`). Heißt der Laden auf seiner Rechnung anders, sind es
+   drei Tage, und die beiden müssen auch sonst zusammengehören: Passt nur hin und wieder einer von Dutzenden, kosten zwei Abos bloß dasselbe.
+   Für eine Rückzahlung genügt das nur, wenn schon der Kauf so zusammengehörte: Zwei Läden erstatten manchmal zufällig dasselbe.
+   Es zählt die Rechnung. Gibt es nur den Beleg, steht der Laden im Titel (`empfaenger_im_titel`).
+4. Eine Rückzahlung geht vom Kauf ab. Liegt der nicht hier, zählt sie nicht: Sonst machte sie alles andere billiger.
+
+- Stehen in zwei Titeln Rechnungsnummern, entscheiden sie, noch vor dem Betrag (`nummern_vergleichen`), Bestellnummern ebenso. Die Nummer des
+  Kunden zählt nicht, sie steht auf jeder Rechnung. „Gutschrift 8801 zu Rechnung 7702“ meint 7702 (`bezug`). Ohne Nummern bleibt es eine begründete
+  Vermutung: Zwei gleiche Käufe am selben Tag hält Kvit dann für einen.
+- Angebote, Bescheide und Verträge zählen nicht. Andere Währungen stehen daneben und sind nicht eingerechnet.
+- Was zusammengehört, sucht Kvit immer über alle Jahre. Erst danach zählt, was in dem gewählten liegt.
+
+**Regelmäßig** ist, was vom selben Empfänger mindestens viermal im selben Abstand und in ähnlicher Höhe kam, halbjährlich und jährlich
+dreimal. Fehlt hin und wieder eins, weil es niemand abgelegt hat, macht das nichts. Wer bei einem Laden alles Mögliche kauft, hat dort kein Abo, auch wenn vier
+Beträge zufällig in eine Reihe passen (`verlaesslich`).
+
+**Hinzufügen** (`hinzufuegen.ts`): Fotos kommen schon verkleinert vom Gerät, alle zusammen werden ein PDF (`jpeg_pdf.ts`), jedes PDF
+bleibt eins für sich. Paperless schreibt Hochgeladenes dem Konto zu, dessen Token Kvit benutzt, und dann sähe es niemand sonst. Kvit
+merkt sich deshalb die Aufgabe (Merker `hochgeladen`) und gibt das Dokument frei, sobald es eingelesen ist. Nach dem Besitzer allein
+ginge es nicht: In manchem Haushalt gehört der Token einer Person, und deren eigene Dokumente darf Kvit nicht freigeben. Bis dahin
+nimmt der Lauf nichts auf, was diesem Konto gehört, und merkt sich die Nummern (Merker `zurueckgestellt`). Freigegeben wird nur, was dann
+noch diesem Konto gehört: Gibt eine Regel in Paperless Neues gleich jemandem, bleibt es dabei. Jeder Auftrag steht für sich. Klemmt einer,
+sind die anderen trotzdem dran, und nach einem Tag gibt Kvit ihn auf und sagt es. Nur wenn Paperless überhaupt nicht antwortet, wartet er
+weiter.
+
+**Papierkorb** (`papierkorb.ts`): Zwölf Sekunden lang ist das Dokument nur in Kvit weg, in Paperless noch nicht. „Rückgängig“ ist dann
+ein Handgriff, und Haken und Frist hängen noch daran. So lange ruht es: Kvit liest es nicht und meldet es nicht als neu. Was jemand auf
+einmal weglegt, ist ein Auftrag. „Rückgängig“ gilt nur diesem, und er gilt nur dem Paperless, das dabei verbunden war. Danach liegt es im
+Papierkorb von Paperless, und nur dort lässt es sich noch zurückholen. Startet Kvit in den zwölf Sekunden neu, ist nichts geschehen. Was
+noch zu überweisen ist, lässt sich nicht wegwerfen: Sonst erinnerte niemand mehr daran.
 
 ## Kassenbons und Styr
 

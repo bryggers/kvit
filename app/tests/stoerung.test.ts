@@ -12,6 +12,7 @@ import { tag_schluessel } from '#lib/zeit';
 import { neue_melden, STAPEL_RUHE_MS } from '#lib/server/melden';
 import { mehrere, stammdaten } from '#lib/server/paperless';
 import { seite_als_bild } from '#lib/server/seiten';
+import { lauf } from '#lib/server/takt';
 import { IBANS, LEER, type Welt } from '../werkzeuge/probewelt/welt';
 import { an, leeren, person, postfach, welt_an, welt_aus } from './hilfe';
 
@@ -48,6 +49,8 @@ const von = async (id: number) => (await db.select().from(dokument).where(eq(dok
 const haken = async (id: number) => (await db.select().from(gesehen).where(eq(gesehen.dokumentId, id))).map((x) => x.benutzerId);
 const im_eingang = (weg: string) => weg.includes('is_in_inbox');
 
+/** Im Test liegen Tipp und Abgleich sonst in derselben Millisekunde. */
+const spaeter = () => new Promise((r) => setTimeout(r, 5));
 describe('Wettlauf mit dem Abgleich', () => {
 	test('wer abhakt, während Paperless noch den alten Stand schickt, behält den Haken', async () => {
 		const d = brief();
@@ -88,7 +91,48 @@ describe('Wettlauf mit dem Abgleich', () => {
 		await alles();
 		await dok.gesehen_setzen([d.id], true, anna);
 		expect(d.tags).toEqual([]);
+		await spaeter();
 		await dok.nachziehen();
+		d.tags = [2];
+		await dok.nachziehen();
+		expect((await dok.zahlen(anna)).neu).toBe(1);
+	});
+
+	test('hakt jemand ab und nimmt es gleich zurück, während Paperless beschäftigt ist, bleibt der Haken der anderen Person', async () => {
+		const bo = await person('bo');
+		const d = brief();
+		await alles();
+		await dok.gesehen_setzen([d.id], true, bo);
+		w.schlange = [];
+		await dok.gesehen_setzen([d.id], true, anna);
+		await dok.gesehen_setzen([d.id], false, anna);
+		expect(w.schlange).toHaveLength(2);
+		// Der Lauf kommt davor, dazwischen und danach.
+		for (const tun of [undefined, ...w.schlange.splice(0), undefined]) {
+			tun?.();
+			await spaeter();
+			await dok.nachziehen();
+			expect(await haken(d.id)).toEqual([bo.id]);
+		}
+		expect(d.tags).toEqual([2]);
+		w.schlange = undefined;
+	});
+
+	test('liest Paperless gerade einen Stapel ein, steht das Tag dort noch minutenlang: Der Haken bleibt trotzdem', async () => {
+		const d = brief();
+		await alles();
+		w.schlange = [];
+		await dok.gesehen_setzen([d.id], true, anna);
+		await spaeter();
+		for (let i = 0; i < 3; i++) await dok.nachziehen();
+		expect([d.tags, (await dok.zahlen(anna)).neu, w.schlange.length]).toEqual([[2], 0, 1]);
+		for (const tun of w.schlange.splice(0)) tun();
+		w.schlange = undefined;
+		// Auch bei einem alten Beleg, nach dem Kvit sonst nicht mehr jede Minute sieht.
+		await db.update(dokument).set({ hinzugefuegtAm: new Date(Date.now() - 60 * 86_400_000) }).where(eq(dokument.id, d.id));
+		await dok.nachziehen();
+		expect([d.tags, dok.eingang_gewollt(d.id)]).toEqual([[], undefined]);
+		// Erst jetzt heißt das Tag wieder, dass es jemand zurückgelegt hat.
 		d.tags = [2];
 		await dok.nachziehen();
 		expect((await dok.zahlen(anna)).neu).toBe(1);
@@ -112,6 +156,80 @@ describe('Wettlauf mit dem Abgleich', () => {
 		await alles();
 		expect(postfach).toEqual([]);
 		expect((await dok.zahlen(anna)).neu).toBe(1);
+	});
+});
+
+/* Als Einziges hier mit `lauf`: Nur der erste in diesem Prozess sieht jedes Dokument an. */
+test('scheitert der volle Durchgang nach dem Start, kommt er nach fünf Minuten wieder und nicht erst in einer Stunde', async () => {
+	const d = w.ablegen({ title: 'Alter Brief', content: 'x', tags: [], added: '2026-01-02T09:00:00Z' });
+	await dok.aufnehmen();
+	// Weder frisch noch offen: Danach sieht Kvit nicht jede Minute.
+	await db.update(dokument).set({ stand: 'gelesen', gemeldetAm: new Date(), aufgabe: 'antworten', erledigtAm: new Date(), erledigtAls: 'getan', erledigtGemeldet: true });
+	expect(await von(d.id)).toBeDefined();
+	w.dokumente.pop();
+	w.gestoert = true;
+	await expect(lauf()).rejects.toThrow();
+	w.gestoert = false;
+	for (let i = 0; i < 4; i++) await lauf();
+	expect(await von(d.id)).toBeDefined();
+	await lauf();
+	expect(await von(d.id)).toBeUndefined();
+});
+
+describe('An einem alten, erledigten Beleg sieht Kvit binnen einer Minute', () => {
+	let bo: dok.Person;
+	let alt: ReturnType<typeof brief>;
+	beforeEach(async () => {
+		bo = await person('bo');
+		// Nicht mehr im Posteingang: Darin sieht Kvit ohnehin jede Minute nach.
+		alt = brief({ added: '2026-01-02T09:00:00Z', tags: [] });
+		await dok.aufnehmen();
+		await db.update(dokument).set({ stand: 'gelesen', gemeldetAm: new Date(), aufgabe: 'antworten', erledigtAm: new Date(), erledigtAls: 'getan', erledigtGemeldet: true });
+		// Der volle Durchgang nach dem Start ist vorbei, der nächste kommt erst in einer Stunde.
+		for (let i = 0; i < 2; i++) await lauf();
+	});
+	const geaendert = (was: object) => Object.assign(alt, was, { modified: new Date(Date.now() + 60_000).toISOString() });
+	test('wenn ihn in Paperless jemand für sich nimmt: Die andere Person sieht ihn nicht mehr', async () => {
+		expect(await dok.eines(alt.id, bo)).not.toBeNull();
+		geaendert({ owner: 3 });
+		await lauf();
+		expect([await dok.eines(alt.id, bo), (await dok.eines(alt.id, anna))?.id]).toEqual([null, alt.id]);
+	});
+	test('wenn ihn dort jemand löscht oder umbenennt', async () => {
+		geaendert({ title: 'Neuer Titel' });
+		await lauf();
+		expect((await von(alt.id)).titel).toBe('Neuer Titel');
+		w.dokumente.splice(w.dokumente.indexOf(alt), 1);
+		await lauf();
+		expect(await von(alt.id)).toBeUndefined();
+	});
+	test('klemmt die Nachfrage nach einem gelöschten, gehört alles andere trotzdem schon der richtigen Person', async () => {
+		const [neuer, auch_weg] = [brief({ tags: [] }), brief({ tags: [] })];
+		await dok.aufnehmen();
+		// Schon gelesen: Sonst merkt das Lesen, dass es weg ist.
+		await db.update(dokument).set({ stand: 'gelesen', gemeldetAm: new Date() });
+		for (const d of [alt, auch_weg]) w.dokumente.splice(w.dokumente.indexOf(d), 1);
+		Object.assign(neuer, { owner: 3, modified: new Date(Date.now() + 60_000).toISOString() });
+		w.stoerung = (weg) => (weg.includes(`/api/documents/${alt.id}/`) ? 503 : undefined);
+		await expect(lauf()).rejects.toThrow();
+		expect([await dok.eines(neuer.id, bo), await von(auch_weg.id), (await von(alt.id))?.id]).toEqual([null, undefined, alt.id]);
+		w.stoerung = undefined;
+		await lauf();
+		expect(await von(alt.id)).toBeUndefined();
+	});
+	test('auch wenn jemand siebzigtausend auf einmal ändert', async () => {
+		alt.title = 'Neuer Titel';
+		await dok.nachziehen(false, Array.from({ length: 70_000 }, (_, i) => i + 1));
+		expect((await von(alt.id)).titel).toBe('Neuer Titel');
+	});
+	test('auch wenn es beim ersten Mal nicht klappt', async () => {
+		geaendert({ title: 'Neuer Titel' });
+		w.stoerung = (weg) => (im_eingang(weg) ? 503 : undefined);
+		await expect(lauf()).rejects.toThrow();
+		expect((await von(alt.id)).titel).not.toBe('Neuer Titel');
+		w.stoerung = undefined;
+		await lauf();
+		expect((await von(alt.id)).titel).toBe('Neuer Titel');
 	});
 });
 

@@ -29,6 +29,7 @@ import { ki_bereit } from './lesen/ki';
 import { tage_zwischen } from './lesen/text';
 import { melden } from './live';
 import { eines as aus_paperless, erreichbar, namen, PaperlessFehler, type PlDokument } from './paperless';
+import { im_papierkorb } from './papierkorb';
 import { HOECHSTENS_BONSEITEN, seite_form, streifen, type Seitenform } from './seiten';
 import { kassenbon, styr_stand, styr_wieder_da, styr_zugang, StyrFehler, verhalten, type Verhalten } from './styr';
 
@@ -141,7 +142,8 @@ export async function bons_lesen(jetzt = new Date()): Promise<number> {
 	let neu = 0;
 	for (const { d, b } of offen) {
 		if (Date.now() - beginn > LESEN_HOECHSTENS_MS) break;
-		if (!wissen && b) continue;
+		// Was gerade in den Papierkorb kommt, ruht (papierkorb.ts).
+		if (im_papierkorb(d.id) || (!wissen && b)) continue;
 		if (b?.stand !== 'gelesen' && !ki_bereit()) continue;
 		try {
 			if (b?.stand === 'gelesen') await mit_styr_abgleichen(d.id, jetzt);
@@ -263,6 +265,7 @@ async function belege_ergaenzen(id?: number): Promise<void> {
 		.where(and(eq(bon.stand, 'gelesen'), eq(bon.bezahlt, true), zahlung_unklar, id === undefined ? undefined : eq(bon.dokumentId, id)));
 	// Hakt es bei einem, sind die anderen trotzdem dran, und die Bons danach auch.
 	for (const x of l) await vom_bon_ergaenzen(x.id, x.summe!, x.waehrung!).catch((f) => console.error(`[bon] ${x.id}: Beleg nicht ergänzt:`, (f as Error).message));
+	if (l.length) melden();
 }
 
 /**

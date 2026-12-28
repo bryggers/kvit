@@ -6,9 +6,9 @@
  * alles nach. Gemeldet wird erst, wenn die KI von Paperless den Titel
  * gesetzt und Kvit das Dokument gelesen hat (melden.ts).
  */
-import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notExists, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { PAPERLESS_NUR_LESEN } from '$app/env/private';
-import { tag_mit_monat } from '#lib/dokument';
+import { tag_mit_monat, type Geld } from '#lib/dokument';
 import type { Stueck } from '#lib/nachschub';
 import { tag_schluessel } from '#lib/zeit';
 import { db } from './db';
@@ -16,7 +16,9 @@ import { benutzer, bon, dokument, gesehen, merker, type Benutzer, type Dokument 
 import { iban_vergleichen, KiFehler, lesen, type Gelesen, type IbanVergleich } from './lesen';
 import { ZU_ALT } from './lesen/pruefen';
 import { kennung, tage_zwischen } from './lesen/text';
+import { noch_nicht_frei } from './hinzufuegen';
 import { melden } from './live';
+import { im_papierkorb, papierkorb_nummern } from './papierkorb';
 import * as pl from './paperless';
 import { ist_paperless_konto } from './paperless_konto';
 import { stellen_finden } from './seiten';
@@ -144,20 +146,33 @@ export async function aufnehmen(): Promise<number> {
 	const ab = await merker_lesen('erstes_dokument');
 	// Bestand von vor diesem Merker: Was es bis hierher gibt, gilt als bekannt.
 	if (ab === null) await merken('erstes_dokument', merk);
-	const jung = (await pl.dokumente_nach(bis, new Date(Date.now() - NACHZUEGLER_MS))).filter((d) => d.id > Number(ab ?? merk));
-	if (jung.length === 0) return 0;
-	const bekannt = new Set((await db.select({ id: dokument.id }).from(dokument).where(inArray(dokument.id, jung.map((d) => d.id)))).map((x) => x.id));
-	const neue = jung.filter((d) => d.id > bis || !bekannt.has(d.id));
-	if (neue.length === 0) return 0;
-	const aelteste = Math.min(...neue.map((d) => new Date(d.added).getTime()));
-	// Die Aufgabe beginnt vor dem Eintrag; bei langer Warteschlange Stunden vorher.
-	const quellen = await pl.quellen(new Date(aelteste - 24 * 60 * MINUTE));
-	for (const d of neue) {
-		await eintragen(d, quellen.get(d.id) ?? 'hochgeladen', null);
-		if (d.id > bis) await merken('letztes_dokument', String(d.id));
+	// Was eben jemand hochgeladen hat, gehört in Paperless noch dem Konto von Kvit, und niemand sähe es. Es wartet, bis es freigegeben
+	// ist, und Kvit merkt sich seine Nummer: Dauert das länger als eine Stunde, stünde es sonst in keiner Liste mehr, die Kvit noch ansieht.
+	const vorher = await noch_nicht_frei();
+	const gewartet = await noch_wartende();
+	const gefunden = [...(await pl.dokumente_nach(bis, new Date(Date.now() - NACHZUEGLER_MS))), ...(gewartet.length ? await pl.mehrere(gewartet) : [])];
+	// Und noch einmal: Lädt jemand genau jetzt etwas hoch, steht es vielleicht schon in der Antwort.
+	const gesperrt = vorher ?? (await noch_nicht_frei());
+	const alle = [...new Map(gefunden.map((d) => [d.id, d])).values()].filter((d) => d.id > Number(ab ?? merk)).sort((a, b) => a.id - b.id);
+	const wartet = (d: pl.PlDokument) => gesperrt !== null && d.owner === gesperrt;
+	const bekannt = new Set(alle.length ? (await db.select({ id: dokument.id }).from(dokument).where(inArray(dokument.id, alle.map((d) => d.id)))).map((x) => x.id) : []);
+	const neue = alle.filter((d) => !bekannt.has(d.id) && !wartet(d));
+	const wartende = alle.filter((d) => !bekannt.has(d.id) && wartet(d)).map((d) => d.id);
+	if (neue.length) {
+		const aelteste = Math.min(...neue.map((d) => new Date(d.added).getTime()));
+		// Die Aufgabe beginnt vor dem Eintrag; bei langer Warteschlange Stunden vorher.
+		const quellen = await pl.quellen(new Date(aelteste - 24 * 60 * MINUTE));
+		for (const d of neue) await eintragen(d, quellen.get(d.id) ?? 'hochgeladen', null);
 	}
+	// Erst danach: Bricht es mittendrin ab, kommt der Rest beim nächsten Mal dran.
+	if (wartende.join() !== gewartet.join()) await merken(ZURUECKGESTELLT, JSON.stringify(wartende));
+	const hoechste = Math.max(bis, ...alle.map((d) => d.id));
+	if (hoechste > bis) await merken('letztes_dokument', String(hoechste));
 	return neue.length;
 }
+/** Die Nummern, die noch warten (`aufnehmen`). */
+const ZURUECKGESTELLT = 'zurueckgestellt';
+const noch_wartende = async () => JSON.parse((await merker_lesen(ZURUECKGESTELLT)) ?? '[]') as number[];
 
 async function eintragen(d: pl.PlDokument, quelle: string, gemeldetAm: Date | null) {
 	await db
@@ -167,17 +182,32 @@ async function eintragen(d: pl.PlDokument, quelle: string, gemeldetAm: Date | nu
 }
 
 /**
- * Was Kvit zuletzt am Eingangs-Tag geändert hat. Eine Antwort von Paperless,
- * die vorher losging, kennt das vielleicht noch nicht und gilt für dieses
- * Dokument nicht. Steht dort später, was Kvit wollte, war es Kvit selbst,
- * auch wenn die Bestätigung unterwegs verloren ging.
+ * Was Kvit zuletzt am Eingangs-Tag geändert hat, bis es dort angekommen ist.
+ * Paperless arbeitet das hinter seiner Warteschlange ab, und liest es gerade
+ * einen Stapel ein, dauert es Minuten. So lange sagt das alte Tag dort nichts:
+ * Es hat niemand zurückgelegt. Steht da, was Kvit wollte, war es Kvit selbst,
+ * auch wenn die Bestätigung unterwegs verloren ging, und was danach anders
+ * ist, war jemand in Paperless.
+ *
+ * `hin_und_her`: Davor war noch das Gegenteil unterwegs, etwa abgehakt und
+ * gleich zurückgenommen. Dann sieht der Anfang aus wie das Ende, und Kvit
+ * verlässt sich eine Stunde lang auf keins von beiden.
  */
-const selbst_gesetzt = new Map<number, { drin: boolean; am: number }>();
-const EINGANG_MERKEN_MS = 10 * MINUTE;
+const selbst_gesetzt = new Map<number, { drin: boolean; am: number; hin_und_her: boolean }>();
+/** Ob es im Posteingang liegen soll, solange das dort noch nicht angekommen ist. Sonst `undefined`. */
+export const eingang_gewollt = (id: number): boolean | undefined => selbst_gesetzt.get(id)?.drin;
+/** Für die Tests: Nichts ist unterwegs. */
+export const eingang_vergessen = () => selbst_gesetzt.clear();
+/** Danach kommt es wohl nicht mehr an. */
+const EINGANG_MERKEN_MS = 60 * MINUTE;
 
 async function eingang_setzen(ids: number[], drin: boolean): Promise<void> {
 	if (ids.length === 0) return;
-	const merke = () => ids.forEach((id) => selbst_gesetzt.set(id, { drin, am: Date.now() }));
+	const merke = () =>
+		ids.forEach((id) => {
+			const davor = selbst_gesetzt.get(id);
+			selbst_gesetzt.set(id, { drin, am: Date.now(), hin_und_her: davor !== undefined && (davor.hin_und_her || davor.drin !== drin) });
+		});
 	merke();
 	try {
 		// Darf Kvit dort nichts ändern, bleibt es beim alten Stand. Sonst sähe der nächste Abgleich das Tag und hielte es für frisch gesetzt.
@@ -221,11 +251,12 @@ async function eingang_angleichen() {
 /**
  * Titel, Absender, Besitzer und Posteingang nachziehen, wenn sich in
  * Paperless etwas geändert hat: jede Minute für das, was frisch oder offen
- * ist, mit `alles` für jedes Dokument, das Kvit führt. Sonst sähe die andere
- * Person einen alten Beleg weiter, den in Paperless jemand für sich allein
- * genommen hat.
+ * ist, und für `auch`, wo das Register etwas Neues sah. Mit `alles` für jedes
+ * Dokument, das Kvit führt.
  */
-export async function nachziehen(alles = false): Promise<void> {
+export async function nachziehen(alles = false, auch: number[] = []): Promise<void> {
+	// Hat in Paperless jemand sehr viele auf einmal geändert, ist es einfacher, alle anzusehen.
+	if (auch.length > 1000) [alles, auch] = [true, []];
 	const beginn = Date.now();
 	const verbindung = zugang_nummer();
 	const eingang = await pl.im_eingang();
@@ -243,19 +274,22 @@ export async function nachziehen(alles = false): Promise<void> {
 						ist_offen,
 						// Eine Weile lang kann noch jemand den Titel ändern.
 						gte(dokument.hinzugefuegtAm, new Date(Date.now() - 14 * TAG)),
-						drin.size ? inArray(dokument.id, [...drin]) : undefined
+						// Und was Kvit dort geändert hat, bis es angekommen ist.
+						inArray(dokument.id, [...drin, ...selbst_gesetzt.keys(), ...auch])
 					)
 		);
 	const da = new Map(bekannt.map((b) => [b.id, b]));
 	const bis = Number((await merker_lesen('letztes_dokument')) ?? 0);
 	const erstes = Number((await merker_lesen('erstes_dokument')) ?? bis);
+	const wartet = await noch_wartende();
 	let anders = false;
 
 	// In Paperless von Hand zurück in den Posteingang gelegt: aufnehmen, aber nicht noch einmal melden.
 	for (const d of eingang) {
 		// Ganz frisch und noch unbekannt: Das nimmt der nächste Lauf als Neues auf, mit Mitteilung.
 		const frisch = d.id > erstes && beginn - new Date(d.added).getTime() < NACHZUEGLER_MS;
-		if (da.has(d.id) || d.id > bis || frisch) continue;
+		// Und was noch auf seine Freigabe wartet, kommt danach dazu, ebenso.
+		if (da.has(d.id) || d.id > bis || frisch || wartet.includes(d.id)) continue;
 		await eintragen(d, 'hochgeladen', new Date());
 		anders = true;
 	}
@@ -265,16 +299,9 @@ export async function nachziehen(alles = false): Promise<void> {
 	// Zog Paperless unterwegs um, kam ein Teil vielleicht schon von dort. Der nächste Lauf sieht neu nach.
 	if (verbindung !== zugang_nummer()) return;
 	const frisch = new Map([...eingang, ...rest].map((d) => [d.id, d]));
-	let nachgefragt = 0;
 	for (const b of bekannt) {
 		const d = frisch.get(b.id);
-		if (!d) {
-			// Mit dem Dokument gingen hier auch Haken und „erledigt“ verloren. Deshalb fragt Kvit nach jedem einzeln nach, ehe es eins vergisst.
-			if (++nachgefragt > EINZELN_FRAGEN || (await pl.eines(b.id))) continue;
-			await entfernen(b.id);
-			anders = true;
-			continue;
-		}
+		if (!d) continue;
 		const { eingang: drin_jetzt, ...a } = await angaben(d);
 		if (a.titel !== b.titel || a.absender !== b.absender || a.art !== b.art || a.datum !== b.datum || a.besitzer !== b.besitzer) {
 			if (a.besitzer === b.besitzer) await db.update(dokument).set(a).where(eq(dokument.id, b.id));
@@ -283,7 +310,10 @@ export async function nachziehen(alles = false): Promise<void> {
 		}
 		const selbst = selbst_gesetzt.get(b.id);
 		// Tippt gerade jemand auf „Gesehen“, ist die Antwort von eben schon alt.
-		if (!hat_eingang || drin_jetzt === b.eingang || (selbst?.am ?? 0) >= beginn) continue;
+		if (!hat_eingang || (selbst?.am ?? 0) >= beginn) continue;
+		// Ändert gerade jemand die Themen, bringt deren Liste vielleicht noch das alte Tag mit (paperless.ts › themen_aendern).
+		if (selbst?.drin === drin_jetzt && !selbst.hin_und_her && !pl.wird_geaendert(b.id)) selbst_gesetzt.delete(b.id);
+		if (drin_jetzt === b.eingang || (selbst && selbst.drin !== drin_jetzt)) continue;
 		await db.update(dokument).set({ eingang: drin_jetzt }).where(eq(dokument.id, b.id));
 		if (selbst?.drin === drin_jetzt) {
 			// Nahm inzwischen jemand den Haken zurück, passt das Tag nicht mehr dazu.
@@ -291,18 +321,30 @@ export async function nachziehen(alles = false): Promise<void> {
 			continue;
 		}
 		// Kvit war es nicht, also jemand in Paperless.
-		selbst_gesetzt.delete(b.id);
 		if (drin_jetzt) {
 			await db.update(dokument).set({ neuSeit: new Date() }).where(eq(dokument.id, b.id));
 			await db.delete(gesehen).where(eq(gesehen.dokumentId, b.id));
 		} else await db.insert(gesehen).select(db.select({ dokumentId: sql<number>`${b.id}`.as('dokument_id'), benutzerId: benutzer.id, am: sql<Date>`now()`.as('am') }).from(benutzer)).onConflictDoNothing();
 		anders = true;
 	}
+	// Mit dem Dokument gingen hier auch Haken und „erledigt“ verloren. Deshalb fragt Kvit nach jedem einzeln nach, ehe es eins vergisst.
+	// Erst jetzt: Klemmt es bei einem, gehört alles andere trotzdem schon der richtigen Person, ehe Mitteilungen hinausgehen.
+	let klemmt: unknown;
+	for (const b of bekannt.filter((b) => !frisch.has(b.id)).slice(0, EINZELN_FRAGEN)) {
+		try {
+			if (await pl.eines(b.id)) continue;
+			await entfernen(b.id);
+			anders = true;
+		} catch (f) {
+			klemmt ??= f;
+		}
+	}
 	// Scheitert das, ist nichts davon geschehen, und der nächste volle Lauf holt es nach. Das Übrige hier hängt nicht daran.
 	if (alles && (await altes_abhaken().catch((f) => (console.error('[neu] nichts abgehakt:', (f as Error).message), false)))) anders = true;
 	await eingang_aufraeumen();
 	for (const [id, s] of selbst_gesetzt) if (s.am < beginn - EINGANG_MERKEN_MS) selbst_gesetzt.delete(id);
 	if (anders) melden();
+	if (klemmt) throw klemmt;
 }
 
 /**
@@ -363,7 +405,7 @@ const der_reihe_nach = <T>(tun: (tx: Tx) => Promise<T>): Promise<T> =>
 	});
 
 /** In Paperless gelöscht: Dann gibt es dazu auch nichts mehr zu tun. */
-async function entfernen(id: number) {
+export async function entfernen(id: number) {
 	const erben = await der_reihe_nach(async (tx) => {
 		const [weg] = await tx.delete(dokument).where(eq(dokument.id, id)).returning();
 		// Den Kassenbon dazu kennt Kvit noch eine Weile (bons.ts › aufraeumen). Gehörte der Beleg nur einer Person, bleibt es dabei.
@@ -476,10 +518,15 @@ type Ausgang = 'gelesen' | 'aufgegeben' | 'spaeter';
 const liest = new Map<number, Promise<Ausgang>>();
 /** Zwei zugleich für dasselbe Dokument wären doppelt bezahlt: Wer dazukommt, wartet auf den ersten. */
 function einlesen(w: Dokument, jetzt = new Date()): Promise<Ausgang> {
+	// Was in den Papierkorb kommt, ruht (papierkorb.ts). Erst hier gefragt: Fände es jetzt noch eine Überweisung, ginge die mit dem Dokument unter.
+	if (im_papierkorb(w.id)) return Promise.resolve('spaeter');
 	let p = liest.get(w.id);
 	if (!p) liest.set(w.id, (p = lesen_und_sichern(w, jetzt).finally(() => liest.delete(w.id))));
 	return p;
 }
+
+/** Liest Kvit es gerade, bis es damit fertig ist: Was dabei herauskommt, gilt schon. */
+export const zu_ende_gelesen = async (id: number): Promise<void> => void (await liest.get(id)?.catch(() => undefined));
 
 type Angaben = Omit<Awaited<ReturnType<typeof angaben>>, 'eingang'>;
 
@@ -547,7 +594,8 @@ async function sichern(w: Dokument, a: Angaben, g: Gelesen, vergleich: IbanVergl
 		// Hat jemand während des Lesens Titel, Absender oder Datum berichtigt, kennt die Antwort von vorhin das noch nicht.
 		for (const k of Object.keys(a) as (keyof Angaben)[]) if (da[k] !== w[k]) a = { ...a, [k]: da[k] };
 		const neu = { ...werte, doppeltVon: null as number | null };
-		if (von_hand('betrag')) neu.betrag = da.betrag;
+		// Ein Betrag gilt nie ohne seine Währung.
+		if (von_hand('betrag')) [neu.betrag, neu.waehrung] = [da.betrag, da.waehrung];
 		if (von_hand('faellig')) neu.faellig = da.faellig;
 		// Was jemand selbst unter „Offen“ gestellt hat, nimmt kein Lesen dort wieder weg. Alles andere nur, wenn es etwas Sicheres findet: „unklar“ oder „zu alt“ genügt nicht.
 		const bleibt = da.aufgabe !== null && (da.vonHand ? neu.aufgabe !== 'ueberweisen' : !neu.aufgabe && ['unklar', 'ueberweisen'].includes(neu.zahlweise));
@@ -558,7 +606,7 @@ async function sichern(w: Dokument, a: Angaben, g: Gelesen, vergleich: IbanVergl
 			neu.zweifel = neu.zweifel.filter((z) => z !== ZU_ALT);
 			// Was diesmal nicht zu lesen war, gilt weiter wie bisher: Ohne Frist erinnerte niemand mehr daran.
 			const { betrag, faellig, empfaenger, iban, bic, zweck } = da;
-			for (const [k, alt] of Object.entries({ betrag, faellig, empfaenger, iban, bic, zweck })) if (alt !== null && (bleibt || neu[k as 'zweck'] === null)) Object.assign(neu, { [k]: alt });
+			for (const [k, alt] of Object.entries({ betrag, faellig, empfaenger, iban, bic, zweck })) if (alt !== null && (bleibt || neu[k as 'zweck'] === null)) Object.assign(neu, { [k]: alt, ...(k === 'betrag' ? { waehrung: da.waehrung } : {}) });
 		} else if (neu.aufgabe === 'ueberweisen') {
 			const original = await original_suchen(tx, w.id, a, neu);
 			if (original?.erledigtAm && ist_mahnung({ ...a, ...neu })) neu.zweifel = [...neu.zweifel, await schon_abgehakt(tx, original)];
@@ -698,7 +746,12 @@ export const ist_konto_von = (p: Wer, konto: string) => (ist_paperless_konto(p.o
 
 /** Gehört ein Dokument in Paperless jemandem, geht es nur diese Person etwas an. */
 export const darf_sehen = (p: Wer, besitzer: string | null) => besitzer === null || ist_konto_von(p, besitzer);
-const sichtbar = (p: Wer): SQL => or(isNull(dokument.besitzer), ist_paperless_konto(p.oidcSub) ? eq(dokument.besitzer, p.benutzername) : sql`lower(${dokument.besitzer}) = ${p.benutzername.toLowerCase()}`)!;
+const gehoert_dazu = (p: Wer): SQL => or(isNull(dokument.besitzer), ist_paperless_konto(p.oidcSub) ? eq(dokument.besitzer, p.benutzername) : sql`lower(${dokument.besitzer}) = ${p.benutzername.toLowerCase()}`)!;
+/** Und was gerade in den Papierkorb gelegt wurde, ist schon weg. */
+const sichtbar = (p: Wer): SQL => {
+	const weg = papierkorb_nummern();
+	return weg.length ? and(gehoert_dazu(p), notInArray(dokument.id, weg))! : gehoert_dazu(p);
+};
 
 export const ist_offen = and(isNotNull(dokument.aufgabe), isNull(dokument.erledigtAm))!;
 
@@ -939,33 +992,50 @@ export async function andere_dran(d: Pick<Dokument, 'id' | 'dranVon' | 'dranSeit
 
 export type Berichtigung = { titel?: string; absender?: string; art?: string; datum?: string; betrag?: number | null; faellig?: string | null };
 
-/**
- * Was ein Mensch ändert, gilt. Absender, Art, Datum und Titel führt
- * Paperless: Antwortet es nicht, ist nichts geändert, und der Fehler steht
- * da. Betrag und Frist führt Kvit, dorthin kommen sie sonst später.
- */
-export async function berichtigen(id: number, w: Berichtigung, p: Person): Promise<boolean> {
-	const d = await eines(id, p);
-	if (!d) return false;
+type DortGefuehrt = Pick<Dokument, 'titel' | 'datum' | 'absender' | 'art'>;
+/** Was davon Paperless führt und wirklich anders ist. */
+function anderes({ titel, datum, absender, art }: Berichtigung, jetzt: DortGefuehrt): Pick<Berichtigung, keyof DortGefuehrt> {
+	const neu = { titel: titel?.trim(), datum, absender: absender?.trim(), art };
+	return Object.fromEntries(Object.entries(neu).filter(([k, w]) => w && w !== jetzt[k as keyof DortGefuehrt]));
+}
+export const aendert_dort = (w: Berichtigung, jetzt: DortGefuehrt) => Object.keys(anderes(w, jetzt)).length > 0;
+
+/** Dasselbe in den Nummern von Paperless (`dort`) und wie Kvit es selbst festhält (`hier`). Einen Absender, den es noch nicht gibt, legt es an. */
+export async function angaben_dort(w: Berichtigung, jetzt: DortGefuehrt) {
 	const dort: Parameters<typeof pl.berichtigen>[1] = {};
 	const hier: Partial<Dokument> = {};
-	if (w.titel !== undefined && w.titel.trim() && w.titel !== d.titel) dort.title = hier.titel = w.titel.trim();
-	if (w.datum && w.datum !== d.datum) dort.created = hier.datum = w.datum;
-	if (w.art !== undefined && w.art !== d.art) {
-		const treffer = [...(await pl.stammdaten()).arten].find(([, n]) => n === w.art);
+	const { titel, datum, absender: name, art } = anderes(w, jetzt);
+	if (titel) dort.title = hier.titel = titel;
+	if (datum) dort.created = hier.datum = datum;
+	if (art) {
+		const treffer = [...(await pl.stammdaten()).arten].find(([, n]) => n === art);
 		if (treffer) [dort.document_type, hier.art] = treffer;
 	}
-	if (w.absender !== undefined && w.absender.trim() && w.absender !== d.absender) {
-		const name = w.absender.trim();
+	if (name) {
 		const treffer = [...(await pl.stammdaten()).absender].find(([, n]) => n.toLowerCase() === name.toLowerCase());
 		dort.correspondent = treffer?.[0] ?? (await pl.absender_anlegen(name));
 		hier.absender = treffer?.[1] ?? name;
 	}
+	return { dort, hier };
+}
+
+/**
+ * Was ein Mensch ändert, gilt. Absender, Art, Datum und Titel führt
+ * Paperless: Antwortet es nicht, ist nichts geändert, und der Fehler steht
+ * da. Betrag und Frist führt Kvit, dorthin kommen sie sonst später. `dort_steht`:
+ * der Betrag, der in Paperless steht, wenn Kvit selbst keinen gefunden hat.
+ */
+export async function berichtigen(id: number, w: Berichtigung, p: Person, dort_steht: Geld | null = null): Promise<boolean> {
+	const d = await eines(id, p);
+	if (!d) return false;
+	const { dort, hier } = await angaben_dort(w, d);
 	if (Object.keys(dort).length) await pl.berichtigen(id, dort);
 	const felder: Felder = {};
-	if (w.betrag !== undefined && w.betrag !== d.betrag) {
+	const bisher = d.betrag === null ? dort_steht : { betrag: d.betrag, waehrung: d.waehrung };
+	if (w.betrag !== undefined && w.betrag !== (bisher?.betrag ?? null)) {
 		hier.betrag = w.betrag;
-		felder.betrag = w.betrag === null ? null : `${d.waehrung}${w.betrag.toFixed(2)}`;
+		hier.waehrung = bisher?.waehrung ?? d.waehrung;
+		felder.betrag = w.betrag === null ? null : `${hier.waehrung}${w.betrag.toFixed(2)}`;
 	}
 	if (w.faellig !== undefined && w.faellig !== d.faellig) felder.faellig = hier.faellig = w.faellig;
 	if (Object.keys(hier).length) {

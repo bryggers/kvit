@@ -3,7 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vit
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db';
 import { dokument, pushAnmeldung } from '#lib/server/db/schema';
-import { ablage_seite } from '#lib/server/ablage';
+import { OHNE_FILTER } from '#lib/ablage';
+import { gefunden, liste_laden } from '#lib/server/ablage';
 import * as dok from '#lib/server/dokumente';
 import { tag_schluessel } from '#lib/zeit';
 import { BEDENKZEIT_MS, erinnern, erledigte_melden, neue_melden, STAPEL_RUHE_MS, wieder_offen_melden } from '#lib/server/melden';
@@ -12,7 +13,7 @@ import { nachtruhe_pruefen } from '#lib/server/push';
 import { seite_als_bild, seiten_masse } from '#lib/server/seiten';
 import { aus_teilen } from '../werkzeuge/probewelt/pdf';
 import { LEER, IBANS, neues, type Welt } from '../werkzeuge/probewelt/welt';
-import { an, leeren, person, postfach, welt_an, welt_aus } from './hilfe';
+import { an, leeren, person, postfach, welt_an, welt_aus, register_neu } from './hilfe';
 
 let w: Welt;
 let anna: dok.Person;
@@ -175,7 +176,7 @@ describe('Ablage', () => {
 			lohn: alt('Lohn (2.540,18 €)', 'Lohnabrechnung', 'EUR2540.18')
 		};
 		await stammdaten(true);
-		const { zeilen } = await ablage_seite(anna, { seite: 1, suche: '', filter: null });
+		const { zeilen } = await liste_laden(anna, OHNE_FILTER);
 		const betrag = (id: number) => zeilen.find((z) => z.id === id)!.betrag?.replace(/\s/g, ' ') ?? null;
 		expect(Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, betrag(id)]))).toEqual({ feld: '5,99 €', vorrang: '5,00 $', dollar: '57,83 $', nichts: null, lohn: null });
 	});
@@ -184,14 +185,15 @@ describe('Ablage', () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime('2027-01-01T09:00:00+01:00');
 		for (const created of ['2026-12-30', '2025-12-30']) w.ablegen({ absender: 'Stadtwerke', art: 'Rechnung', title: `Abschlag ${created}`, created, content: 'Abschlag', tags: [] });
-		const wann = async (suche: string) => (await ablage_seite(anna, { seite: 1, suche, filter: null })).zeilen.filter((z) => z.name === 'Stadtwerke').map((z) => `${z.monat} ${z.marke!.text}`).sort();
-		expect(await wann('Abschlag')).toEqual(['2025-12 30. Dez. 2025', '2026-12 30. Dez.']);
-		expect(await wann('')).toEqual(['2025-12 30. Dez.', '2026-12 30. Dez.']);
+		register_neu();
+		const kurz = (l: { name: string; marke: { text: string } | null; gruppe?: string }[]) => l.filter((z) => z.name === 'Stadtwerke').map((z) => `${z.gruppe ?? ''} ${z.marke!.text}`.trim()).sort();
+		expect(kurz((await gefunden(anna, 'Abschlag', OHNE_FILTER)).vorn)).toEqual(['30. Dez.', '30. Dez. 2025']);
+		expect(kurz((await liste_laden(anna, OHNE_FILTER)).zeilen)).toEqual(['2025 30. Dez.', '2026 30. Dez.']);
 		vi.useRealTimers();
 	});
 
 	test('ein Absender, den es erst seit eben gibt, steht gleich mit Namen da, und ein namenloser fragt nicht jedes Mal neu', async () => {
-		const zeile = async (id: number) => (await ablage_seite(anna, { seite: 1, suche: '', filter: null })).zeilen.find((z) => z.id === id)!;
+		const zeile = async (id: number) => (register_neu(), await liste_laden(anna, OHNE_FILTER)).zeilen.find((z) => z.id === id)!;
 		const d = w.ablegen({ absender: 'Wolke', art: 'Rechnung', title: 'Alter Beleg', content: 'alt', tags: [] });
 		await stammdaten(true);
 		d.correspondent = 77;

@@ -2,11 +2,13 @@
 import { bons_lesen } from './bons';
 import { aufnehmen, felder_nachholen, nachziehen, wartende_lesen } from './dokumente';
 import { superuser_merken } from './einrichten';
+import { freigeben } from './hinzufuegen';
 import { erinnern, erledigte_melden, neue_melden } from './melden';
 import { metriken_schicken, paperless_stand } from './metriken';
 import { PaperlessFehler } from './paperless';
 import { konten_nachziehen } from './paperless_konto';
 import { nachtruhe_pruefen } from './push';
+import { geaenderte_nachziehen, register_nachziehen } from './register';
 import { zugang_bestaetigen, zugang_nummer } from './zugang';
 
 /** Über `globalThis`, damit ein Neuladen in `npm run dev` die alten Zeitgeber anhält, statt sie zu verdoppeln. */
@@ -36,20 +38,26 @@ function regelmaessig(was: string, lauf: () => Promise<unknown>, abstand: number
 }
 
 const MINUTE = 60_000;
-/** Nach dem Start und dann einmal in der Stunde sieht Kvit jedes Dokument an, das es führt, nicht nur die frischen. */
+/** Nach dem Start und dann einmal in der Stunde sieht Kvit jedes Dokument an, das es führt, nicht nur die frischen. Scheitert das, fünf Läufe später wieder. */
 const ALLES_JEDER = 60;
-let laeufe = 0;
+const NOCHMAL_NACH = 5;
+let bis_alles = 0;
 
 /**
- * Ein Lauf: aufnehmen, nachziehen, lesen, Kassenbons, melden. Hakt ein Schritt, laufen
+ * Ein Lauf: Hochgeladenes freigeben, aufnehmen, das Register, nachziehen, lesen, Kassenbons, melden. Hakt ein Schritt, laufen
  * die anderen trotzdem: Was gelesen ist, soll auch gemeldet werden. Den Rest
  * holt der nächste Lauf nach.
  */
 export async function lauf() {
 	const fehler: unknown[] = [];
-	const alles = laeufe++ % ALLES_JEDER === 0;
+	const alles = --bis_alles < 0;
+	if (alles) bis_alles = NOCHMAL_NACH - 1;
 	const nummer = zugang_nummer();
-	for (const schritt of [aufnehmen, () => nachziehen(alles), wartende_lesen, () => bons_lesen(), neue_melden, felder_nachholen, () => konten_nachziehen(), () => superuser_merken()]) {
+	const alle_nachziehen = async () => {
+		await geaenderte_nachziehen((auch) => nachziehen(alles, auch));
+		if (alles) bis_alles = ALLES_JEDER - 1;
+	};
+	for (const schritt of [() => freigeben(), aufnehmen, () => register_nachziehen(), alle_nachziehen, wartende_lesen, () => bons_lesen(), neue_melden, felder_nachholen, () => konten_nachziehen(), () => superuser_merken()]) {
 		try {
 			await schritt();
 		} catch (f) {

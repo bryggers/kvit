@@ -24,6 +24,10 @@ In `.env` gehören drei Angaben:
 
 Mit `PAPERLESS_NUR_LESEN=an` ändert Kvit dort nichts, zum Ausprobieren.
 
+Hat das Konto weniger Rechte, sagt Kvit beim Einrichten, wenn etwas Nötiges fehlt. Ohne `add_document`, `delete_document`, `add_tag` und
+`add_correspondent` läuft es, nur lässt sich dann nichts hinzufügen, wegwerfen oder neu anlegen. Ohne `add_customfield` müssen die Felder
+„Betrag“, „Fällig am“ und „Erledigt am“ schon da sein, sonst stehen diese Angaben nur in Kvit.
+
 Passwort der Datenbank und VAPID-Schlüssel entstehen beim ersten Start im Volume `kvit_geheim`.
 Mit eigener Datenbank `DATABASE_URL` setzen und den Dienst `db` samt `depends_on` aus der
 Compose-Datei nehmen; getestet ist PostgreSQL 18.
@@ -63,6 +67,9 @@ Adresse mit `https://`. Damit die Bremse beim Anmelden das richtige Gerät zähl
 
 Auf dem iPhone muss Kvit auf dem Home-Bildschirm liegen, das will Apple so.
 
+Beim Hinzufügen nimmt Kvit bis zu 64 MB auf einmal an (`BODY_SIZE_LIMIT`). Ein Proxy davor muss das auch durchlassen, bei nginx
+mit `client_max_body_size 64m`.
+
 ## Anmeldung
 
 **Ohne weitere Angaben** meldet man sich mit dem Konto aus Paperless an. Eigene Passwörter hat Kvit
@@ -92,8 +99,8 @@ einzelnes Dokument dort für andere freigegeben hat, beachtet Kvit nicht.
 
 Kvit kommt mit den Typen aus, die es in Paperless vorfindet. Rechnungen, Belege, Briefe, Verträge und
 Lohn erkennt es an den üblichen Namen, auch in der Mehrzahl und auf Englisch
-([arten.ts](../app/src/lib/server/arten.ts)). In der Ablage stehen höchstens fünf Knöpfe: zuerst diese
-Gruppen, dann die häufigsten übrigen Typen.
+([arten.ts](../app/src/lib/server/arten.ts)). Unter „Ausgaben“ zählen nur Rechnungen und Belege. Wer keine Typen
+vergibt, sieht dort nichts.
 
 **Vertrauliches:** Steckt im Namen des Typs Lohn, Gehalt, Bezüge, Payslip oder Ähnliches, geht das
 Dokument nicht an die KI und steht nie mit Betrag in einer Zeile oder Mitteilung. Dasselbe gilt für

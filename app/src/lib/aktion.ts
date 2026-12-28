@@ -23,9 +23,10 @@ const NACHSEHEN_MS = 8000;
  */
 export type Ergebnis<T> = { ok: true; daten: T } | { ok: false; fehler: string; netz: boolean; status?: number };
 
-export async function aktion<T = Record<string, unknown>>(ziel: string, felder: Record<string, string>, frist = FRIST_MS): Promise<Ergebnis<T>> {
-	const form = new FormData();
-	for (const [k, v] of Object.entries(felder)) form.set(k, v);
+/** `felder` als `FormData`, wenn Dateien dabei sind. */
+export async function aktion<T = Record<string, unknown>>(ziel: string, felder: Record<string, string> | FormData, frist = FRIST_MS): Promise<Ergebnis<T>> {
+	const form = felder instanceof FormData ? felder : new FormData();
+	if (form !== felder) for (const [k, v] of Object.entries(felder)) form.set(k, v);
 	const halt = new AbortController();
 	const ende = setTimeout(() => halt.abort(), frist);
 	const nachsehen = setInterval(() => void erreichbar().then((da) => da || halt.abort()), NACHSEHEN_MS);

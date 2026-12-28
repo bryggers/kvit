@@ -6,15 +6,21 @@
 	 * Kopieren da, dazu der GiroCode. Wer die IBAN kopiert oder den Code
 	 * öffnet, ist für die andere Person „gerade dran“.
 	 *
+	 * Berichtigen lässt sich jedes Dokument, auch eines von vor Kvit. Darunter
+	 * steht, was noch dazugehört: alles vom selben Absender, alles zum selben
+	 * Thema.
+	 *
 	 * Auf breiten Schirmen (ab 1100 px) stehen daneben die Liste, aus der man
 	 * kam, und das ganze Original statt des Ausschnitts, dazu der GiroCode
-	 * gleich zum Abscannen.
+	 * gleich zum Abscannen. Mit den Pfeiltasten geht es durch die Liste.
 	 */
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { onMount, tick } from 'svelte';
 	import { erledigen, erledigt_stand, gesehen, gesehen_stand } from '#lib/abhaken';
 	import { aktion } from '#lib/aktion';
 	import { ansagen } from '#lib/ansage';
+	import Aktionsblatt from '#lib/components/Aktionsblatt.svelte';
 	import Ausschnitt from '#lib/components/Ausschnitt.svelte';
 	import Blattbild from '#lib/components/Blattbild.svelte';
 	import DokumentZeile from '#lib/components/DokumentZeile.svelte';
@@ -24,21 +30,26 @@
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import Seite from '#lib/components/Seite.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
+	import ThemenBlatt from '#lib/components/ThemenBlatt.svelte';
 	import { zurueck_ins_feld } from '#lib/eingabe';
 	import { spuerbar } from '#lib/haptik';
 	import { hinweis, hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { frisch, nachladen } from '#lib/nachladen';
 	import { nach_safari } from '#lib/nach_safari';
 	import { neues_ansagen } from '#lib/neues.svelte';
+	import { papierkorb } from '#lib/papierkorb';
+	import { teilen } from '#lib/teilen';
 	import { frist_marke } from '#lib/dokument';
 	import { OHNE_LISTE, sachen, type Einkauf } from '#lib/styr';
-	import { EIN_SATZ } from '#lib/vorlesen';
+	import { absender_vom_beleg, beleg_href, BEREICHE, ist_bereich } from '#lib/woher';
 	import { tag_schluessel, uhrzeit } from '#lib/zeit';
 
 	let { data } = $props();
-	const TABS: Record<string, string> = { '/neu': 'Neu', '/offen': 'Offen', '/ablage': 'Ablage' };
+	const davor = $derived(data.von.split('?')[0]);
+	/** „‹ Ablage“, oder bei der Seite eines Absenders dessen Name, der über der Liste daneben steht. */
+	const zurueck_text = $derived(ist_bereich(davor) ? BEREICHE[davor] : (data.liste?.titel ?? 'Zurück'));
 	const frist = $derived(data.offen?.faellig ? frist_marke(data.offen.faellig, tag_schluessel(new Date())) : null);
-	const ganz = $derived(`/dokument/${data.id}/seiten?von=${data.von}`);
+	const ganz = $derived(beleg_href(data.id, data.von).replace('?', '/seiten?'));
 
 	/** Höhe durch Breite je Seite, kommt nach. Bis neue da sind, gelten die alten: Sonst verschwände das Bild bei jeder Live-Meldung für einen Augenblick. */
 	let masse = $state.raw<{ id: number; seiten: number[] } | null>(null);
@@ -197,27 +208,82 @@
 		if (data.offen) void aktion(`${hier}?/dran`, {});
 	}
 
-	/** Meist ein PDF. Hat Paperless keins, kommt das Original, etwa ein Foto; mit falscher Endung öffnet es drüben niemand. */
-	const ENDUNG: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
-	async function teilen() {
-		const [adresse, name] = [`${hier}/datei`, `${data.name} ${data.unter}`];
-		try {
-			const r = await fetch(adresse);
-			if (!r.ok) throw new Error();
-			const b = await r.blob();
-			const datei = new File([b], `${name}.${ENDUNG[b.type] ?? 'pdf'}`.replace(/[/\\:]/g, '-'), { type: b.type });
-			if (navigator.canShare?.({ files: [datei] })) await navigator.share({ files: [datei] });
-			else window.open(adresse, '_blank', 'noopener');
-		} catch (f) {
-			if ((f as Error).name !== 'AbortError') hinweis_zeigen({ text: 'Teilen ging nicht.' });
-		}
+	/* --- Durch die Liste daneben -------------------------------------------- */
+	const reihe = $derived(data.liste?.gruppen.flatMap((g) => g.zeilen) ?? []);
+	let seitenliste = $state<HTMLElement>();
+	const in_der_liste = (nr: number) => seitenliste?.querySelector<HTMLElement>(`a[href^="/dokument/${nr}?"]`);
+	/** Rollt nur die Liste, und nur, wenn die Zeile sonst nicht zu sehen wäre. `scrollIntoView` nähme die Seite dahinter mit. */
+	function hinrollen(zeile: HTMLElement, mitte: boolean) {
+		const r = zeile.getBoundingClientRect();
+		const [oben, unten] = [60, innerHeight - 20 - r.height];
+		if (r.top >= oben && r.top <= unten) return;
+		seitenliste!.scrollTop += r.top - (mitte ? (innerHeight - r.height) / 2 : r.top < oben ? oben : unten);
+	}
+	/**
+	 * Geht es zu einem anderen Beleg, bringt die Seite vielleicht ein anderes Stück der Liste mit. Die Zeile, auf die
+	 * man tippte, bleibt trotzdem, wo sie ist. Safari kennt dafür kein `overflow-anchor`. Steht sie außerhalb, rollt sie herein.
+	 */
+	$effect.pre(() => {
+		const nr = data.id;
+		void data.liste;
+		const vorher = in_der_liste(nr)?.getBoundingClientRect().top;
+		void tick().then(() => {
+			const zeile = in_der_liste(nr);
+			if (!zeile || vorher === undefined || !seitenliste?.clientHeight) return;
+			seitenliste.scrollTop += zeile.getBoundingClientRect().top - vorher;
+			hinrollen(zeile, false);
+		});
+	});
+	/** Liegt sie beim Aufgehen weiter unten, steht sie in der Mitte. */
+	onMount(() => {
+		const zeile = in_der_liste(id);
+		if (zeile && seitenliste?.clientHeight) hinrollen(zeile, true);
+	});
+	/** Bis wohin die Pfeiltasten schon gelaufen sind, während der Beleg dazu noch lädt. Sonst zählte schnelles Drücken nur einmal. */
+	let zielt = $state<number | null>(null);
+	let warte: ReturnType<typeof setTimeout> | undefined;
+	beforeNavigate(() => {
+		// Geht es inzwischen anderswohin, gilt das.
+		if (warte) zielt = null;
+		clearTimeout(warte);
+		warte = undefined;
+	});
+	function taste(e: KeyboardEvent) {
+		if (!['ArrowDown', 'ArrowUp'].includes(e.key) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented || !seitenliste?.clientHeight) return;
+		if (document.querySelector('dialog[open]') || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+		const jetzt = reihe.findIndex((z) => z.id === (zielt ?? id));
+		const naechste = reihe[jetzt + (e.key === 'ArrowDown' ? 1 : -1)];
+		if (jetzt < 0 || !naechste) return;
+		e.preventDefault();
+		const nr = (zielt = naechste.id);
+		const zeile = in_der_liste(nr);
+		if (zeile) hinrollen(zeile, false);
+		clearTimeout(warte);
+		// Gehalten läuft nur die Markierung durch die Liste. Geladen wird, wo sie stehen bleibt.
+		warte = setTimeout(() => {
+			warte = undefined;
+			void goto(beleg_href(nr, data.von), { replace: true, reset: false })
+				.catch(() => undefined)
+				.then(() => zielt === nr && (zielt = null));
+		}, e.repeat ? 140 : 0);
+	}
+
+	/* --- Themen und Papierkorb ----------------------------------------------- */
+	let themen_offen = $state(false);
+	let wegwerfen = $state(false);
+	async function in_den_papierkorb() {
+		wegwerfen = false;
+		const [ziel, beleg, d] = [data.von, hier, { id, name: data.name }];
+		// Erst zurück zur Liste: Den Beleg gibt es gleich nicht mehr, und die Seite wiche der Fehlerseite.
+		if (page.url.pathname === beleg) await goto(ziel);
+		await papierkorb([d]);
 	}
 
 	/* --- Angaben berichtigen ------------------------------------------------ */
 	/** Absender, Art und Datum führt Paperless, und darauf wartet Kvit hier. */
 	const AENDERN_FRIST_MS = 45_000;
-	type Feld = 'absender' | 'art' | 'datum' | 'betrag' | 'faellig';
-	const TITEL: Record<Feld, string> = { absender: 'Absender', art: 'Art', datum: 'Datum', betrag: 'Betrag', faellig: 'Fällig am' };
+	type Feld = 'titel' | 'absender' | 'art' | 'datum' | 'betrag' | 'faellig';
+	const TITEL: Record<Feld, string> = { titel: 'Titel', absender: 'Absender', art: 'Art', datum: 'Datum', betrag: 'Betrag', faellig: 'Fällig am' };
 	let feld = $state<Feld | null>(null);
 	/** Der wievielte Entwurf offen ist. Dasselbe Feld noch einmal ist ein neuer. */
 	let entwurf = 0;
@@ -231,7 +297,7 @@
 	$effect.pre(() => {
 		void id;
 		feld = null;
-		code_offen = false;
+		code_offen = themen_offen = wegwerfen = false;
 	});
 	// Hat inzwischen jemand überwiesen, ist der GiroCode weg. Nimmt er es zurück, soll er nicht von selbst wieder aufspringen.
 	$effect(() => {
@@ -241,11 +307,11 @@
 	const angaben = $derived(
 		(
 			[
+				['titel', data.angaben.titel],
 				['absender', data.angaben.absender],
 				['art', data.angaben.art],
 				['datum', data.angaben.datum_text],
-				// Von vor Kvit und ohne Betrag, etwa ein Brief: Dann bleibt die Zeile weg. „fehlt“ lädt zum Antippen ein, das geht dort nicht.
-				...(data.fuehrt || data.angaben.betrag_text ? [['betrag', data.angaben.betrag_text]] : []),
+				...(data.angaben.ohne_betrag ? [] : [['betrag', data.angaben.betrag_text]]),
 				...(data.offen || data.angaben.faellig ? [['faellig', data.angaben.faellig_text]] : [])
 			] as [Feld, string | null][]
 		).map(([f, text]) => ({ f, text }))
@@ -289,25 +355,27 @@
 </script>
 
 <svelte:head><title>{data.name} – Kvit</title></svelte:head>
+<svelte:window onkeydown={taste} />
 
 <div class="rahmen" class:mit-liste={!!data.liste?.gruppen.length}>
 {#if data.liste?.gruppen.length}
-	<aside class="nachbarn" aria-label={data.liste.titel}>
+	<aside class="nachbarn" aria-label={data.liste.titel} bind:this={seitenliste}>
 		<p class="listentitel">{data.liste.titel}</p>
 		{#each data.liste.gruppen as g (g.name)}
 			<section class="gruppe">
-				<Gruppenkopf titel={g.name} zahl={g.zeilen.length} />
+				<!-- Aus der Ablage steht hier nur ein Stück: Eine Zahl daneben wäre falsch. -->
+				{#if davor === '/ablage' || !ist_bereich(davor)}<h2 class="kopf">{g.name}</h2>{:else}<Gruppenkopf titel={g.name} zahl={g.zeilen.length} />{/if}
 				<ul class="liste" style:--trenner-links="64px">
-					{#each g.zeilen as z (z.id)}<li><DokumentZeile {z} von={data.von} gewaehlt={z.id === data.id} /></li>{/each}
+					{#each g.zeilen as z (z.id)}<li><DokumentZeile {z} von={data.von} gewaehlt={z.id === (zielt ?? data.id)} /></li>{/each}
 				</ul>
 			</section>
 		{/each}
 	</aside>
 {/if}
-<Seite breit zurueck={{ href: data.von, text: TABS[data.von] }}>
+<Seite breit zurueck={{ href: data.von, text: zurueck_text }}>
 	<!-- `key`, hier und unten: Kommt ein anderer Beleg, während der Finger auf einem Knopf liegt, gälte das Loslassen sonst dem neuen. -->
 	{#snippet rechts()}
-		{#key data.id}<button type="button" class="leistenknopf" aria-label="Teilen" onclick={teilen}><Symbol name="teilen" groesse="1.35em" /></button>{/key}
+		{#key data.id}<button type="button" class="leistenknopf" aria-label="Teilen" onclick={() => void teilen([{ id, name: data.name, unter: data.unter }])}><Symbol name="teilen" groesse="1.35em" /></button>{/key}
 	{/snippet}
 
 	<h1>{data.name}</h1>
@@ -331,7 +399,7 @@
 	{#if data.doppelt}
 		<p class="band">
 			<Symbol name="info" groesse="1.3em" />
-			<span>Diese Rechnung kam schon am {data.doppelt.am}{data.doppelt.bezahlt ? ' und ist erledigt' : ''}. <a href="/dokument/{data.doppelt.id}?von={data.von}">Ansehen</a></span>
+			<span>Diese Rechnung kam schon am {data.doppelt.am}{data.doppelt.bezahlt ? ' und ist erledigt' : ''}. <a href={beleg_href(data.doppelt.id, data.von)}>Ansehen</a></span>
 		</p>
 	{/if}
 
@@ -440,21 +508,47 @@
 		<ul class="liste felder" style:--trenner-links="16px">
 			{#each angaben as { f, text } (f)}
 				<li>
-					{#if data.fuehrt}
-						<button type="button" class="zeile" aria-label="{TITEL[f]} ändern: {text ?? 'leer'}" onclick={() => aendern(f)}>
-							<span class="was">{TITEL[f]}</span><span class="wert">{text ?? 'fehlt'}</span><span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>
-						</button>
-					{:else}
-						<div class="zeile" {...EIN_SATZ}><span class="was">{TITEL[f]}</span><span class="wert">{text ?? 'fehlt'}</span></div>
-					{/if}
+					<button type="button" class="zeile" aria-label="{TITEL[f]} ändern: {text ?? 'leer'}" onclick={() => aendern(f)}>
+						<span class="was">{TITEL[f]}</span><span class="wert" class:leer={!text}>{text ?? (f === 'betrag' ? 'keiner' : 'fehlt')}</span><span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>
+					</button>
 				</li>
 			{/each}
+			<li>
+				<button type="button" class="zeile" aria-label="Themen ändern: {data.dazu.themen.map((t) => t.name).join(', ') || 'keins'}" onclick={() => (themen_offen = true)}>
+					<span class="was">Themen</span><span class="wert" class:leer={!data.dazu.themen.length}>{data.dazu.themen.map((t) => t.name).join(', ') || 'keins'}</span><span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>
+				</button>
+			</li>
 		</ul>
-		{#if data.fuehrt}<p class="fuss">Stimmt etwas nicht, tippst du es an. Paperless bekommt die Korrektur gleich mit.</p>{/if}
+		<p class="fuss">Stimmt etwas nicht, tippst du es an. Paperless bekommt die Korrektur gleich mit.</p>
 	</section>
 
-	{#if data.fuehrt}
-		<div class="weiteres">
+	{#if data.dazu.absender || data.dazu.themen.length}
+		<section class="gruppe">
+			<h2>Mehr davon</h2>
+			<ul class="liste" style:--trenner-links="52px">
+				{#if data.dazu.absender}
+					{@const a = data.dazu.absender}
+					<li>
+						<a class="zeile" href={absender_vom_beleg(a.schluessel, id, data.von)} aria-label="Alles von {a.name}, {a.zahl.toLocaleString('de-DE')} Dokumente">
+							<span class="geraet-symbol"><Symbol name="ablage" gefuellt groesse="1.2em" /></span>
+							<span class="inhalt"><span class="haupt">Alles von {a.name}</span></span><span class="wert">{a.zahl.toLocaleString('de-DE')}</span><span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>
+						</a>
+					</li>
+				{/if}
+				{#each data.dazu.themen as t (t.wert)}
+					<li>
+						<a class="zeile" href="/ablage?thema={t.wert}" aria-label="Thema {t.name}, {t.zahl === 1 ? 'ein Dokument' : `${t.zahl.toLocaleString('de-DE')} Dokumente`}">
+							<span class="geraet-symbol"><Symbol name="thema" gefuellt groesse="1.2em" /></span>
+							<span class="inhalt"><span class="haupt">Thema {t.name}</span></span><span class="wert">{t.zahl.toLocaleString('de-DE')}</span><span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	<div class="weiteres">
+		{#if data.fuehrt}
 			{#if data.offen}
 				<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || abhaken('unnoetig')}>
 					{data.offen.aufgabe === 'ueberweisen' ? 'Muss ich nicht überweisen' : 'Nichts zu tun'}
@@ -467,8 +561,9 @@
 			{#if einkauf?.eingeraeumt}<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || void ausraeumen()}>Einräumen zurücknehmen</button>{/if}
 			{#if data.artikel_lesen}<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || void artikel_lesen()}>Artikel lesen</button>{/if}
 			<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || void neu_lesen()}>{beschaeftigt ? 'Einen Moment …' : 'Noch einmal lesen'}</button>
-		</div>
-	{/if}
+		{/if}
+		{#if !data.offen}<button type="button" class="textknopf rot" onclick={() => (wegwerfen = true)}>In den Papierkorb</button>{/if}
+	</div>
 	{/key}
 	</div>
 	</div>
@@ -479,7 +574,7 @@
 	<GiroCode bind:offen={code_offen} {code} name={data.name} betrag={data.ueberweisung.betrag_text} dran={data.offen?.dran?.name ?? null} />
 {/if}
 
-<Formblatt offen={feld !== null} ruht="unveraendert" tippen={letztes === 'betrag' || letztes === 'absender'} titel={TITEL[letztes]} klein onschliessen={() => (feld = null)}>
+<Formblatt offen={feld !== null} ruht="unveraendert" tippen={['betrag', 'absender', 'titel'].includes(letztes)} titel={TITEL[letztes]} klein onschliessen={() => (feld = null)}>
 	{#snippet links()}<button type="button" class="kopfknopf" onclick={() => (feld = null)}>Abbrechen</button>{/snippet}
 	{#snippet rechts()}<button type="submit" form="aendern" class="kopfknopf fett" aria-disabled={beschaeftigt}>Sichern</button>{/snippet}
 	<!-- `novalidate`: WebKit hält ein geleertes Datum für ungültig und schickt dann nichts ab, ohne es zu sagen. -->
@@ -506,8 +601,8 @@
 					<span>Betrag</span>
 					<input class="blatt-feld" type="text" inputmode="decimal" bind:value={wert} placeholder="0,00" autocomplete="off" />
 				{:else}
-					<!-- Ein Absender kann lang sein, er bekommt die ganze Zeile. -->
-					<span class="nur-vorlesen">Absender</span>
+					<!-- Ein Absender oder Titel kann lang sein, er bekommt die ganze Zeile. -->
+					<span class="nur-vorlesen">{TITEL[letztes]}</span>
 					<input class="blatt-feld links" type="text" bind:value={wert} autocomplete="off" autocorrect="off" spellcheck="false" />
 				{/if}
 			</label>
@@ -521,6 +616,14 @@
 		{#if letztes === 'faellig'}<p class="blatt-fussnote">Kvit erinnert drei Tage vorher, am Tag davor und wenn die Frist vorbei ist. Ohne Frist nach zehn Tagen.</p>{/if}
 	</form>
 </Formblatt>
+
+<ThemenBlatt offen={themen_offen} dokumente={[{ id }]} onschliessen={() => (themen_offen = false)} />
+<Aktionsblatt
+	offen={wegwerfen}
+	nachricht="Das Dokument kommt in den Papierkorb von Paperless. Dort lässt es sich noch eine Weile zurückholen."
+	aktionen={[{ text: 'In den Papierkorb', zerstoerend: true, tun: () => void in_den_papierkorb() }]}
+	onabbrechen={() => (wegwerfen = false)}
+/>
 
 <style>
 	.nachbarn,
@@ -627,6 +730,16 @@
 		overflow-wrap: anywhere;
 		font-variant-numeric: tabular-nums;
 	}
+	.felder .wert.leer {
+		color: var(--text-zweit);
+	}
+	.geraet-symbol {
+		flex: none;
+		display: grid;
+		justify-items: center;
+		width: 1.5em;
+		color: var(--akzent);
+	}
 	.kopie {
 		flex: none;
 		color: var(--akzent);
@@ -678,6 +791,9 @@
 	}
 	.zweifel p + p {
 		margin-top: 6px;
+	}
+	.textknopf.rot {
+		font-weight: 400;
 	}
 	.weiteres {
 		margin: calc(-1 * var(--raum-2)) 0 var(--raum-5);

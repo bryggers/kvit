@@ -15,7 +15,8 @@ export type Zahlweise = 'ueberweisen' | 'abbuchung' | 'bezahlt' | 'gutschrift' |
 export type Aufgabe = 'ueberweisen' | 'antworten';
 
 /** Was Kvit gelesen hat und wo es steht: Anteile der Seite von 0 bis 1, von oben links. */
-export type Stelle = { was: 'betrag' | 'zahlung' | 'frist' | 'zweck' | 'iban'; seite: number; x: number; y: number; b: number; h: number };
+/** `suche`: Danach hat jemand gesucht. */
+export type Stelle = { was: 'betrag' | 'zahlung' | 'frist' | 'zweck' | 'iban' | 'suche'; seite: number; x: number; y: number; b: number; h: number };
 
 export type Ton = '' | 'or' | 'rot';
 export type Marke = { text: string; ton: Ton };
@@ -56,6 +57,9 @@ export function geld(betrag: number, waehrung = 'EUR'): string {
 	}
 	return f.format(betrag);
 }
+
+/** Ohne Cent, für Summen und Diagramme: „1.022 €“. */
+export const geld_rund = (betrag: number, waehrung = 'EUR'): string => new Intl.NumberFormat('de-DE', { style: 'currency', currency: waehrung, maximumFractionDigits: 0 }).format(betrag);
 
 export type Geld = { betrag: number; waehrung: string };
 

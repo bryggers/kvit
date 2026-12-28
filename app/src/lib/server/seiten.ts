@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { createCanvas, loadImage, type Canvas } from '@napi-rs/canvas';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import { gefaltet } from '#lib/ablage';
 import type { Stelle } from '#lib/dokument';
 import { bildtyp } from './bildtyp';
 import { miniatur, vorschau, type Datei } from './paperless';
@@ -254,23 +255,24 @@ export const streifen_aus = async (d: Datei): Promise<Bild[]> => streifen_von(aw
 export type Lauf = { text: string; x: number; y: number; b: number; h: number };
 
 /** Leerraum setzen Texterkennung und PDF verschieden, deshalb zählt er beim Suchen nicht. */
-const eng = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+const eng = (s: string, klein: (s: string) => string) => klein(s.replace(/\s+/g, ''));
 
 type Zeichen = { lauf: number; stelle: number };
 
 /**
  * Sucht `gesucht` in den Textläufen einer Seite. Gibt je Fund die
  * Rechtecke zurück, eines je Zeile. `davor` sind die Zeichen vor dem Fund.
+ * `klein` sagt, welche Buchstaben als gleich gelten.
  */
-export function suchen(laeufe: Lauf[], gesucht: string): { davor: string; rechtecke: Omit<Lauf, 'text'>[] }[] {
-	const nadel = eng(gesucht);
+export function suchen(laeufe: Lauf[], gesucht: string, klein: (s: string) => string = (s) => s.toLowerCase()): { davor: string; rechtecke: Omit<Lauf, 'text'>[] }[] {
+	const nadel = eng(gesucht, klein);
 	if (nadel.length < 3) return [];
 	let heu = '';
 	const woher: Zeichen[] = [];
 	laeufe.forEach((l, i) => {
 		[...l.text].forEach((z, j) => {
 			if (/\s/.test(z)) return;
-			for (const k of z.toLowerCase()) {
+			for (const k of klein(z)) {
 				heu += k;
 				woher.push({ lauf: i, stelle: j });
 			}
@@ -344,4 +346,24 @@ export async function stellen_finden(id: number, markieren: Gelesen['markieren']
 	// Steht die Frist im selben Satz wie die Zahlungsweise, genügt ein Strich mit dem Marker.
 	const in_ = (a: Stelle, b: Stelle) => a.seite === b.seite && Math.abs(a.y - b.y) < b.h / 2 && a.x >= b.x - 0.004 && a.x + a.b <= b.x + b.b + 0.004;
 	return aus.filter((a, i) => !aus.some((b, j) => i !== j && in_(a, b) && (!in_(b, a) || j < i)));
+}
+
+/** Länger wartet niemand auf gelbe Stellen, wenn er einen Treffer antippt. In einem dicken Vertrag bleibt es dann bei denen auf den ersten Seiten. */
+const SUCHEN_MS = 1200;
+/** Mehr auf einmal wäre nur noch bunt. */
+const HOECHSTENS_STELLEN = 60;
+
+/** Wo auf dem Papier steht, was jemand gesucht hat (server/suche.ts › suchworte). */
+export async function gesuchte_stellen(id: number, worte: string[]): Promise<Stelle[]> {
+	if (!worte.length) return [];
+	const bis = Date.now() + SUCHEN_MS;
+	return mit_datei(id, async (o) => {
+		const aus: Stelle[] = [];
+		if (o.art !== 'pdf') return aus;
+		for (let i = 1; i <= Math.min(o.pdf.numPages, HOECHSTENS_SEITEN) && aus.length < HOECHSTENS_STELLEN && Date.now() < bis; i++) {
+			const laeufe = await laeufe_lesen(o.pdf, i);
+			for (const w of worte) for (const f of suchen(laeufe, w, gefaltet)) for (const r of f.rechtecke) aus.push({ was: 'suche', seite: i, x: rund(r.x), y: rund(r.y), b: rund(r.b), h: rund(r.h) });
+		}
+		return aus;
+	});
 }

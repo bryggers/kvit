@@ -24,12 +24,15 @@
 	let {
 		titel,
 		zurueck,
+		links,
 		rechts,
 		breit = false,
 		children
 	}: {
 		titel?: string;
 		zurueck?: { href: string; text: string };
+		/** Statt „‹ …“, etwa „Auswählen“ in der Ablage. */
+		links?: Snippet;
 		rechts?: Snippet;
 		/** Darf auf großen Schirmen zwei Spalten haben (Beleg). */
 		breit?: boolean;
@@ -140,6 +143,8 @@
 						<Symbol name="winkel-links" groesse="1.3em" />
 						<span class="wohin">{zurueck.text}</span>
 					</a>
+				{:else if links}
+					<div class="links" bind:this={links_el}>{@render links()}</div>
 				{/if}
 			</div>
 			<div class="ecke"><div class="rechts" bind:this={rechts_el}>{#if rechts}{@render rechts()}{/if}</div></div>
@@ -166,6 +171,8 @@
 
 	@media (min-width: 1100px) and (min-height: 500px) {
 		.breit {
+			/* Neben der Liste liegt sie in einem Raster und wäre sonst nur so breit wie ihr Inhalt: Kam das Papier nach, rückte alles. */
+			width: 100%;
 			max-width: 1080px;
 		}
 	}

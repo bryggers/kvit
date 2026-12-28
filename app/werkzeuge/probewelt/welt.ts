@@ -71,11 +71,23 @@ export type Welt = {
 	absender: { id: number; name: string }[];
 	arten: { id: number; name: string }[];
 	felder: { id: number; name: string; data_type: string }[];
+	/** Tags, ohne den für den Posteingang. */
+	themen: { id: number; name: string }[];
+	/** Gelöscht, aber noch zurückzuholen. */
+	papierkorb: Dok[];
+	/** Was jemand hochgeladen hat, je Aufgabe. `dokument` erst, wenn Paperless fertig ist. */
+	hochgeladen: { aufgabe: string; name: string; bytes: number; dokument?: number; fehler?: string; /** Was Paperless sonst dazu sagt, etwa ein Duplikat. */ ergebnis?: Record<string, unknown> }[];
+	/** So lange braucht Paperless zum Einlesen. */
+	einlesen_ms: number;
 	konten: Konto[];
 	/** Der Token des Kontos „kvit“. Ohne Angabe gilt jeder. */
 	token?: string;
+	/** Was dieses Konto darf. Ohne Angabe ist es ein Superuser. */
+	rechte?: string[];
 	ki_laeuft: Set<number>;
 	liest_ein: boolean;
+	/** Was Paperless erst hinter seiner Warteschlange tut (`bulk_edit`). Ohne Angabe tut es das sofort. */
+	schlange?: (() => void)[];
 	/** Alles, was Kvit geändert hat, für die Tests. */
 	aenderungen: string[];
 	ki_anfragen: number;
@@ -99,6 +111,10 @@ export function welt_bauen(): Welt {
 		absender: [],
 		arten: ['Rechnung', 'Beleg', 'Brief', 'Bescheid', 'Lohnabrechnung', 'Angebot', 'Vertrag', 'Formular', 'Versicherungsunterlage'].map((name, i) => ({ id: i + 1, name })),
 		felder: [],
+		themen: [],
+		papierkorb: [],
+		hochgeladen: [],
+		einlesen_ms: 0,
 		konten: [
 			{ id: 3, username: 'anna', first_name: 'Anna', last_name: 'Muster', passwort: 'probewelt' },
 			{ id: 4, username: 'bo', first_name: 'Bo', last_name: 'Muster', passwort: 'probewelt' }
@@ -274,7 +290,9 @@ export function blatt(d: Dok): Uint8Array {
 		{ x: 56, y: 180, t: '12345 Musterdorf' },
 		{ x: 540, y: 150, t: `Datum ${deutsch(d.created)}`, rechts: true }
 	];
-	const balken: Balken[] = [{ x: 56, y: 42, b: 26, h: 26, farbe: d.farbe }];
+	// Jeder Absender hat seinen Briefkopf: ein Zeichen links, ein Band oben oder ein Zeichen rechts.
+	const kopfart = kopf.length % 3;
+	const balken: Balken[] = kopfart === 1 ? [{ x: 0, y: 0, b: 595, h: 14, farbe: d.farbe }, { x: 56, y: 42, b: 26, h: 26, farbe: d.farbe }] : kopfart === 2 ? [{ x: 56, y: 42, b: 26, h: 26, farbe: d.farbe }, { x: 56, y: 92, b: 484, h: 1.5, farbe: d.farbe }] : [{ x: 56, y: 42, b: 26, h: 26, farbe: d.farbe }];
 	let y = 260;
 	for (const t of rest) {
 		const iban_zeile = t.startsWith('IBAN');
@@ -363,7 +381,7 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 	/** Was anderen gehört, sieht nur ein Superuser. */
 	const zu_sehen = wer && !wer.is_superuser ? w.dokumente.filter((d) => d.owner === null || d.owner === wer.id) : w.dokumente;
 	if (pfad === '/api/ui_settings/') {
-		if (!wer) return { inhalt: { user: { id: 1, username: 'kvit', is_superuser: true }, permissions: RECHTE } };
+		if (!wer) return { inhalt: { user: { id: 1, username: 'kvit', is_superuser: !w.rechte }, permissions: w.rechte ?? RECHTE } };
 		const { id, username, first_name, last_name, is_superuser = false, user_permissions = RECHTE } = wer;
 		if (!user_permissions.includes('view_uisettings')) return { status: 403, inhalt: { detail: 'You do not have permission to perform this action.' } };
 		return { inhalt: { user: { id, username, is_superuser, ...(first_name ? { first_name } : {}), ...(last_name ? { last_name } : {}) }, permissions: user_permissions } };
@@ -384,7 +402,24 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 	}
 	if (pfad === '/api/document_types/') return seiten(w.arten.map((a) => ({ ...a, document_count: w.dokumente.filter((d) => d.document_type === a.id).length })));
 	if (pfad === '/api/users/') return seiten(w.konten.map(({ passwort: _p, code: _c, ...k }) => ({ is_active: true, is_superuser: false, user_permissions: RECHTE, inherited_permissions: [], ...k })));
-	if (pfad === '/api/tags/') return seiten([{ id: EINGANG, name: 'Inbox', is_inbox_tag: true }]);
+	if (pfad === '/api/tags/') {
+		if (q.method === 'POST') {
+			const n = { id: Math.max(9, ...w.themen.map((t) => t.id)) + 1, name: (JSON.parse(await lesen(q)) as { name: string }).name };
+			w.themen.push(n);
+			w.aenderungen.push(`thema neu ${n.name}`);
+			return { status: 201, inhalt: n };
+		}
+		return seiten([{ id: EINGANG, name: 'Inbox', is_inbox_tag: true }, ...w.themen.map((t) => ({ ...t, is_inbox_tag: false }))]);
+	}
+	if (pfad === '/api/trash/' && q.method === 'POST') {
+		const b = JSON.parse(await lesen(q)) as { documents: number[]; action: string };
+		if (b.documents.some((id) => !w.papierkorb.some((d) => d.id === id))) return { status: 400, inhalt: { documents: ['Some documents do not exist.'] } };
+		for (const d of w.papierkorb.filter((x) => b.documents.includes(x.id))) w.dokumente.push(d);
+		w.papierkorb = w.papierkorb.filter((x) => !b.documents.includes(x.id));
+		w.aenderungen.push(`${b.action} ${b.documents.join()}`);
+		return { inhalt: { result: 'OK', doc_ids: b.documents } };
+	}
+	if (pfad === '/api/documents/post_document/' && q.method === 'POST') return hochladen(w, q);
 	if (pfad === '/api/custom_fields/') {
 		if (q.method === 'POST') {
 			const n = { id: w.felder.length + 1, ...(JSON.parse(await lesen(q)) as { name: string; data_type: string }) };
@@ -396,23 +431,35 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 	}
 	if (pfad === '/api/tasks/') {
 		const [typ, status] = [p.get('task_type'), p.get('status')];
+		const [aufgabe] = [p.get('task_id')];
+		if (aufgabe) {
+			const h = w.hochgeladen.find((x) => x.aufgabe === aufgabe);
+			return seiten(h ? [{ task_id: h.aufgabe, task_type: 'consume_file', trigger_source: 'api_upload', status: h.fehler || h.ergebnis?.duplicate_of ? 'failure' : h.dokument || h.ergebnis ? 'success' : 'started', related_document_ids: h.dokument ? [h.dokument] : [], result_data: h.ergebnis ?? (h.dokument ? { document_id: h.dokument } : null) }] : []);
+		}
 		if (typ === 'apply_ai_suggestions') return seiten(status === 'pending' ? [...w.ki_laeuft].map((id) => ({ task_type: typ, trigger_source: 'manual', status, input_data: { document_id: id } })) : []);
 		if (status !== 'success') return seiten(w.liest_ein && status === 'started' ? [{ task_type: typ, trigger_source: 'folder_consume', status }] : []);
 		return seiten(w.dokumente.map((d) => ({ task_type: typ, trigger_source: d.quelle, status, result_data: { document_id: d.id } })));
 	}
 	if (pfad === '/api/documents/bulk_edit/') {
-		const b = JSON.parse(await lesen(q)) as { documents: number[]; method: string; parameters: { tag?: number; add_custom_fields?: Record<string, unknown>; remove_custom_fields?: number[] } };
-		for (const id of b.documents) {
-			const d = w.dokumente.find((x) => x.id === id);
-			if (!d) continue;
-			if (b.method === 'remove_tag') d.tags = d.tags.filter((t) => t !== b.parameters.tag);
-			if (b.method === 'add_tag') d.tags = [...new Set([...d.tags, b.parameters.tag!])];
-			if (b.method === 'modify_custom_fields') {
-				for (const [f, value] of Object.entries(b.parameters.add_custom_fields ?? {})) d.custom_fields = [...d.custom_fields.filter((x) => x.field !== Number(f)), { field: Number(f), value }];
-				d.custom_fields = d.custom_fields.filter((x) => !b.parameters.remove_custom_fields?.includes(x.field));
+		const b = JSON.parse(await lesen(q)) as { documents: number[]; method: string; parameters: { tag?: number; add_custom_fields?: Record<string, unknown>; remove_custom_fields?: number[]; add_tags?: number[]; remove_tags?: number[]; document_type?: number; correspondent?: number } };
+		const tun = () => {
+			for (const id of b.documents) {
+				const d = w.dokumente.find((x) => x.id === id);
+				if (!d) continue;
+				if (b.method === 'remove_tag') d.tags = d.tags.filter((t) => t !== b.parameters.tag);
+				if (b.method === 'add_tag') d.tags = [...new Set([...d.tags, b.parameters.tag!])];
+				if (b.method === 'modify_tags') d.tags = [...new Set([...d.tags, ...(b.parameters.add_tags ?? [])])].filter((t) => !b.parameters.remove_tags?.includes(t));
+				if (b.method === 'set_document_type') d.document_type = b.parameters.document_type ?? null;
+				if (b.method === 'set_correspondent') d.correspondent = b.parameters.correspondent ?? null;
+				if (b.method === 'modify_custom_fields') {
+					for (const [f, value] of Object.entries(b.parameters.add_custom_fields ?? {})) d.custom_fields = [...d.custom_fields.filter((x) => x.field !== Number(f)), { field: Number(f), value }];
+					d.custom_fields = d.custom_fields.filter((x) => !b.parameters.remove_custom_fields?.includes(x.field));
+				}
+				w.aenderungen.push(`${b.method} ${id} ${JSON.stringify(b.parameters)}`);
 			}
-			w.aenderungen.push(`${b.method} ${id} ${JSON.stringify(b.parameters)}`);
-		}
+		};
+		if (w.schlange) w.schlange.push(tun);
+		else tun();
 		return { inhalt: { result: 'OK' } };
 	}
 	const m = pfad.match(/^\/api\/documents\/(\d+)\/(preview\/|thumb\/)?$/);
@@ -424,7 +471,14 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 		if (q.method === 'PATCH') {
 			const a = JSON.parse(await lesen(q)) as Partial<Dok>;
 			Object.assign(d, a);
+			d.modified = new Date().toISOString();
 			w.aenderungen.push(`patch ${d.id} ${JSON.stringify(a)}`);
+		}
+		if (q.method === 'DELETE') {
+			w.dokumente = w.dokumente.filter((x) => x !== d);
+			w.papierkorb.push(d);
+			w.aenderungen.push(`papierkorb ${d.id}`);
+			return { status: 200, inhalt: {} };
 		}
 		return { inhalt: d };
 	}
@@ -439,11 +493,40 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 		if (p.get('is_in_inbox') === 'true') l = l.filter((d) => d.tags.includes(EINGANG));
 		const suche = p.get('query')?.toLowerCase();
 		if (suche) l = l.filter((d) => `${d.title} ${d.content}`.toLowerCase().includes(suche));
-		const nach = p.get('ordering') === '-added' ? 'added' : 'created';
-		l.sort((a, b) => b[nach].localeCompare(a[nach]) || b.id - a.id);
-		return seiten(l);
+		const text = p.get('text');
+		if (text) l = l.filter((d) => gefaltet(text).split(/\s+/).every((t) => gefaltet(`${d.title} ${d.content}`).includes(t)));
+		const ordnung = p.get('ordering');
+		if (ordnung === 'id') l.sort((a, b) => a.id - b.id);
+		else {
+			const nach = ordnung === '-added' ? 'added' : ordnung === '-modified' ? 'modified' : 'created';
+			l.sort((a, b) => b[nach].localeCompare(a[nach]) || b.id - a.id);
+		}
+		const aus = seiten(l);
+		// Fassung 9 der Schnittstelle nennt alle Nummern dazu.
+		if (/version=9/.test(q.headers.accept ?? '')) Object.assign(aus.inhalt, { all: l.map((d) => d.id) });
+		return aus;
 	}
 	return nicht_da;
+}
+
+/** Wie die einfache Suche von Paperless: klein geschrieben und ohne Punkte über dem ä. */
+const gefaltet = (s: string) => s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/\p{M}/gu, '');
+
+/** Nimmt eine Datei an wie Paperless: Sie gehört danach dem Konto, das sie schickt. */
+async function hochladen(w: Welt, q: IncomingMessage) {
+	const teile: Buffer[] = [];
+	for await (const t of q) teile.push(t as Buffer);
+	const form = await new Response(Buffer.concat(teile), { headers: { 'content-type': q.headers['content-type']! } }).formData();
+	const datei = form.get('document') as File;
+	const h: Welt['hochgeladen'][number] = { aufgabe: crypto.randomUUID(), name: datei.name, bytes: datei.size };
+	w.hochgeladen.push(h);
+	w.aenderungen.push(`hochgeladen ${datei.name}`);
+	const inhalt = new Uint8Array(await datei.arrayBuffer());
+	setTimeout(() => {
+		const d = w.ablegen({ title: datei.name.replace(/\.[^.]+$/, ''), content: 'Hochgeladen', original_file_name: datei.name, quelle: 'api_upload', owner: 1, datei: { art: 'application/pdf', inhalt } });
+		h.dokument = d.id;
+	}, w.einlesen_ms);
+	return { inhalt: h.aufgabe };
 }
 
 const bilder = new Map<number, Buffer>();

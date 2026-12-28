@@ -22,11 +22,8 @@ test('lesen', async () => {
 	const nur = process.env.NUR?.split(',').map(Number);
 	const ids: number[] = nur ?? [];
 	if (!nur) {
-		for (let seite = 1; seite < 100; seite++) {
-			const s = await pl.ablage({ seite, meins: (konto) => konto === process.env.WER });
-			ids.push(...s.dokumente.filter((d) => d.created >= ab).map((d) => d.id));
-			if (!s.weiter || s.dokumente.every((d) => d.created < ab)) break;
-		}
+		const { konten } = await pl.stammdaten();
+		ids.push(...(await pl.alle_kurz()).filter((d) => d.created >= ab && (d.owner === null || konten.get(d.owner) === process.env.WER)).map((d) => d.id));
 	}
 	const aus: unknown[] = [];
 	const reihe = [...ids];

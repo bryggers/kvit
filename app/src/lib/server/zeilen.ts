@@ -2,10 +2,15 @@
 import { frist_marke, status_marke, tag_kurz, tage_bis, type Geld, type Marke, type Zeile } from '#lib/dokument';
 import type { Stueck } from '#lib/nachschub';
 import { tag_name, tag_schluessel } from '#lib/zeit';
-import { betrag_zeigen, zweite_zeile } from './ablage';
+import { filter_aus, zeit_name } from '#lib/ablage';
+import { gruppiert } from '#lib/seitenweise';
+import { absender_von } from '#lib/woher';
+import { absender_name, betrag_zeigen, gefunden, umgebung, zweite_zeile } from './ablage';
+import { filter_lesen } from './arten';
 import { bon_marken, einzuraeumen, type Bonmarke } from './bons';
 import type { Dokument } from './db/schema';
 import { andere_dran, erledigte, neue, offene, vorname, type Person } from './dokumente';
+import { betrag_hier } from './register';
 
 const kopf = (d: Dokument) => ({ id: d.id, name: d.absender ?? 'Ohne Absender', betrag: betrag_zeigen(d) });
 
@@ -44,7 +49,7 @@ export type Gruppe<Z extends Zeile = Zeile> = { name: string; zeilen: Z[] };
 /** Offenes nach Frist: Überfällig, Diese Woche, Später. */
 export async function offen_gruppen(liste: Dokument[], p: Person, heute = tag_schluessel(new Date())): Promise<Gruppe<OffenZeile>[]> {
 	const zeilen = await Promise.all(
-		liste.map(async (d) => ({ z: { ...zeile_offen(d, (await andere_dran(d, p))?.name ?? null, heute), aufgabe: d.aufgabe, geld: d.betrag === null ? null : { betrag: d.betrag, waehrung: d.waehrung } }, t: d.faellig ? tage_bis(heute, d.faellig) : null }))
+		liste.map(async (d) => ({ z: { ...zeile_offen(d, (await andere_dran(d, p))?.name ?? null, heute), aufgabe: d.aufgabe, geld: betrag_hier(d).geld }, t: d.faellig ? tage_bis(heute, d.faellig) : null }))
 	);
 	const gruppe = (name: string, passt: (t: number | null) => boolean) => ({ name, zeilen: zeilen.filter((x) => passt(x.t)).map((x) => x.z) });
 	return [
@@ -61,16 +66,28 @@ export async function neue_mit_bon(p: Person) {
 	return l.map((x) => ({ ...x, b: bons.get(x.d.id) }));
 }
 
-/** Die Liste neben dem Beleg, auf breiten Schirmen. Für die Ablage gibt es keine: Sie ist zu lang. */
-export async function nachbarn(von: string, p: Person): Promise<{ titel: string; gruppen: Gruppe[] } | null> {
-	if (von === '/offen') return { titel: 'Offen', gruppen: await offen_gruppen(await offene(p), p) };
-	if (von !== '/neu') return null;
-	const jetzt = new Date();
-	const gruppen: Gruppe[] = [];
-	for (const { d, von: wer, b } of await neue_mit_bon(p)) {
-		const name = tag_name(d.hinzugefuegtAm, jetzt);
-		if (gruppen.at(-1)?.name !== name) gruppen.push({ name, zeilen: [] });
-		gruppen.at(-1)!.zeilen.push(zeile_neu(d, wer, p, undefined, b));
+/** Die Liste neben dem Beleg, auf breiten Schirmen: die, aus der man kam. */
+export type Nachbarn = { titel: string; gruppen: Gruppe[] };
+export async function nachbarn(von: string, id: number, p: Person): Promise<Nachbarn | null> {
+	const [pfad, q] = [von.split('?')[0], new URLSearchParams(von.split('?')[1] ?? '')];
+	if (pfad === '/offen') return { titel: 'Offen', gruppen: await offen_gruppen(await offene(p), p) };
+	if (pfad === '/neu') {
+		const jetzt = new Date();
+		const gruppen: Gruppe[] = [];
+		for (const { d, von: wer, b } of await neue_mit_bon(p)) {
+			const name = tag_name(d.hinzugefuegtAm, jetzt);
+			if (gruppen.at(-1)?.name !== name) gruppen.push({ name, zeilen: [] });
+			gruppen.at(-1)!.zeilen.push(zeile_neu(d, wer, p, undefined, b));
+		}
+		return { titel: 'Neu', gruppen };
 	}
-	return { titel: 'Neu', gruppen };
+	const filter = filter_aus(q, filter_lesen);
+	if (pfad === '/suche') {
+		const t = await gefunden(p, q.get('q') ?? '', filter, id);
+		return { titel: 'Suche', gruppen: [{ name: 'Absender und Titel', zeilen: t.vorn }, { name: 'Im Text', zeilen: t.im_text }].filter((g) => g.zeilen.length) };
+	}
+	const wer = absender_von(pfad);
+	if (pfad !== '/ablage' && wer === null) return null;
+	const zeilen = await umgebung(p, filter, id, wer ?? undefined);
+	return { titel: wer === null ? 'Ablage' : ((await absender_name(p, wer)) ?? 'Ablage'), gruppen: gruppiert(zeilen).map((g) => ({ name: zeit_name(g.gruppe), zeilen: g.zeilen })) };
 }

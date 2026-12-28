@@ -461,6 +461,8 @@ a[href^='/'] img {
 	--gut: #1e6b34; /* 6.4:1 */
 	/* Textmarker, nur auf Papier. */
 	--marker: #ffe14d;
+	/* Säulen und Balken: der Akzent, im Dunkeln eine Stufe heller, damit er sich mit 4:1 abhebt. */
+	--diagramm: #4a42b0;
 	--rot-leise: #fde8e8;
 	--orange-leise: #fdf0e1;
 }
@@ -469,6 +471,7 @@ a[href^='/'] img {
 		--rot: #ff6b6b;
 		--orange: #ffab4d;
 		--gut: #6fd97e;
+		--diagramm: #7d75e0;
 		--rot-leise: #3a1517;
 		--orange-leise: #3a2810;
 	}
@@ -598,6 +601,20 @@ label.spuerbar.fleck {
 	overflow: hidden;
 	clip-path: inset(50%);
 	white-space: nowrap;
+}
+
+/* Was auf eine Wahl darüber folgt: die Liste zu den Filtern, die Zahlen zum Jahr. Kommt sie noch, wird das Alte blass, aber erst nach
+   einem Augenblick. Sonst flackerte es bei jedem Tipp. */
+.ergebnis {
+	flex: 1 0 auto;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.ergebnis[aria-busy='true'] {
+	opacity: 0.4;
+	transition: opacity 0.2s 0.35s;
 }
 
 /* Wo eine Ansage steht (lib/ansage.ts). Am Ende der Seite machte sie sie sonst einen Punkt länger. */
@@ -1244,6 +1261,9 @@ html.einstellungen-offen body {
 	html[data-richtung]:not(.einstellungen-offen) .navigation {
 		view-transition-name: leiste;
 	}
+	html[data-richtung]:not(.einstellungen-offen) .suchkreis {
+		view-transition-name: suchkreis;
+	}
 	html[data-richtung]:not(.einstellungen-offen) .rand-unten {
 		view-transition-name: leistenrand;
 	}
@@ -1265,6 +1285,7 @@ html.einstellungen-offen body {
 	}
 	/* So und nicht anders: Mit bewegter Gruppe wandert die Leiste in Safari weg, ohne das alte Bild darin verschwindet sie. */
 	::view-transition-group(leiste),
+	::view-transition-group(suchkreis),
 	::view-transition-group(leistenrand),
 	::view-transition-group(rand-fein),
 	::view-transition-group(rand-weich),
@@ -1277,7 +1298,8 @@ html.einstellungen-offen body {
 	   Und wer einen Namen trägt, zeigt Kindern nicht mehr, was hinter ihm liegt: Eine Unschärfe braucht deshalb
 	   ihren eigenen Namen. Lag sie im Rand, war der Text an der Leiste schon scharf, ehe sich etwas bewegte. */
 	@media (max-width: 767.98px), (max-height: 499.98px) {
-		::view-transition-group(leiste) {
+		::view-transition-group(leiste),
+		::view-transition-group(suchkreis) {
 			border-radius: 999px;
 			-webkit-backdrop-filter: blur(16px) saturate(170%);
 			backdrop-filter: blur(16px) saturate(170%);
@@ -1299,12 +1321,14 @@ html.einstellungen-offen body {
 	/* Hat nur eine der beiden Seiten einen Rahmen, blendet er samt seiner Unschärfe. Sonst stünde die bis zuletzt als Fleck auf der
 	   anderen. Unter den Einstellungen liegt er im Dunkeln und gehört zu ihrer Seite: Dort trägt er keinen Namen. */
 	html[data-rahmen-neu]::view-transition-group(leiste),
+	html[data-rahmen-neu]::view-transition-group(suchkreis),
 	html[data-rahmen-neu]::view-transition-group(leistenrand),
 	html[data-rahmen-neu]::view-transition-group(rand-fein),
 	html[data-rahmen-neu]::view-transition-group(rand-weich) {
 		animation: blende 0.38s both;
 	}
 	html:is(.einstellungen-offen, :not(:has(.navigation)))::view-transition-group(leiste),
+	html:is(.einstellungen-offen, :not(:has(.navigation)))::view-transition-group(suchkreis),
 	html:is(.einstellungen-offen, :not(:has(.navigation)))::view-transition-group(leistenrand),
 	html:is(.einstellungen-offen, :not(:has(.navigation)))::view-transition-group(rand-fein),
 	html:is(.einstellungen-offen, :not(:has(.navigation)))::view-transition-group(rand-weich) {
@@ -1615,6 +1639,7 @@ html.einstellungen-offen body {
    deshalb gewöhnliche Blöcke. Was nur eine Seite betrifft, steht bei ihr. */
 @media print {
 	.navigation,
+	.suchkreis,
 	.rand-unten,
 	main .leiste:has(> .leisten-grund),
 	.titelleiste {

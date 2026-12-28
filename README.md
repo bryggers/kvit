@@ -15,25 +15,25 @@ Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und d
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/neu-dunkel.png">
         <img src="docs/bilder/neu-hell.png" width="150" alt="Neu: Dokumente von heute und gestern, bei dreien ist etwas zu tun">
-      </picture><br><b>Neu</b>
+      </picture><br><sub><b>Neu</b></sub>
     </td>
     <td align="center" width="25%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/offen-dunkel.png">
         <img src="docs/bilder/offen-hell.png" width="150" alt="Offen nach Frist, an einer Rechnung ist Bo gerade dran">
-      </picture><br><b>Offen</b>
+      </picture><br><sub><b>Offen</b></sub>
     </td>
     <td align="center" width="25%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/beleg-dunkel.png">
         <img src="docs/bilder/beleg-hell.png" width="150" alt="Ein Beleg: Ausschnitt mit gelb markierten Stellen, darunter IBAN, Betrag und Zweck zum Kopieren">
-      </picture><br><b>Beleg</b>
+      </picture><br><sub><b>Beleg</b></sub>
     </td>
     <td align="center" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/ablage-dunkel.png">
-        <img src="docs/bilder/ablage-hell.png" width="150" alt="Ablage nach Monat mit Suche und Filter">
-      </picture><br><b>Ablage</b>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/ausgaben-dunkel.png">
+        <img src="docs/bilder/ausgaben-hell.png" width="150" alt="Ausgaben eines Jahres je Monat, darunter, was regelmäßig abgeht und seit wann es teurer ist">
+      </picture><br><sub><b>Ausgaben</b></sub>
     </td>
   </tr>
 </table>
@@ -63,6 +63,21 @@ Läuft daneben [Styr](https://github.com/sty-re/styr), die App für Einkaufslist
 
 Beim nächsten Bon aus dem Laden weiß Styr das alles noch. Wer mag, lässt Kvit Bekanntes dann gleich selbst einräumen. Blumen und Brötchen bleiben draußen: In den Vorrat kommt nur, was er schon führt oder was man selbst dazunimmt. Preise bekommt Styr nicht.<br clear="right">
 
+## Ist darauf noch Garantie?
+
+<picture>
+  <source media="(max-width: 1011px) and (prefers-color-scheme: dark)" srcset="docs/bilder/suche-schmal-dunkel.png" width="620">
+  <source media="(max-width: 1011px)" srcset="docs/bilder/suche-schmal-hell.png" width="620">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/suche-dunkel.png">
+  <img src="docs/bilder/suche-hell.png" width="250" align="right" alt="Die Suche nach „garantie“ findet drei Rechnungen und zeigt bei jeder die Stelle, an der es steht">
+</picture>
+
+1. Der Geschirrspüler streikt. Wann der gekauft wurde, weiß keiner mehr.
+2. Bo tippt „garantie“ in die Suche. Kvit findet das Wort auf drei Rechnungen und zeigt gleich, was dort steht: „Garantie 5 Jahre ab Kaufdatum“, vom 18. März 2024.
+3. Ein Tipp öffnet die Rechnung, die Stelle ist gelb. „Teilen“ schickt sie an den Kundendienst.
+
+Wortteile genügen, auch mehrere: „versich“, „38,20“ oder „becker 2024“. Gesucht wird in Absender, Titel, Betrag und Datum und im ganzen Text. Wer lieber blättert, grenzt die **Ablage** nach Absender, Art, Jahr und Thema ein. Dort liegt alles, was in Paperless ist, auch von vor Kvit.<br clear="right">
+
 ## Und sonst
 
 - Die erste Person bekommt jedes Dokument gemeldet, auch Abgebuchtes und Bezahltes. Alle weiteren nur, wenn etwas zu überweisen oder zu beantworten ist. Umstellen kann das jede Person selbst.
@@ -71,7 +86,9 @@ Beim nächsten Bon aus dem Laden weiß Styr das alles noch. Wer mag, lässt Kvit
 - Kommt dieselbe Rechnung per Mail und mit der Post, steht sie nur einmal unter **Offen**. Eine Mahnung ordnet Kvit der Rechnung zu, solange keine Gebühr dazukommt.
 - Hat ein Absender eine andere IBAN als früher, sagt Kvit das dazu.
 - Ist unklar, ob oder wie viel zu zahlen ist, heißt es „Bitte ansehen“. Unter **Offen** stellt man so einen Beleg selbst.
-- Absender, Art, Datum, Betrag und Frist kann man antippen und berichtigen. Kvit ändert sie auch in Paperless.
+- Unter **Ausgaben** steht, was auf den Rechnungen und Belegen eines Jahres zusammenkommt, was regelmäßig abgeht und seit wann es teurer ist. Der Beleg von PayPal und die Rechnung des Ladens zählen zusammen einmal. Ein Haushaltsbuch ist das nicht, es zählt nur, was in Paperless liegt.
+- Titel, Absender, Art, Datum, Betrag, Frist und Themen kann man antippen und berichtigen. Kvit ändert sie auch in Paperless.
+- Papier lässt sich gleich mit dem Handy fotografieren, Blatt für Blatt, und PDFs lassen sich hineinziehen. Eingelesen wird es in Paperless.
 - Wer zwanzig Briefe auf einmal scannt, bekommt eine einzige Mitteilung.
 - Gehört ein Dokument in Paperless einer Person, sieht es auch in Kvit nur sie. Lohnabrechnungen stehen nie mit Betrag da.
 - Auf breiten Schirmen, etwa am Mac, stehen Liste, Original und Überweisung nebeneinander.
@@ -92,7 +109,7 @@ Beim nächsten Bon aus dem Laden weiß Styr das alles noch. Wer mag, lässt Kvit
 
 Zum Lesen gehen Text, Titel und Absender an Anthropic. Ist Styr verbunden, geht von allem, was nach Kassenbon aussieht, auch das Bild hinaus, dazu die Namen der Lebensmittel aus Styr. Lohnabrechnungen bleiben im Haus, weitere Typen nennt man in `KI_OHNE`. Fehlt der Typ in Paperless, geht auch eine Lohnabrechnung hinaus.
 
-In Paperless füllt Kvit die Felder Betrag, Fällig am und Erledigt am, wenn nötig legt es sie an. Das Eingangs-Tag nimmt es weg, sobald alle abgehakt haben, die jedes Dokument gemeldet bekommen. Nach neunzig Tagen geschieht das von selbst, außer Kvit konnte es nicht lesen. Sonst ändert es dort nur, was man berichtigt.
+In Paperless füllt Kvit die Felder Betrag, Fällig am und Erledigt am, wenn nötig legt es sie an. Das Eingangs-Tag nimmt es weg, sobald alle abgehakt haben, die jedes Dokument gemeldet bekommen. Nach neunzig Tagen geschieht das von selbst, außer Kvit konnte es nicht lesen. Sonst ändert es dort nur, was man selbst berichtigt, hinzufügt oder wegwirft. Weggeworfenes liegt dort im Papierkorb.
 
 Eigene Dokumenttypen und Felder sind kein Problem: Kvit nimmt, was es in Paperless vorfindet, auch auf Englisch.
 

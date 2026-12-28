@@ -7,8 +7,10 @@ Seitenleiste. Rahmen, Blätter und Wischzeile kommen aus Vink.
 |---|---|
 | **Neu** | was man selbst noch nicht abgehakt hat, nach Tagen, neunzig Tage lang. Kreis rechts oder Wischen: gesehen, mit Rückgängig |
 | **Offen** | nach Frist: Überfällig, Diese Woche, Später. Daneben „Erledigt“ mit Name und Tag |
-| **Ablage** | alles aus Paperless nach Monat, mit Volltextsuche und höchstens fünf Knöpfen für die Art: bekannte Gruppen, dann die häufigsten eigenen Typen |
-| **Beleg** | Ausschnitt mit den gelben Stellen, was zu tun ist, Überweisung zum Kopieren, GiroCode, Angaben zum Berichtigen. Am Kassenbon, was in den Vorrat kommt. Ab 1100 px Liste, Original und Daten nebeneinander |
+| **Ablage** | alles aus Paperless nach Monat, einzugrenzen nach Absender, Art, Jahr und Thema. Darüber, was auf den Rechnungen darin zusammenkommt. „Auswählen“ für mehrere zugleich: Themen, teilen, Papierkorb |
+| **Ausgaben** | ein Jahr oder ein Monat, was regelmäßig abgeht und wohin das meiste ging |
+| **Suche** | jedes Wort, auch Wortteile, in Angaben und Text, mit der Stelle, an der es steht. Auf dem Papier ist sie dann gelb |
+| **Beleg** | Ausschnitt mit den gelben Stellen, was zu tun ist, Überweisung zum Kopieren, GiroCode, Angaben zum Berichtigen, auch bei Dokumenten von vor Kvit. Darunter „Mehr davon“: alles vom selben Absender und zum selben Thema. Am Kassenbon, was in den Vorrat kommt. Ab 1100 px Liste, Original und Daten nebeneinander, mit den Pfeiltasten durch die Liste |
 | **Einstellungen** | was man mitbekommt, Mitteilungen und Nachtruhe je Gerät, und wo Paperless steht. Antippen kann das nur, wer dort Superuser ist |
 
 **Anmelden** gibt es nur ohne OpenID Connect: Name und Passwort aus Paperless, danach das Feld für
@@ -29,6 +31,12 @@ Kopf jeder Datei:
 | `lib/zeile.ts`, `lib/wo_war.ts` | die angetippte Zeile bleibt grau, jeder Bereich merkt sich zehn Minuten, wo man war |
 | `lib/nachschub.svelte.ts`, `ListenEnde.svelte` | eine lange Liste kommt beim Rollen nach. Wer zurückkommt, findet sie so lang vor, wie sie war, und Frisches holt sie in einem Zug |
 | `lib/fahrt.ts` | der Ausschnitt fährt in die ganze Seite auf |
+| `lib/ablage.ts`, `Merkmale.svelte`, `WahlBlatt.svelte` | die Filter. Sie stehen in der Adresse, damit „zurück“ sie wiederfindet |
+| `lib/eingrenzen.svelte.ts` | eine Wahl gilt sofort und steht als Kapsel da, auch wenn die Liste noch kommt. Sonst rechnete der nächste Tipp mit den alten Filtern |
+| `lib/woher.ts` | wohin „‹ …“ führt und welcher Bereich leuchtet. Aus der Adresse gilt nur, was dort stehen darf |
+| `lib/auswahl.svelte.ts`, `Auswahlleiste.svelte` | mehrere Dokumente auswählen, auch solche, die noch nicht geladen sind |
+| `lib/hinzufuegen.svelte.ts`, `HinzufuegenBlatt.svelte` | Fotos verkleinern, Blatt für Blatt sammeln, Dateien am Mac hineinziehen |
+| `Saeulen.svelte` | Beträge je Monat oder Jahr. Tippen lässt sich die ganze Spalte |
 | `Formblatt.svelte`: `ruht`, `tippen` | „Sichern“ grau ohne Änderung, gleich mit Tastatur |
 | `lib/fokus.ts`, `lib/ansage.ts`, `lib/neues.svelte.ts`, `lib/vorlesen.ts` | VoiceOver: wohin der Fokus geht, wenn eine Zeile geht, was angesagt wird, eine Zeile als ein Satz |
 | `lib/auftrag.ts`, `lib/abhaken.ts` | was gerade zum Server unterwegs ist. Ein Haken gehört keiner Seite und kommt auch an, wenn man gleich weitergeht |
@@ -61,6 +69,8 @@ Was man dabei leicht wieder kaputtmacht:
 - **`invalidate` ohne Netz** ersetzt die ganze Seite durch die Fehlerseite, samt dem, was in einem Blatt getippt war. Deshalb
   immer über `lib/nachladen.ts`.
 - **Nach dem Warten** nichts mehr aus den Daten der Seite lesen: Sie gehören dann vielleicht schon zu einer anderen.
+- **Der nächste Tipp rechnet mit dem letzten,** nicht mit dem, was die Seite gerade zeigt: An einer trägen Leitung sind ihre Daten noch die
+  von davor. Das gilt für Filter, Jahre und die Pfeiltasten.
 - **Unter dem Finger** wechselt nichts die Bedeutung. Zeigt derselbe Knopf nach dem Laden etwas anderes, wie auf dem Beleg,
   gehört er in ein `{#key}`: Dann verfällt das Loslassen, statt den nächsten Beleg abzuhaken. Rücken Zeilen nach,
   zählt so lange und noch 200 ms danach kein Tipp auf sie, egal, wer das ausgelöst hat: Jede Liste mit Kreisen meldet
@@ -78,9 +88,27 @@ dem Papier, als Textmarker.
 
 ## Entscheidungen
 
+- **Vier Bereiche und daneben ein runder Knopf für die Suche,** wie in iOS. Ein zweiter Tipp darauf springt ins Feld. Am Mac geht es mit
+  den Tasten 1 bis 5 und `/`.
+- **Ein Filter bietet nur an, was etwas findet,** und sagt, wie viel. Ist 2026 gewählt, stehen bei den Absendern nur die mit Post aus
+  2026.
+- **Tags heißen in Kvit Themen.** Heißt einer wie ein Dokumenttyp, zeigt Kvit ihn nicht an, er sagt dann nichts Neues. In Paperless
+  bleibt er.
+- **Liegt je Monat wenig da, stehen die Dokumente unter ihrem Jahr.** Sonst wäre jede zweite Zeile eine Überschrift.
+- **„Ausgaben“ ist kein Haushaltsbuch.** Es zählt, was in der Ablage liegt, und der Satz unter der Summe sagt das jedes Mal. Die Zahl
+  über einer eingegrenzten Liste ist dieselbe, die dort steht.
+- **Eine Säule je Monat, alle in einer Farbe.** Einen Betrag trägt nur die gewählte, sonst die höchste.
+- **Beim Auswählen weicht die Leiste mit den Bereichen** der mit den Aktionen, wie in „Fotos“. „Alle“ meint auch, was noch nicht geladen
+  ist, höchstens zweihundert. Ein anderer Filter leert die Auswahl: Niemand soll wegwerfen, was er nicht sieht.
+- **Fotografierte Seiten gehen nie still verloren.** Das Blatt fragt, bevor es sie verwirft, und scheitert das Hochladen, geht es mit
+  allen Seiten wieder auf.
+- **Passt ein Dokument nach dem Berichtigen nicht mehr zum Filter,** bleibt es in der Liste daneben, solange man es ansieht.
+- **Die Liste neben dem Beleg rollt nicht,** solange die Zeile zu sehen ist.
+- **„Ausgaben“ beginnt mit dem jüngsten Jahr bis heute.** Ein Datum in der Zukunft ist meist verlesen.
 - **Der Kreis steht rechts**, links ist das Blatt. Er hakt ohne Rückfrage ab, dafür mit
   Rückgängig.
 - **Lohn und andere vertrauliche Typen stehen nie mit Betrag** in einer Zeile oder Mitteilung.
+  Unter „Angaben“ fehlt die Zeile dafür ganz: „keiner“ wäre falsch.
 - **Was die andere Person erledigt hat, bleibt unter „Neu“**, mit ihrem Namen, bis man es
   selbst abhakt oder die neunzig Tage um sind.
 - **Nach neunzig Tagen gilt etwas von selbst als gesehen.** Sonst sammelt sich über die Jahre alles, was

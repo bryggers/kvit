@@ -3,13 +3,14 @@
  *
  * Gelesen wird über die normale Schnittstelle (Fassung 10). Geändert wird
  * nur gezielt: ein Tag weg oder dazu, einzelne Zusatzfelder, einzelne
- * Angaben. So überschreibt Kvit nichts, was die KI von Paperless oder ein
- * Mensch im selben Moment ändert.
+ * Angaben. Alles andere bleibt, wie es die KI von Paperless oder ein Mensch
+ * dort gesetzt hat. Wo Paperless nur eine ganze Liste annimmt, liest Kvit sie
+ * unmittelbar davor (`allein`).
  *
  * Mit PAPERLESS_NUR_LESEN=an bleibt jede Änderung aus und steht nur im Log.
  */
 import { FELD_BETRAG, FELD_ERLEDIGT, FELD_FAELLIG, PAPERLESS_NUR_LESEN } from '$app/env/private';
-import { paperless_zugang, type Zugang } from './zugang';
+import { paperless_zugang, zugang_nummer, type Zugang } from './zugang';
 
 export class PaperlessFehler extends Error {
 	constructor(
@@ -68,18 +69,24 @@ async function ruf(pfad: string, init: RequestInit = {}, ms = 15_000, an?: Zugan
 	return antwort;
 }
 
+/** Startet Paperless gerade neu, bricht die Antwort manchmal mittendrin ab. Auch dann antwortet es nicht. */
+const abgebrochen = (f: unknown): never => {
+	throw new PaperlessFehler(`Paperless antwortet unvollständig: ${(f as Error).message}`, 0);
+};
+const lesen = <T>(r: Response): Promise<T> => r.json().catch(abgebrochen);
+
 async function holen<T>(pfad: string, suche: Suche = {}, an?: Zugang): Promise<T> {
 	const p = new URLSearchParams();
 	for (const [k, v] of Object.entries(suche)) if (v !== undefined && v !== '') p.set(k, String(v));
-	return (await ruf(`${pfad}${p.size ? `?${p}` : ''}`, {}, 15_000, an)).json() as Promise<T>;
+	return lesen<T>(await ruf(`${pfad}${p.size ? `?${p}` : ''}`, {}, 15_000, an));
 }
 
-async function senden(methode: 'POST' | 'PATCH', pfad: string, inhalt: unknown): Promise<unknown> {
+async function senden(methode: 'POST' | 'PATCH' | 'DELETE', pfad: string, inhalt?: unknown, an?: Zugang): Promise<unknown> {
 	if (PAPERLESS_NUR_LESEN) {
-		console.log(`[paperless] nur lesen, nicht geändert: ${methode} ${pfad} ${JSON.stringify(inhalt).slice(0, 160)}`);
+		console.log(`[paperless] nur lesen, nicht geändert: ${methode} ${pfad} ${JSON.stringify(inhalt ?? null).slice(0, 160)}`);
 		return null;
 	}
-	const r = await ruf(pfad, { method: methode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(inhalt) }, 30_000);
+	const r = await ruf(pfad, { method: methode, headers: { 'content-type': 'application/json' }, ...(inhalt === undefined ? {} : { body: JSON.stringify(inhalt) }) }, 30_000, an);
 	return r.json().catch(() => null);
 }
 
@@ -90,10 +97,10 @@ async function senden(methode: 'POST' | 'PATCH', pfad: string, inhalt: unknown):
 export type Stammdaten = {
 	absender: Map<number, string>;
 	arten: Map<number, string>;
-	/** Wie viele Dokumente ein Typ hat. */
-	arten_zahl: Map<number, number>;
 	/** ID des Eingangs-Tags, etwa „Inbox“. */
 	eingang: number | null;
+	/** Alle übrigen Tags. In Kvit heißen sie Themen. */
+	themen: Map<number, string>;
 	/** Zusatzfelder nach Namen, mit ihrer Art in Paperless (`monetary`, `date`, …). */
 	felder: Map<string, { id: number; art: string }>;
 	/** Konten in Paperless: ID → Benutzername. */
@@ -135,7 +142,7 @@ async function stammdaten_holen(): Promise<Stammdaten> {
 	type N = { id: number; name: string };
 	const [absender, arten, tags, felder, konten] = await Promise.all([
 		alle<N>('/api/correspondents/'),
-		alle<N & { document_count?: number }>('/api/document_types/'),
+		alle<N>('/api/document_types/'),
 		alle<N & { is_inbox_tag: boolean }>('/api/tags/'),
 		alle<N & { data_type: string }>('/api/custom_fields/'),
 		alle<PlKonto>('/api/users/')
@@ -143,8 +150,8 @@ async function stammdaten_holen(): Promise<Stammdaten> {
 	const daten: Stammdaten = {
 		absender: new Map(absender.map((x) => [x.id, x.name])),
 		arten: new Map(arten.map((x) => [x.id, x.name])),
-		arten_zahl: new Map(arten.map((x) => [x.id, x.document_count ?? 1])),
 		eingang: tags.find((t) => t.is_inbox_tag)?.id ?? null,
+		themen: new Map(tags.filter((t) => !t.is_inbox_tag).map((t) => [t.id, t.name])),
 		felder: new Map(felder.map((x) => [x.name, { id: x.id, art: x.data_type }])),
 		konten: new Map(konten.map((x) => [x.id, x.username])),
 		superuser: konten.filter((x) => x.is_superuser && x.is_active !== false).map((x) => x.username).sort()
@@ -189,11 +196,17 @@ export async function namen(d: Nummern) {
 	};
 }
 
-export async function absender_anlegen(name: string): Promise<number | null> {
-	const r = (await senden('POST', '/api/correspondents/', { name, owner: null })) as { id: number } | null;
-	await stammdaten(true);
-	return r?.id ?? null;
+/** `null` nur, wenn Kvit nichts ändern darf. */
+async function anlegen(pfad: string, name: string, wo: (s: Stammdaten) => Map<number, string>): Promise<number | null> {
+	const r = (await senden('POST', pfad, { name, owner: null })) as { id: number } | null;
+	const s = await stammdaten(true);
+	if (PAPERLESS_NUR_LESEN) return null;
+	// Brach nur die Antwort ab, gibt es ihn trotzdem. Ohne Nummer nähme die Änderung danach den bisherigen weg.
+	const id = r?.id ?? [...wo(s)].find(([, n]) => n === name)?.[0];
+	if (id === undefined) throw new PaperlessFehler(`Paperless antwortet unvollständig: „${pfad}“ ohne Nummer`, 0);
+	return id;
 }
+export const absender_anlegen = (name: string) => anlegen('/api/correspondents/', name, (s) => s.absender);
 
 /* ------------------------------------------------------------------ */
 /* Prüfen, ehe es gilt (einrichten.ts)                                 */
@@ -306,24 +319,62 @@ export async function vom_selben_absender(d: PlDokument, zahl = 15): Promise<PlD
 	return s.results.filter((x) => x.id !== d.id);
 }
 
-export type Ablageseite = { zahl: number; weiter: boolean; dokumente: PlDokument[] };
+/* ------------------------------------------------------------------ */
+/* Der ganze Bestand (register.ts, suche.ts)                           */
+/* ------------------------------------------------------------------ */
 
-/** Der Bestand, seitenweise. Mit `suche` die Volltextsuche von Paperless, die besten Treffer zuerst. `meins` sagt, ob ein Konto der Person gehört, die fragt. */
-export async function ablage(o: { seite: number; je?: number; suche?: string; art?: number[]; meins: (konto: string) => boolean }): Promise<Ablageseite> {
-	// Was jemand anderem gehört, bleibt draußen.
-	const fremde = [...(await stammdaten()).konten].filter(([, name]) => !o.meins(name)).map(([id]) => id);
-	const s = await holen<Seite<PlDokument>>('/api/documents/', {
-		page: o.seite,
-		page_size: o.je ?? 50,
-		fields: ANGABEN,
-		query: o.suche || undefined,
-		ordering: o.suche ? undefined : '-created',
-		document_type__id__in: o.art?.length ? o.art.join(',') : undefined,
-		owner__id__none: fremde.length ? fremde.join(',') : undefined
-	});
-	// Ein Konto, das es seit eben gibt, kennt Kvit oben noch nicht. Auch dessen Dokumente gehen niemand anderen etwas an.
-	const { konten } = await stammdaten();
-	return { zahl: s.count, weiter: !!s.next, dokumente: s.results.filter((d) => d.owner === null || (konten.has(d.owner) && o.meins(konten.get(d.owner)!))) };
+const KURZ = 'id,title,correspondent,document_type,created,modified,tags,owner,page_count,custom_fields';
+export type PlKurz = Omit<PlDokument, 'added' | 'original_file_name' | 'content'>;
+/** Ein Jahrzehnt Post auf einmal: Eine Seite davon kostet Paperless kaum mehr als eine mit fünfzig. */
+const KURZ_JE = 1000;
+
+/** Von jedem Dokument die Angaben, ohne Text. Nach der Nummer: Kommt unterwegs eins dazu, rutscht keins über den Rand einer Seite. */
+export async function alle_kurz(): Promise<PlKurz[]> {
+	const aus = new Map<number, PlKurz>();
+	for (let page = 1; ; page++) {
+		const s = await holen<Seite<PlKurz>>('/api/documents/', { ordering: 'id', page, page_size: KURZ_JE, fields: KURZ });
+		for (const d of s.results) aus.set(d.id, d);
+		if (!s.next || s.results.length === 0) return [...aus.values()];
+	}
+}
+
+/** Was sich zuletzt geändert hat, das Jüngste zuerst, und wie viele Dokumente es insgesamt sind. */
+export async function zuletzt_geaendert(zahl = 50): Promise<{ zahl: number; dokumente: PlKurz[] }> {
+	const s = await holen<Seite<PlKurz>>('/api/documents/', { ordering: '-modified', page_size: zahl, fields: KURZ });
+	return { zahl: s.count, dokumente: s.results };
+}
+
+/** Eins davon, nachdem Kvit es geändert hat. `null`, wenn es das nicht mehr gibt. */
+export async function eins_kurz(id: number): Promise<PlKurz | null> {
+	const s = await holen<Seite<PlKurz>>('/api/documents/', { id__in: id, page_size: 1, fields: KURZ });
+	return s.results[0] ?? null;
+}
+
+/**
+ * Die Nummern aller Dokumente, in deren Titel oder Text `wort` steht, auch
+ * mitten in einem längeren („schornstein“ im „Schornsteinfeger“).
+ *
+ * Fassung 9 der Schnittstelle nennt sie alle zusammen. Fassung 10 tut das
+ * nicht mehr, dort kommt jede in einer eigenen Zeile, und Paperless schreibt zu
+ * jeder auch noch die Fundstelle heraus: zehnmal so langsam, aber dasselbe.
+ */
+export async function mit_wort(wort: string): Promise<number[]> {
+	const kurz = await ruf(`/api/documents/?${new URLSearchParams({ text: wort, page_size: '1', fields: 'id' })}`, { headers: { accept: 'application/json; version=9' } }).then(
+		(r) => lesen<{ all?: number[] }>(r),
+		(f) => {
+			if (f instanceof PaperlessFehler && f.status === 406) return null;
+			throw f;
+		}
+	);
+	if (Array.isArray(kurz?.all)) return kurz.all;
+	return (await holen<Seite<{ id: number }>>('/api/documents/', { text: wort, page_size: 100_000, fields: 'id' })).results.map((d) => d.id);
+}
+
+/** Der Text dieser Dokumente, um darin die Fundstelle zu zeigen. */
+export async function texte(ids: number[]): Promise<Map<number, string>> {
+	if (ids.length === 0) return new Map();
+	const s = await holen<Seite<{ id: number; content?: string }>>('/api/documents/', { id__in: ids.join(','), page_size: ids.length, fields: 'id,content' });
+	return new Map(s.results.map((d) => [d.id, d.content ?? '']));
 }
 
 /* ------------------------------------------------------------------ */
@@ -335,7 +386,7 @@ type PlAufgabe = {
 	trigger_source: string;
 	status: string;
 	input_data?: { document_id?: number } | null;
-	result_data?: { document_id?: number } | null;
+	result_data?: { document_id?: number; duplicate_of?: number; duplicate_in_trash?: boolean } | null;
 	related_document_ids?: number[];
 };
 
@@ -356,10 +407,21 @@ export async function quellen(ab: Date): Promise<Map<number, 'mail' | 'scan'>> {
 
 /** Für welche Dokumente die KI von Paperless noch einen Titel sucht. */
 export async function ki_arbeitet_an(): Promise<Set<number>> {
-	const listen = await Promise.all(
-		['pending', 'started'].map((status) => alle<PlAufgabe>('/api/tasks/', { task_type: 'apply_ai_suggestions', status }))
-	);
-	return new Set(listen.flat().map(zu_dokument).filter((x) => x !== undefined));
+	const aufgaben = (status: string) => alle<PlAufgabe>('/api/tasks/', { task_type: 'apply_ai_suggestions', status });
+	// Nacheinander, das Wartende zuerst: Beginnt eine dazwischen, steht sie in beiden Listen. Zugleich gefragt, fehlte sie vielleicht in beiden.
+	const wartend = await aufgaben('pending');
+	return new Set([...wartend, ...(await aufgaben('started'))].map(zu_dokument).filter((x) => x !== undefined));
+}
+
+/** Was vor einer Sekunde noch nicht begonnen hatte, ist jetzt noch nicht fertig: So schnell ist keine KI. */
+const KI_MS = 1000;
+/** Schreibt die KI von Paperless vielleicht gleich in dieses Dokument? Für den Augenblick davor. Das erste Mal fragt es immer, bei vielen hintereinander gilt eine Antwort eine Sekunde. */
+export function ki_wache(): (id: number) => Promise<boolean> {
+	let zuletzt: { am: number; an: Promise<Set<number>> } | undefined;
+	return async (id) => {
+		if (!zuletzt || Date.now() - zuletzt.am >= KI_MS) zuletzt = { am: Date.now(), an: ki_arbeitet_an() };
+		return (await zuletzt.an).has(id);
+	};
 }
 
 /** Liest Paperless gerade noch etwas ein? Dann kommt vom Stapel im Scanner vielleicht noch mehr. */
@@ -380,7 +442,7 @@ export type Datei = { daten: Uint8Array; art: string };
 
 const datei = async (pfad: string): Promise<Datei> => {
 	const r = await ruf(pfad, { headers: { accept: '*/*' } }, 30_000);
-	return { daten: new Uint8Array(await r.arrayBuffer()), art: r.headers.get('content-type')?.split(';')[0] ?? 'application/octet-stream' };
+	return { daten: new Uint8Array(await r.arrayBuffer().catch(abgebrochen)), art: r.headers.get('content-type')?.split(';')[0] ?? 'application/octet-stream' };
 };
 
 /** Die durchsuchbare Fassung, wenn es eine gibt, sonst das Original. */
@@ -463,10 +525,116 @@ export async function felder_setzen(id: number, werte: Partial<Record<Feld, stri
 	await sammel('modify_custom_fields', [id], { add_custom_fields: dazu, remove_custom_fields: weg });
 }
 
-/** Titel, Absender, Art oder Datum berichtigen. */
+/** Titel, Absender, Art, Datum oder Besitzer berichtigen. */
 export async function berichtigen(
 	id: number,
-	werte: { title?: string; correspondent?: number | null; document_type?: number | null; created?: string }
+	werte: { title?: string; correspondent?: number | null; document_type?: number | null; created?: string; owner?: number | null }
 ): Promise<void> {
 	await senden('PATCH', `/api/documents/${id}/`, werte);
 }
+
+const nacheinander = new Map<number, Promise<unknown>>();
+/** Wer erst liest und dann die ganze Liste schickt, ist an einem Dokument immer allein (bearbeiten.ts). Sonst ginge verloren, was jemand anders dazwischen dazutat. */
+export function allein<T>(id: number, tun: () => Promise<T>): Promise<T> {
+	const p = (nacheinander.get(id) ?? Promise.resolve()).then(tun, tun);
+	nacheinander.set(id, p);
+	const fertig = () => void (nacheinander.get(id) === p && nacheinander.delete(id));
+	p.then(fertig, fertig);
+	return p;
+}
+/** Läuft gerade so eine Änderung? */
+export const wird_geaendert = (id: number): boolean => nacheinander.has(id);
+
+/**
+ * Einzelne Themen dazu oder weg. Paperless nimmt dafür nur die ganze Liste an,
+ * die übrigen Tags liest Kvit deshalb unmittelbar davor frisch, auch den
+ * Posteingang. Nur der Weg für viele auf einmal (`bulk_edit`) ändert einzelne,
+ * aber er wartet dort hinter der KI, und so lange stünde hier noch das Alte.
+ * Solange die KI an dem Dokument arbeitet, lässt Kvit es in Ruhe (bearbeiten.ts).
+ *
+ * `im_eingang`: Was Kvit zuletzt am Posteingang geändert hat, steht dort vielleicht
+ * noch in der Warteschlange. Die Liste von eben trüge sonst zurück, was gerade
+ * jemand abgehakt hat.
+ */
+export async function themen_aendern(id: number, dazu: number[], weg: number[], im_eingang: () => boolean | undefined): Promise<void> {
+	const { eingang } = await stammdaten();
+	const d = await eins_kurz(id);
+	if (!d) throw new PaperlessFehler('Dieses Dokument gibt es nicht mehr.', 404);
+	const wie_gewollt = (tags: number[]) => {
+		const drin = im_eingang();
+		if (eingang === null || drin === undefined || drin === tags.includes(eingang)) return tags;
+		return drin ? [...tags, eingang] : tags.filter((t) => t !== eingang);
+	};
+	const tags = wie_gewollt([...new Set([...d.tags, ...dazu])].filter((t) => !weg.includes(t)));
+	if (tags.length === d.tags.length && tags.every((t) => d.tags.includes(t))) return;
+	await senden('PATCH', `/api/documents/${id}/`, { tags });
+	// Hakte es jemand genau in diesem Augenblick ab, gilt das und nicht die Liste, die schon unterwegs war.
+	if (wie_gewollt(tags) !== tags) await eingang_setzen([id], im_eingang()!);
+}
+
+/**
+ * Den Betrag eines Dokuments, das Kvit nicht selbst führt, gleich und nicht erst
+ * hinter der Warteschlange von Paperless (`felder_setzen`). Die übrigen
+ * Zusatzfelder liest Kvit dafür unmittelbar davor frisch. `null` nimmt ihn weg.
+ */
+export async function betrag_setzen(id: number, wert: string | null): Promise<void> {
+	const feld = await feld_id('betrag');
+	if (feld === null) return;
+	const d = await eins_kurz(id);
+	if (!d) throw new PaperlessFehler('Dieses Dokument gibt es nicht mehr.', 404);
+	const andere = d.custom_fields.filter((f) => f.field !== feld);
+	await senden('PATCH', `/api/documents/${id}/`, { custom_fields: wert === null ? andere : [...andere, { field: feld, value: wert }] });
+}
+/** Ob es dort eins gibt oder Kvit es anlegen kann. Nicht, wenn es abgeschaltet ist oder der Name schon für etwas anderes steht. */
+export const hat_betragsfeld = async (): Promise<boolean> => (await feld_id('betrag')) !== null;
+
+export const thema_anlegen = (name: string) => anlegen('/api/tags/', name, (s) => s.themen);
+
+/** In den Papierkorb von Paperless. Dort liegt es noch dreißig Tage, wenn dort nichts anderes eingestellt ist. */
+export const in_den_papierkorb = (id: number, an: Zugang) => senden('DELETE', `/api/documents/${id}/`, undefined, an);
+
+/* ------------------------------------------------------------------ */
+/* Hinzufügen                                                          */
+/* ------------------------------------------------------------------ */
+
+/** Gibt Paperless eine Datei zum Einlesen. Liefert die Nummer der Aufgabe, `null`, wenn Kvit nur lesen darf. */
+export async function hochladen(name: string, daten: Uint8Array, art: string): Promise<string | null> {
+	if (PAPERLESS_NUR_LESEN) {
+		console.log(`[paperless] nur lesen, nicht hochgeladen: ${daten.byteLength} Bytes`);
+		return null;
+	}
+	const form = new FormData();
+	form.set('document', new Blob([daten as BlobPart], { type: art }), name);
+	return lesen<string>(await ruf('/api/documents/post_document/', { method: 'POST', body: form }, 60_000));
+}
+
+/** `anders`: Paperless ist fertig, aber nicht mit einem Dokument daraus, etwa weil es einen Stapel an Trennblättern aufteilt. */
+export type Aufgabe = { stand: 'laeuft' | 'gescheitert' | 'anders' } | { stand: 'fertig'; dokument: number } | { stand: 'doppelt'; dokument: number; im_papierkorb: boolean };
+
+/** Was aus einer Datei wurde. Kennt Paperless die Aufgabe nicht, hat sie noch niemand angefangen. */
+export async function aufgabe(nummer: string): Promise<Aufgabe> {
+	const [a] = (await holen<Seite<PlAufgabe & { task_id: string }>>('/api/tasks/', { task_id: nummer, page_size: 1 })).results;
+	if (!a || a.task_id !== nummer || !['success', 'failure', 'revoked'].includes(a.status)) return { stand: 'laeuft' };
+	if (a.result_data?.duplicate_of) return { stand: 'doppelt', dokument: a.result_data.duplicate_of, im_papierkorb: a.result_data.duplicate_in_trash === true };
+	if (a.status !== 'success') return { stand: 'gescheitert' };
+	const dokument = zu_dokument(a);
+	return dokument ? { stand: 'fertig', dokument } : { stand: 'anders' };
+}
+
+/** `darf`: ob es dort dieses Recht hat, etwa `delete_document`. */
+export type EigenesKonto = { id: number; darf: (recht: string) => boolean };
+let eigenes: { nummer: number; am: number; konto: EigenesKonto } | undefined;
+/** Rechte kann jemand dort ändern, während Kvit läuft. */
+const EIGENES_MS = 60_000;
+/** Das Konto in Paperless, dessen Token Kvit benutzt. Soll Kvit nur lesen, darf es auch nur das. */
+export async function eigenes_konto(): Promise<EigenesKonto> {
+	const nummer = zugang_nummer();
+	if (eigenes?.nummer !== nummer || Date.now() - eigenes.am >= EIGENES_MS) {
+		const { user, permissions } = await holen<{ user: { id: number; is_superuser?: boolean }; permissions: string[] }>('/api/ui_settings/');
+		const rechte = new Set(permissions);
+		eigenes = { nummer, am: Date.now(), konto: { id: user.id, darf: (r) => (user.is_superuser === true || rechte.has(r)) && !(PAPERLESS_NUR_LESEN && !r.startsWith('view_')) } };
+	}
+	return eigenes.konto;
+}
+/** Für die Tests: Das nächste Mal neu fragen. */
+export const eigenes_vergessen = () => void (eigenes = undefined);

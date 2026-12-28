@@ -1,50 +1,35 @@
 /** Kvit in fremden Haushalten: andere Dokumenttypen, andere Zusatzfelder, eine andere Fassung von Paperless. */
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { ablage_knoepfe, ablage_seite } from '#lib/server/ablage';
-import { arten_zu, filter_lesen, geht_an_ki, ist_rechnung, knoepfe, vertraulich } from '#lib/server/arten';
+import { OHNE_FILTER } from '#lib/ablage';
+import { liste_laden } from '#lib/server/ablage';
+import { arten_zu, filter_lesen, geht_an_ki, ist_rechnung, vertraulich } from '#lib/server/arten';
 import * as dok from '#lib/server/dokumente';
 import { lesen } from '#lib/server/lesen';
 import { mitteilung_neu, neue_melden } from '#lib/server/melden';
 import * as pl from '#lib/server/paperless';
 import { load as ablage_laden } from '../src/routes/ablage/+page.server';
 import { LEER, IBANS, type Welt } from '../werkzeuge/probewelt/welt';
-import { an, fangen, gegenstelle, leeren, person, welt_an, welt_aus } from './hilfe';
+import { an, fangen, gegenstelle, leeren, person, welt_an, welt_aus, register_neu } from './hilfe';
 import { probewelt_unter, umgebung_setzen } from './umgebung';
 
-/** Typen mit Anzahl, wie Paperless sie nennt. */
-const typen = (o: Record<string, number>) => {
-	const l = Object.entries(o);
-	return { arten: new Map(l.map(([n], i) => [i + 1, n])), arten_zahl: new Map(l.map(([, z], i) => [i + 1, z])) };
-};
-const namen = (o: Record<string, number>) => knoepfe(typen(o)).map((k) => k.name);
+const alle_zeilen = async (p: dok.Person) => (register_neu(), (await liste_laden(p, OHNE_FILTER)).zeilen);
+/** Typen, wie Paperless sie nennt. */
+const typen = (...namen: string[]) => ({ arten: new Map(namen.map((n, i) => [i + 1, n])) });
 
 afterEach(() => umgebung_setzen());
 
-describe('Knöpfe der Ablage', () => {
-	test('gängige deutsche Typen ergeben die fünf Gruppen, und was sonst da ist, drängt sich nicht dazwischen', () => {
-		expect(namen({ Angebot: 11, Anleitung: 80, Bauunterlage: 11, Beleg: 600, Bescheid: 14, Brief: 40, Formular: 43, Lohnabrechnung: 170, Rechnung: 700, Versicherungsunterlage: 8, Vertrag: 9, Zeugnis: 0 })).toEqual(['Rechnungen', 'Belege', 'Briefe', 'Verträge', 'Lohn']);
-	});
+describe('Welcher Typ was ist', () => {
 	test('Mehrzahl, Englisch und Großschreibung sind dasselbe', () => {
-		expect(namen({ INVOICES: 3, receipt: 2, Letter: 1, 'Contract ': 1, Payslip: 9 })).toEqual(['Rechnungen', 'Belege', 'Briefe', 'Verträge', 'Lohn']);
-	});
-	test('wo Platz ist, stehen die häufigsten eigenen Typen, leere nie', () => {
-		expect(knoepfe(typen({ Kontoauszug: 30, Rechnung: 5, Zeugnis: 0, Medizin: 12, Auto: 12, Garantie: 1, Schule: 2 })).slice(0, 5)).toEqual([
-			{ wert: 'rechnungen', name: 'Rechnungen' },
-			{ wert: 'typ-1', name: 'Kontoauszug' },
-			{ wert: 'typ-5', name: 'Auto' },
-			{ wert: 'typ-4', name: 'Medizin' },
-			{ wert: 'typ-7', name: 'Schule' }
-		]);
-		expect(namen({})).toEqual([]);
+		const s = typen('INVOICES', 'receipt', 'Letter', 'Contract ', 'Payslip', 'Zeugnis');
+		expect(['rechnungen', 'belege', 'briefe', 'vertraege', 'lohn'].map((g) => arten_zu(g, s))).toEqual([[1], [2], [3], [4], [5]]);
 	});
 	test('nur ganze Namen zählen: Eine Rechnungsadresse ist keine Rechnung', () => {
-		expect(namen({ Rechnungsadresse: 4, 'Brief vom Amt': 3 })).toEqual(['Rechnungsadresse', 'Brief vom Amt']);
 		expect([ist_rechnung('Rechnung'), ist_rechnung('Mahnung'), ist_rechnung('Rechnungsadresse'), ist_rechnung(null)]).toEqual([true, true, false, false]);
 	});
 	test('aus der Adresse kommt nur, was es geben kann', () => {
 		expect(['rechnungen', 'typ-12', 'typ-', 'typ-x', 'constructor', '__proto__', 'typ-1,2', '', null].map(filter_lesen)).toEqual(['rechnungen', 'typ-12', null, null, null, null, null, null, null]);
-		const s = typen({ Rechnung: 1, Invoice: 1, Auto: 1 });
-		expect([arten_zu('rechnungen', s), arten_zu('typ-3', s), arten_zu('typ-9', s), arten_zu('lohn', s)]).toEqual([[1, 2], [3], [], []]);
+		const s = typen('Rechnung', 'Invoice', 'Auto');
+		expect([arten_zu('rechnungen', s), arten_zu('typ-3', s), arten_zu('typ-9', s), arten_zu('lohn', s)]).toEqual([[1, 2], [3], [9], []]);
 	});
 });
 
@@ -96,9 +81,9 @@ describe('in einem fremden Paperless', () => {
 		w.ablegen({ absender: 'Sparkasse', art: 'Kontoauszug', title: 'Auszug 12', content: 'Kontoauszug' });
 		w.ablegen({ absender: 'Sparkasse', art: 'Kontoauszug', title: 'Auszug 11', content: 'Kontoauszug' });
 		await pl.stammdaten(true);
-		const laden = async (art: string) => (await fangen(() => ablage_laden({ locals: { benutzer: anna }, url: new URL(`https://kvit.test/ablage?art=${art}`), depends: () => {} } as never))).wert as { auswahl: unknown; filter: string | null; zahl: number };
-		expect(await laden('')).toMatchObject({ auswahl: [{ wert: 'rechnungen', name: 'Rechnungen' }, { wert: 'typ-23', name: 'Kontoauszug' }], filter: null, zahl: 3 });
-		expect(await laden('typ-23')).toMatchObject({ filter: 'typ-23', zahl: 2 });
+		const laden = async (art: string) => (await fangen(() => ablage_laden({ locals: { benutzer: anna }, url: new URL(`https://kvit.test/ablage?art=${art}`), depends: () => {} } as never))).wert as { auswahl: { art: unknown }; filter: { art: string | null }; gewaehlt: object; zahl: number };
+		expect(await laden('')).toMatchObject({ auswahl: { art: [{ wert: 'typ-23', name: 'Kontoauszug', zahl: 2 }, { wert: 'typ-21', name: 'Invoice', zahl: 1 }] }, filter: { art: null }, zahl: 3 });
+		expect(await laden('typ-23')).toMatchObject({ filter: { art: 'typ-23' }, gewaehlt: { art: 'Kontoauszug' }, zahl: 2 });
 		expect(await laden('rechnungen')).toMatchObject({ zahl: 1 });
 		expect(await laden('belege')).toMatchObject({ zahl: 0 });
 	});
@@ -109,7 +94,7 @@ describe('in einem fremden Paperless', () => {
 		await neue_melden();
 		expect(w.ki_anfragen).toBe(0);
 		expect(an('anna').map((p) => p.titel)).toEqual(['Muster AG']);
-		expect((await ablage_seite(anna, { seite: 1, suche: '', filter: null })).zeilen[0].betrag).toBeNull();
+		expect((await alle_zeilen(anna))[0].betrag).toBeNull();
 		expect(mitteilung_neu({ ...(await dok.eines(g.id, anna))!, betrag: 2100 }).titel).toBe('Muster AG');
 	});
 
@@ -134,7 +119,7 @@ describe('in einem fremden Paperless', () => {
 		expect(w.felder.filter((f) => f.name === 'Betrag')).toHaveLength(1);
 		// Und liest auch nichts daraus, was dort jemand für etwas anderes einträgt.
 		d.custom_fields.push({ field: 5, value: 'EUR9.99' });
-		expect((await ablage_seite(anna, { seite: 1, suche: '', filter: null })).zeilen[0].betrag).toBeNull();
+		expect((await alle_zeilen(anna))[0].betrag?.replace(/\s/g, ' ')).toBe('53,13 €');
 	});
 
 	test('ohne KI heißt eine Rechnung „bitte ansehen“, auch wenn sie Invoice heißt', async () => {
@@ -155,7 +140,7 @@ describe('in einem fremden Paperless', () => {
 		const zeile = async (title: string, art = 'Gehaltsabrechnung') => {
 			const d = w.ablegen({ absender: 'Muster AG', art, title, content: 'x' });
 			await pl.stammdaten(true);
-			return (await ablage_seite(anna, { seite: 1, suche: '', filter: null })).zeilen.find((z) => z.id === d.id)!.unter;
+			return (await alle_zeilen(anna)).find((z) => z.id === d.id)!.unter;
 		};
 		expect(await zeile('Entgeltabrechnung Dezember 2.540,18 €')).toBe('Entgeltabrechnung Dezember');
 		expect(await zeile('Muster AG: Auszahlung EUR 2540,18 für 12/2026')).toBe('Auszahlung für 12/2026');
@@ -165,14 +150,16 @@ describe('in einem fremden Paperless', () => {
 		expect(await zeile('Kabel 12,40 € für Garage', 'Invoice')).toBe('Kabel 12,40 € für Garage');
 	});
 
-	test('einen eigenen Typ sieht als Knopf nur, wer etwas davon sieht', async () => {
+	test('einen eigenen Typ nennt die Auswahl nur, wer etwas davon sieht, und die Adresse verrät ihn auch nicht', async () => {
 		const bo = await person('bo');
 		w.arten.push({ id: 31, name: 'Scheidung' });
-		w.ablegen({ art: 'Scheidung', title: 'Schriftsatz', content: 'x', owner: 3 });
+		w.ablegen({ art: 'Scheidung', absender: 'Kanzlei Roth', title: 'Schriftsatz', content: 'x', owner: 3 });
 		w.ablegen({ art: 'Kontoauszug', title: 'Auszug', content: 'x' });
 		await pl.stammdaten(true);
-		expect((await ablage_knoepfe(anna)).map((k) => k.name).sort()).toEqual(['Kontoauszug', 'Scheidung']);
-		expect((await ablage_knoepfe(bo)).map((k) => k.name)).toEqual(['Kontoauszug']);
+		register_neu();
+		const namen = async (p: dok.Person) => (await liste_laden(p, OHNE_FILTER)).auswahl.art.map((k) => k.name).sort();
+		expect([await namen(anna), await namen(bo)]).toEqual([['Kontoauszug', 'Scheidung'], ['Kontoauszug']]);
+		expect(await liste_laden(bo, { ...OHNE_FILTER, art: 'typ-31', absender: 1 })).toMatchObject({ zahl: 0, gewaehlt: { art: 'Nichts davon', absender: 'Nichts davon' } });
 	});
 
 	test('ein zu altes Paperless sagt, was fehlt', async () => {

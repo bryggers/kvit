@@ -1,4 +1,5 @@
 /** Die Wege, wie der Browser sie aufruft: Seiten, Aktionen und Dateien, auch mit falschen Eingaben und ohne Paperless. */
+import { register_nachziehen } from '#lib/server/register';
 import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db';
@@ -22,7 +23,7 @@ import { load as offen_laden, actions as offen } from '../src/routes/offen/+page
 import { POST as push_anmelden } from '../src/routes/push/anmelden/+server';
 import { POST as push_einstellen } from '../src/routes/push/einstellen/+server';
 import { IBANS, LEER, type Welt } from '../werkzeuge/probewelt/welt';
-import { fangen, leeren, person, postfach, welt_an, welt_aus } from './hilfe';
+import { fangen, leeren, person, postfach, welt_an, welt_aus, register_neu } from './hilfe';
 
 let w: Welt;
 let anna: dok.Person;
@@ -74,13 +75,17 @@ describe('Der Beleg', () => {
 	test('steht auch da, wenn Paperless gerade nicht antwortet', async () => {
 		const d = rechnung();
 		await alles();
+		await register_nachziehen();
 		w.gestoert = true;
 		expect((await laden(d.id)).wert).toMatchObject({ ueberweisung: { iban: IBANS.feger } });
-		// Von vor Kvit weiß nur Paperless etwas: Das sagt die Seite auch.
+		// Einer von vor Kvit steht im Register.
+		expect((await laden(1)).wert).toMatchObject({ fuehrt: false, offen: null });
+		// Nur wenn Kvit gerade erst startet, weiß es davon noch nichts. Das sagt die Seite auch.
+		register_neu();
 		expect((await laden(1)).wurf).toMatchObject({ status: 502, body: { message: 'Paperless antwortet gerade nicht.' } });
 	});
 
-	test('lädt bei Live-Meldungen nur neu, wenn Kvit ihn führt: Sonst wiche er der Fehlerseite, sobald Paperless ausfällt', async () => {
+	test('lädt bei jeder Live-Meldung neu, auch einer von vor Kvit: Er lässt sich hier ändern', async () => {
 		const d = rechnung();
 		await alles();
 		const haengt_an = async (id: number) => {
@@ -88,8 +93,7 @@ describe('Der Beleg', () => {
 			await beleg_laden(ereignis({ params: { id: String(id) }, depends: (x: string) => void an.push(x) }));
 			return an;
 		};
-		expect(await haengt_an(d.id)).toEqual(['app:dokumente']);
-		expect(await haengt_an(1)).toEqual([]);
+		expect([await haengt_an(d.id), await haengt_an(1)]).toEqual([['app:dokumente'], ['app:dokumente']]);
 	});
 
 	test('gibt es nicht oder gehört jemand anderem: beides 404', async () => {
@@ -103,6 +107,7 @@ describe('Der Beleg', () => {
 
 	test('zwei Absender gleichen Namens stehen einmal zur Auswahl', async () => {
 		w.absender.push({ id: 50, name: 'Doppelt' }, { id: 51, name: 'Doppelt' });
+		for (const correspondent of [50, 51]) w.ablegen({ title: 'x', content: 'x', tags: [], correspondent });
 		const d = rechnung();
 		await stammdaten(true);
 		await alles();
@@ -295,6 +300,7 @@ describe('Listen', () => {
 		w.ablegen({ title: 'Attest (120,00 €)', art: 'Rechnung', content: 'privat', tags: [], owner: 9 });
 		w.ablegen({ title: 'Für alle', content: 'x', tags: [] });
 		const laden = (p: dok.Person) => ablage_laden(ereignis({ locals: { benutzer: p }, url: new URL('https://kvit.test/ablage') })) as Promise<any>;
+		register_neu();
 		const texte = async (p: dok.Person) => JSON.stringify((await laden(p)).zeilen);
 		expect(await texte(anna)).toContain('Für alle');
 		expect(await texte(anna)).not.toContain('Attest');
@@ -305,10 +311,13 @@ describe('Listen', () => {
 
 	test('Ablage: unbekannter Filter ist kein Filter, und ohne Paperless steht da, warum', async () => {
 		const laden = (q: string) => ablage_laden(ereignis({ url: new URL(`https://kvit.test/ablage?${q}`) })) as Promise<any>;
-		for (const art of ['toString', '__proto__', 'constructor', 'x']) expect(await laden(`art=${art}`), art).toMatchObject({ filter: null, fehler: null, zahl: 1 });
-		expect(await laden('art=rechnungen')).toMatchObject({ filter: 'rechnungen', zahl: 0 });
+		const ohne = { absender: null, art: null, zeit: null, thema: null };
+		for (const q of ['art=toString', 'art=__proto__', 'art=constructor', 'art=x', 'absender=-1', 'thema=1e3', 'zeit=2026-13', 'zeit=26']) expect(await laden(q), q).toMatchObject({ filter: ohne, fehler: null, zahl: 1 });
+		expect(await laden('art=rechnungen')).toMatchObject({ filter: { ...ohne, art: 'rechnungen' }, gewaehlt: { art: 'Rechnungen' }, zahl: 0 });
 		w.gestoert = true;
-		expect(await laden('')).toMatchObject({ zeilen: [], fehler: 'Paperless antwortet gerade nicht.' });
+		expect(await laden('')).toMatchObject({ fehler: null, zahl: 1 });
+		register_neu();
+		expect(await laden('zeit=2026')).toMatchObject({ zeilen: [], filter: { ...ohne, zeit: '2026' }, auswahl: null, fehler: 'Paperless antwortet gerade nicht.' });
 		expect(await status(() => mehr(ereignis({ url: new URL('https://kvit.test/ablage/mehr?seite=2') })))).toBe(502);
 	});
 });

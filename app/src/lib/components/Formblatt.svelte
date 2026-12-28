@@ -29,6 +29,7 @@
 		breit = false,
 		klein = false,
 		fragt = false,
+		verwerfen = 'Änderungen verwerfen',
 		fragt_selbst = false,
 		ruht = false,
 		tippen = false,
@@ -48,8 +49,10 @@
 		 * sie braucht.
 		 */
 		klein?: boolean;
-		/** Steht etwas Ungesichertes da, fragt das Blatt nach, bevor es schließt. */
-		fragt?: boolean;
+		/** Steht etwas Ungesichertes da, fragt das Blatt nach, bevor es schließt. `immer`: Es liegt etwas darin, das in keinem Feld steht, etwa Fotos. */
+		fragt?: boolean | 'immer';
+		/** Was dann weg wäre. */
+		verwerfen?: string;
 		/** Der Inhalt fragt gerade selbst nach, `onschliessen` ließe das Blatt also offen. Gezogen gibt es dann nur zäh nach, statt erst hinaus- und wieder hereinzufahren. */
 		fragt_selbst?: boolean;
 		/**
@@ -155,6 +158,7 @@
 		if (fragt) untrack(() => (beruehrt = geaendert = false));
 	});
 
+	const muss_fragen = () => fragt === 'immer' || (fragt && ungesichert());
 	let frage = $state(false);
 	let danach: () => void = () => {};
 	/**
@@ -165,7 +169,7 @@
 	export function weg(statt?: unknown) {
 		if (!offen) return;
 		danach = typeof statt === 'function' ? (statt as () => void) : onschliessen;
-		if (fragt && ungesichert()) frage = true;
+		if (muss_fragen()) frage = true;
 		else danach();
 	}
 
@@ -313,7 +317,7 @@
 			platz: () => Math.min(90, Math.max(24, blatt!.getBoundingClientRect().top - auftritt().lauf.lage)),
 			weit: () => auftritt().aus(),
 			// Ein Schnipp im Inhalt wirft zu leicht weg, was jemand gerade getippt hat. Am Kopf ist es Absicht.
-			zaeh: (am_kopf) => (fragt_selbst || (fragt && ungesichert()) ? 'gefragt' : !am_kopf && ungesichert()),
+			zaeh: (am_kopf) => (fragt_selbst || muss_fragen() ? 'gefragt' : !am_kopf && ungesichert()),
 			offen: () => offen,
 			hinausziehen: (tempo) => void hinausziehen(tempo),
 			zurueck,
@@ -380,7 +384,7 @@
 		abbrechen_text="Weiter bearbeiten"
 		aktionen={[
 			{
-				text: 'Änderungen verwerfen',
+				text: verwerfen,
 				zerstoerend: true,
 				tun: () => {
 					frage = false;

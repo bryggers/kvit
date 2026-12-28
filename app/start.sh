@@ -60,6 +60,10 @@ if [ -n "${VAPID_PUBLIC_KEY:-}" ] && [ -z "${VAPID_SUBJECT:-}" ]; then
 	export VAPID_SUBJECT
 fi
 
+# Fotos und PDFs, die jemand in die Ablage gibt. Ohne Angabe nähme der Server
+# nur ein halbes Megabyte an.
+export BODY_SIZE_LIMIT="${BODY_SIZE_LIMIT:-64M}"
+
 echo "Kvit: Migrationen einspielen …"
 node --experimental-strip-types src/lib/server/db/migrate.ts
 echo "Kvit: Server startet auf Port ${PORT:-3000}."

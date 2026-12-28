@@ -1,26 +1,23 @@
 /** Darf diese Person das Dokument sehen? Für die Wege, die Bilder und Dateien ausliefern. */
-import { error } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
+import type { Filter } from '#lib/ablage';
+import type { Liste } from './ablage';
 import { db } from './db';
 import { dokument } from './db/schema';
 import { darf_sehen, type Wer } from './dokumente';
+import { EingabeFehler } from './fehler';
 import { mehrere, namen, PaperlessFehler } from './paperless';
+import { besitzer_im_register } from './register';
 
-/** Was Kvit nicht selbst führt, weiß Paperless. Zehn Minuten gemerkt, sonst fragte jede Miniatur einzeln nach. */
-const gemerkt = new Map<number, { besitzer: string | null; am: number }>();
-const MERKZEIT_MS = 10 * 60_000;
-
+/** Was Kvit nicht selbst führt, steht im Register, auch wenn Paperless gerade nicht antwortet. Nur was eben erst dazukam, weiß bisher allein Paperless. */
 async function besitzer_von(id: number): Promise<string | null | undefined> {
 	const [d] = await db.select({ besitzer: dokument.besitzer }).from(dokument).where(eq(dokument.id, id));
 	if (d) return d.besitzer;
-	const da = gemerkt.get(id);
-	if (da && Date.now() - da.am < MERKZEIT_MS) return da.besitzer;
+	const da = await besitzer_im_register(id);
+	if (da !== undefined) return da;
 	const [p] = await mehrere([id]);
-	if (!p) return undefined;
-	const { besitzer } = await namen(p);
-	if (gemerkt.size > 5000) gemerkt.clear();
-	gemerkt.set(id, { besitzer, am: Date.now() });
-	return besitzer;
+	return p ? (await namen(p)).besitzer : undefined;
 }
 
 /** Etwas aus Paperless holen. Klappt das nicht, sagt die Antwort, woran es liegt, statt nur „Interner Fehler“. */
@@ -31,6 +28,32 @@ export async function aus_paperless<T>(tun: () => Promise<T>): Promise<T> {
 		if (!(f instanceof PaperlessFehler)) throw f;
 		if (f.status === 404) error(404, 'Dieses Dokument gibt es nicht mehr.');
 		error(502, 'Paperless antwortet gerade nicht.');
+	}
+}
+
+/** Für Aktionen, die gleich in Paperless etwas ändern: Was nicht ging, steht als Satz da. */
+export async function versuchen<T extends object>(tun: () => Promise<T>) {
+	try {
+		return await tun();
+	} catch (f) {
+		if (f instanceof EingabeFehler) return fail(f.status, { fehler: f.message });
+		if (!(f instanceof PaperlessFehler)) throw f;
+		console.error('[paperless]', f.message);
+		if (f.status === 403) return fail(403, { fehler: 'Das Konto von Kvit darf das in Paperless nicht.' });
+		if (f.status === 404) return fail(404, { fehler: 'Dieses Dokument gibt es nicht mehr.' });
+		if (f.status >= 400 && f.status < 500) return fail(422, { fehler: 'Paperless hat das nicht angenommen.' });
+		return fail(502, { fehler: 'Paperless antwortet gerade nicht.' });
+	}
+}
+
+/** Für die Bereiche: Fällt Paperless aus, bleibt die Seite stehen und sagt es, statt der Fehlerseite zu weichen. */
+export async function ohne_paperless(tun: () => Promise<Liste>, filter: Filter): Promise<Omit<Liste, 'auswahl'> & { auswahl: Liste['auswahl'] | null; fehler: string | null }> {
+	try {
+		return { ...(await tun()), fehler: null };
+	} catch (f) {
+		if (!(f instanceof PaperlessFehler)) throw f;
+		console.error('[ablage]', f.message);
+		return { zahl: 0, weiter: false, zeilen: [], filter, gewaehlt: {}, auswahl: null, summe: null, fehler: 'Paperless antwortet gerade nicht.' };
 	}
 }
 

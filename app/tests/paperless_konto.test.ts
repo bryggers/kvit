@@ -12,7 +12,8 @@ import { actions, load } from '../src/routes/anmelden/+page.server';
 import { GET as metriken } from '../src/routes/metrics/+server';
 import type { Welt } from '../werkzeuge/probewelt/welt';
 import { stammdaten } from '#lib/server/paperless';
-import { ablage_seite } from '#lib/server/ablage';
+import { OHNE_FILTER } from '#lib/ablage';
+import { liste_laden } from '#lib/server/ablage';
 import { fangen, leeren, welt_an, welt_aus } from './hilfe';
 import { oidc_setzen, probewelt_unter, umgebung_setzen } from './umgebung';
 
@@ -224,7 +225,7 @@ describe('Konten in Paperless ändern sich', () => {
 		const [klein, gross] = [await angemeldet('anna'), await angemeldet('ANNA')];
 		const sieht = async (s: string) => (await dok.eines(d.id, (await sitzung_pruefen(s))!.benutzer)) !== null;
 		expect([await sieht(klein.s), await sieht(gross.s)]).toEqual([true, false]);
-		const zeilen = async (s: string) => (await ablage_seite((await sitzung_pruefen(s))!.benutzer, { seite: 1, suche: '', filter: null })).zahl;
+		const zeilen = async (s: string) => (await liste_laden((await sitzung_pruefen(s))!.benutzer, OHNE_FILTER)).zahl;
 		expect([await zeilen(klein.s), await zeilen(gross.s)]).toEqual([1, 0]);
 	});
 

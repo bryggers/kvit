@@ -85,6 +85,7 @@ test('in Paperless zurückgelegt, ist es wieder neu und bleibt es', async () => 
 	await seit_tagen(d, 100);
 	await stuendlich();
 	expect([await neu(anna), d.tags]).toEqual([[], []]);
+	await stuendlich();
 	d.tags = eingang;
 	await stuendlich();
 	await stuendlich();

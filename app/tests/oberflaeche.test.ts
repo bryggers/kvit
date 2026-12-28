@@ -10,7 +10,7 @@ import type { Stelle } from '#lib/dokument';
 import { erreichbar } from '#lib/erreichbar';
 import { mitteilungen_aufraeumen } from '#lib/mitteilungen';
 import * as push from '#lib/push';
-import { anfang, anhaengen, auffrischen, nach_monat, zusammen, type Weitere } from '#lib/seitenweise';
+import { anfang, anhaengen, auffrischen, gruppiert, zusammen, type Weitere } from '#lib/seitenweise';
 import { tag_name } from '#lib/zeit';
 
 afterEach(() => {
@@ -20,10 +20,10 @@ afterEach(() => {
 });
 
 describe('Ablage, Seite für Seite', () => {
-	type Z = { id: number; monat: string };
+	type Z = { id: number; gruppe: string };
 	/** Ein Bestand, neueste zuerst, wie ihn der Server seitenweise ausliefert. */
 	const JE = 5;
-	const bestand = (ids: number[]) => ids.map((id) => ({ id, monat: `2026-${String(Math.ceil(id / 10)).padStart(2, '0')}` }));
+	const bestand = (ids: number[]) => ids.map((id) => ({ id, gruppe: `2026-${String(Math.ceil(id / 10)).padStart(2, '0')}` }));
 	const seite = (alle: Z[], nr: number) => ({ zeilen: alle.slice((nr - 1) * JE, nr * JE), weiter: nr * JE < alle.length });
 	const reihe = (von: number, bis: number) => Array.from({ length: von - bis + 1 }, (_, i) => von - i);
 	const laden = (alle: Z[], bis: number) => {
@@ -71,8 +71,8 @@ describe('Ablage, Seite für Seite', () => {
 
 	test('jeder Monat kommt nur einmal vor, auch wenn alte und neue Seiten kurz durcheinander stehen', () => {
 		// Viele auf einmal gelöscht: Die neue erste Seite reicht schon in den November, dahinter stehen noch gelöschte vom Dezember.
-		const m = nach_monat([...bestand([120, 119, 105]), ...bestand([118, 117, 104])]);
-		expect(m.map((x) => x.monat)).toEqual(['2026-12', '2026-11']);
+		const m = gruppiert([...bestand([120, 119, 105]), ...bestand([118, 117, 104])]);
+		expect(m.map((x) => x.gruppe)).toEqual(['2026-12', '2026-11']);
 		expect(ids(m[0].zeilen)).toEqual([120, 119, 118, 117]);
 	});
 });

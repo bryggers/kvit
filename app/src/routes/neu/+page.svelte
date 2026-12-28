@@ -10,6 +10,7 @@
 	import { gesehen, gesehen_stand, HAKEN_MS, nachruecken } from '#lib/abhaken';
 	import DokumentZeile from '#lib/components/DokumentZeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
+	import HinzufuegenKnopf from '#lib/components/HinzufuegenKnopf.svelte';
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import Leer from '#lib/components/Leer.svelte';
 	import Seite from '#lib/components/Seite.svelte';
@@ -45,7 +46,7 @@
 <svelte:head><title>Neu – Kvit</title></svelte:head>
 
 <Seite titel="Neu">
-	{#snippet rechts()}<EinstellungenKnopf />{/snippet}
+	{#snippet rechts()}<HinzufuegenKnopf /><EinstellungenKnopf />{/snippet}
 
 	{#if data.stoerung !== null}
 		<div class="band warnung">

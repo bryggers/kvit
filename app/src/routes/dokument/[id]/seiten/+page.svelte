@@ -2,6 +2,7 @@
 	/** Das ganze Dokument, Seite für Seite. Ein Tipp vergrößert und verkleinert. */
 	import Blattbild from '#lib/components/Blattbild.svelte';
 	import Seite from '#lib/components/Seite.svelte';
+	import { beleg_href } from '#lib/woher';
 
 	let { data } = $props();
 	let gross = $state(false);
@@ -24,7 +25,7 @@
 
 <svelte:head><title>Dokument – Kvit</title></svelte:head>
 
-<Seite titel="Dokument" zurueck={{ href: `/dokument/${data.id}?von=${data.von}`, text: 'Beleg' }}>
+<Seite titel="Dokument" zurueck={{ href: beleg_href(data.id, data.von), text: 'Beleg' }}>
 	<div class="seiten" class:gross>
 		{#each data.seiten as hochkant, i (i)}
 			<button type="button" class="blatt" aria-label="Seite {i + 1} {gross ? 'verkleinern' : 'vergrößern'}" onclick={umschalten}>

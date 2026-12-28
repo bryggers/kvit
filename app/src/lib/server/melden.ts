@@ -15,7 +15,7 @@
  * Mehr nicht. Zu demselben Vorgang gibt es höchstens eine Mitteilung auf
  * dem Schirm.
  */
-import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or } from 'drizzle-orm';
 import { status_satz } from '#lib/dokument';
 import { sachen } from '#lib/styr';
 import { stunde_jetzt, tag_schluessel } from '#lib/zeit';
@@ -27,6 +27,7 @@ import { benutzer, dokument, type Dokument } from './db/schema';
 import { darf_sehen, eines, gueltige, ist_mahnung, ist_offen, SCHON_ABGEHAKT, vorname, zahlen, type Person } from './dokumente';
 import { tage_dazu, tage_zwischen } from './lesen/text';
 import { liest_noch_ein } from './paperless';
+import { im_papierkorb, papierkorb_nummern } from './papierkorb';
 import { an_person, type Mitteilung } from './push';
 
 const MINUTE = 60_000;
@@ -133,9 +134,11 @@ async function personen(): Promise<Person[]> {
 }
 
 /** Mit der Zahl fürs App-Symbol und der Liste, welche Mitteilungen noch gelten. */
-async function schicken(p: Person, m: Mitteilung) {
-	const z = await zahlen(p);
-	return an_person(p.id, { ...m, zahl: p.umfang === 'alles' ? z.neu : z.offen, gilt: await gueltige(p) });
+async function schicken(p: Person, m: Mitteilung, noch = () => true): Promise<boolean> {
+	const [z, gilt] = [await zahlen(p), await gueltige(p)];
+	if (!noch()) return false;
+	await an_person(p.id, { ...m, zahl: p.umfang === 'alles' ? z.neu : z.offen, gilt });
+	return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -150,12 +153,18 @@ async function noch_zu_tun(id: number, p: Person): Promise<boolean> {
 	return d !== null && d.aufgabe !== null && !d.erledigtAm;
 }
 
+/** Was jemand eben weggelegt hat, ruht: Holt er es zurück, meldet es der nächste Lauf. Vermerkt als gemeldet wäre es sonst, ohne dass es jemand bekam. */
+const nicht_im_papierkorb = () => {
+	const l = papierkorb_nummern();
+	return l.length ? notInArray(dokument.id, l) : undefined;
+};
+
 export async function neue_melden(jetzt = new Date()): Promise<number> {
 	const bereit = await db
 		.select()
 		.from(dokument)
 		.where(
-			and(isNull(dokument.gemeldetAm), inArray(dokument.stand, ['gelesen', 'ungelesen']), nicht_eben_abgehakt)
+			and(isNull(dokument.gemeldetAm), inArray(dokument.stand, ['gelesen', 'ungelesen']), nicht_eben_abgehakt, nicht_im_papierkorb())
 		)
 		.orderBy(asc(dokument.id));
 	if (bereit.length === 0) return 0;
@@ -168,7 +177,7 @@ export async function neue_melden(jetzt = new Date()): Promise<number> {
 	faellig = await db
 		.update(dokument)
 		.set({ gemeldetAm: jetzt })
-		.where(and(inArray(dokument.id, faellig.map((d) => d.id)), nicht_eben_abgehakt))
+		.where(and(inArray(dokument.id, faellig.map((d) => d.id)), nicht_eben_abgehakt, nicht_im_papierkorb()))
 		.returning();
 	faellig.sort((a, b) => a.id - b.id);
 	const mahnungen = faellig.filter((d) => d.doppeltVon && ist_mahnung(d));
@@ -178,8 +187,12 @@ export async function neue_melden(jetzt = new Date()): Promise<number> {
 	// „Anna hat überwiesen“ ist schon hinaus. Ein „Bitte überweisen“ danach lüde zum Doppeltzahlen ein.
 	const offen = faellig.filter((d) => !d.erledigtAm);
 	const bons = await bon_marken(offen.map((d) => d.id));
+	const hinaus = new Set<number>();
+	const weggelegt = new Set<number>();
+	/** Jede Mitteilung dauert einen Moment, und so lange kann jemand etwas weglegen. */
+	const noch_da = (d: Dokument) => !im_papierkorb(d.id) || (weggelegt.add(d.id), false);
 	for (const p of await personen()) {
-		const fuer_p = offen.filter((d) => darf_sehen(p, d.besitzer) && (p.umfang === 'alles' || zu_tun_bei(d)));
+		const fuer_p = offen.filter((d) => noch_da(d) && darf_sehen(p, d.besitzer) && (p.umfang === 'alles' || zu_tun_bei(d)));
 		if (fuer_p.length > EINZELN) {
 			const zu_tun = fuer_p.filter((d) => zu_tun_bei(d) || einzuraeumen(bons.get(d.id))).length;
 			await schicken(p, {
@@ -188,9 +201,18 @@ export async function neue_melden(jetzt = new Date()): Promise<number> {
 				pfad: zu_tun && p.umfang !== 'alles' ? '/offen' : '/neu',
 				marke: 'stapel'
 			});
-		} else for (const d of fuer_p) if (!zu_tun_bei(d) || (await noch_zu_tun(d.doppeltVon ?? d.id, p))) await schicken(p, mitteilung_neu(d, gemahnt(d), tag_schluessel(jetzt), bons.get(d.id)));
+			for (const d of fuer_p) hinaus.add(d.id);
+			continue;
+		}
+		for (const d of fuer_p) {
+			const gilt = !zu_tun_bei(d) || (await noch_zu_tun(d.doppeltVon ?? d.id, p));
+			if (noch_da(d) && gilt && (await schicken(p, mitteilung_neu(d, gemahnt(d), tag_schluessel(jetzt), bons.get(d.id)), () => noch_da(d)))) hinaus.add(d.id);
+		}
 	}
-	return faellig.length;
+	// Bekam es deshalb noch niemand, ist es beim nächsten Lauf wieder dran, falls es zurückkommt.
+	const noch_einmal = [...weggelegt].filter((id) => !hinaus.has(id));
+	if (noch_einmal.length) await db.update(dokument).set({ gemeldetAm: null }).where(inArray(dokument.id, noch_einmal));
+	return faellig.length - noch_einmal.length;
 }
 
 /** Kommt vom Scanner noch etwas? Dann wartet der ganze Stapel, damit es eine Mitteilung wird und nicht zwanzig. */
@@ -210,7 +232,7 @@ async function stapel_fertig(jetzt: Date): Promise<boolean> {
 /* Erledigtes                                                          */
 /* ------------------------------------------------------------------ */
 
-/** Sagt den anderen Bescheid. Läuft kurz nach dem Abhaken und zur Sicherheit jede Minute. */
+/** Sagt den anderen Bescheid. Läuft kurz nach dem Abhaken und zur Sicherheit jede Minute. Auch wenn es gleich danach jemand weglegt: Auf dem anderen Telefon steht noch „Bitte überweisen“. */
 export async function erledigte_melden(jetzt = new Date()): Promise<number> {
 	const faellig = await db
 		.select()

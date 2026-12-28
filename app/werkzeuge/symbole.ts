@@ -21,10 +21,11 @@ const QUELLE = `https://raw.githubusercontent.com/framework7io/framework7-icons/
 const STRICH = 3.4;
 
 const SYMBOLE: Record<string, [strich: string, gefuellt?: string]> = {
-	// Die drei Bereiche
+	// Die Bereiche
 	neu: ['tray', 'tray_fill'],
 	offen: ['flag', 'flag_fill'],
 	ablage: ['archivebox', 'archivebox_fill'],
+	ausgaben: ['chart_bar', 'chart_bar_fill'],
 
 	// Stand
 	warnung: ['exclamationmark_triangle', 'exclamationmark_triangle_fill'],
@@ -51,10 +52,17 @@ const SYMBOLE: Record<string, [strich: string, gefuellt?: string]> = {
 	extern: ['arrow_up_right_square'],
 	blatt: ['doc_text'],
 	glocke: ['bell', 'bell_fill'],
+	dazu: ['plus'],
+	thema: ['tag', 'tag_fill'],
+	papierkorb: ['trash'],
+	kamera: ['camera', 'camera_fill'],
+	fotos: ['photo_on_rectangle'],
+	verlauf: ['clock'],
 
 	// Richtungen
 	'winkel-links': ['chevron_left'],
 	'winkel-rechts': ['chevron_right'],
+	'winkel-unten': ['chevron_down'],
 	seitenleiste: ['sidebar_left']
 };
 

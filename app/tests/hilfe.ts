@@ -2,9 +2,11 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import { sql } from 'drizzle-orm';
 import { db } from '#lib/server/db';
 import { benutzer, pushAnmeldung, zugang } from '#lib/server/db/schema';
-import type { Person } from '#lib/server/dokumente';
-import { PaperlessFehler, stammdaten } from '#lib/server/paperless';
+import { eingang_vergessen, type Person } from '#lib/server/dokumente';
+import { eigenes_vergessen, PaperlessFehler, stammdaten } from '#lib/server/paperless';
+import { register_vergessen } from '#lib/server/register';
 import { styr_vergessen } from '#lib/server/styr';
+import { suche_vergessen } from '#lib/server/suche';
 import { zugang_vergessen } from '#lib/server/zugang';
 import { welt_bauen, welt_starten, type Welt } from '../werkzeuge/probewelt/welt';
 import { PAPERLESS_URL, probewelt_unter } from './umgebung';
@@ -16,6 +18,7 @@ export const postfach: Post[] = [];
 export async function leeren() {
 	await db.execute(sql`truncate table benutzer, benutzer_bild, sitzung, push_anmeldung, dokument, gesehen, merker, zugang restart identity cascade`);
 	zugang_vergessen();
+	eingang_vergessen();
 	postfach.length = 0;
 	styr_vergessen();
 }
@@ -31,7 +34,14 @@ export async function welt_an(): Promise<Welt> {
 		zu = () => new Promise((r) => (server.closeAllConnections(), server.close(r)));
 	}
 	await stammdaten(true);
+	eigenes_vergessen();
+	register_neu();
 	return welt;
+}
+/** Was der Test eben in der Welt geändert hat, soll Kvit gleich sehen, ohne auf den nächsten Lauf zu warten. */
+export function register_neu() {
+	register_vergessen();
+	suche_vergessen();
 }
 /** Styr verbunden, ohne den Weg über die Einstellungen (tests/styr.test.ts). */
 export async function styr_an(): Promise<void> {

@@ -1,12 +1,11 @@
 /**
  * Dokumenttypen heißen in jedem Paperless anders: „Rechnung“, „Rechnungen“,
- * „Invoice“. Hier steht, welche Namen dieselbe Sache meinen. Daran hängen
- * die Knöpfe der Ablage, ob eine Rechnung ohne KI „bitte ansehen“ heißt,
+ * „Invoice“. Hier steht, welche Namen dieselbe Sache meinen. Daran hängt,
+ * was in „Ausgaben“ zählt, ob eine Rechnung ohne KI „bitte ansehen“ heißt,
  * und was vertraulich bleibt.
  *
  * Geraten wird nicht: Ein Typ gehört nur dazu, wenn sein ganzer Name hier
- * steht. Alle anderen behalten ihren Namen und bekommen in der Ablage einen
- * eigenen Knopf, solange Platz ist. Nur bei Lohn genügt der Wortstamm
+ * steht. Nur bei Lohn genügt der Wortstamm
  * (`LOHN`): Lieber bleibt dort etwas zu viel im Haus.
  */
 import { KI_OHNE } from '$app/env/private';
@@ -57,29 +56,17 @@ export const vertraulich = (art: string | null | undefined): boolean => !!art &&
 export const geht_an_ki = (art: string | null | undefined): boolean => !vertraulich(art) || (KI_OHNE.length === 1 && glatt(KI_OHNE[0]) === 'keine');
 
 /* ------------------------------------------------------------------ */
-/* Die Knöpfe der Ablage                                               */
+/* Eingrenzen nach Art (register.ts)                                   */
 /* ------------------------------------------------------------------ */
-
-/** So viele stehen neben „Alle“. Mehr sieht am iPhone niemand, der nicht lange wischt. */
-export const KNOEPFE = 5;
-type Arten = Pick<Stammdaten, 'arten' | 'arten_zahl'>;
-export type Knopf = { wert: string; name: string };
-
-/** Zuerst die Gruppen, die es in diesem Paperless gibt, dann die häufigsten übrigen Typen, ein paar mehr als nötig: Wer was davon sieht, entscheidet `ablage_knoepfe`. Was leer ist, steht nicht da. */
-export function knoepfe(s: Arten): Knopf[] {
-	const zahl = (id: number) => s.arten_zahl.get(id) ?? 0;
-	const da = [...s.arten].filter(([id]) => zahl(id) > 0);
-	const gruppen = (Object.keys(GRUPPEN) as Gruppe[]).filter((g) => da.some(([, n]) => gehoert(n, g)));
-	const eigene = da.filter(([, n]) => !gruppen.some((g) => gehoert(n, g))).sort((a, b) => zahl(b[0]) - zahl(a[0]) || a[1].localeCompare(b[1], 'de'));
-	return [...gruppen.map((g) => ({ wert: g, name: GRUPPEN[g].name })), ...eigene.map(([id, name]) => ({ wert: `typ-${id}`, name }))].slice(0, gruppen.length >= KNOEPFE ? KNOEPFE : 2 * KNOEPFE);
-}
 
 /** Der Filter aus der Adresse: eine Gruppe oder ein einzelner Typ. Alles andere gibt es nicht. */
 export const filter_lesen = (x: string | null): string | null => (x !== null && (Object.hasOwn(GRUPPEN, x) || /^typ-\d{1,9}$/.test(x)) ? x : null);
 
-/** Welche Dokumenttypen zu einem Filter gehören. Leer, wenn es in Paperless keinen davon gibt. */
+/** Die Gruppen stehen nicht mehr zur Wahl, aber ein alter Verweis nennt vielleicht noch eine. */
+export const gruppe_name = (filter: string): string | null => (Object.hasOwn(GRUPPEN, filter) ? GRUPPEN[filter as Gruppe].name : null);
+
+/** Welche Dokumenttypen zu einem Filter gehören. Ein einzelner gilt auch, wenn Kvit seinen Namen in Paperless nicht lesen darf. */
 export function arten_zu(filter: string, s: Pick<Stammdaten, 'arten'>): number[] {
 	if (Object.hasOwn(GRUPPEN, filter)) return [...s.arten].filter(([, n]) => gehoert(n, filter as Gruppe)).map(([id]) => id);
-	const id = Number(filter.slice('typ-'.length));
-	return s.arten.has(id) ? [id] : [];
+	return [Number(filter.slice('typ-'.length))];
 }

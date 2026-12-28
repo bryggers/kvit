@@ -13,12 +13,17 @@
 	 * Vorgelesen sagt der Kreis, was ein Tipp tut, und danach, wie weit es ist.
 	 * „Überwiesen“ allein klänge, als wäre es das schon. `aria-busy` heißt: Die
 	 * Zeile geht gleich, so lange wartet die Ansage dazu (lib/ansage.ts).
+	 *
+	 * Mit `onwahl` wird ausgewählt statt geöffnet: Der Kreis steht dann links,
+	 * und die ganze Zeile schaltet ihn. `stelle` zeigt, wo das Gesuchte steht.
 	 */
 	import { aufgesetzt } from '#lib/abhaken';
 	import type { Auftragsstand } from '#lib/auftrag';
 	import type { Zeile } from '#lib/dokument';
 	import { spuerbar } from '#lib/haptik';
+	import type { Fundstelle } from '#lib/server/suche';
 	import { vorladen } from '#lib/vorladen';
+	import { beleg_href } from '#lib/woher';
 	import Symbol from './Symbol.svelte';
 
 	let {
@@ -27,26 +32,41 @@
 		haken = '',
 		onhaken,
 		stand,
-		gewaehlt = false
-	}: { z: Zeile; von: string; haken?: string; onhaken?: () => unknown; stand?: Auftragsstand; gewaehlt?: boolean } = $props();
+		gewaehlt = false,
+		onwahl,
+		stelle = null
+	}: { z: Zeile; von: string; haken?: string; onhaken?: () => unknown; stand?: Auftragsstand; gewaehlt?: boolean; onwahl?: () => void; stelle?: Fundstelle | null } = $props();
 
 	const STAND: Record<Auftragsstand, string> = { unterwegs: 'Wird abgehakt', unklar: 'Unklar, ob abgehakt', bestaetigt: 'Abgehakt', weg: 'Abgehakt' };
 	const kreis = $derived(stand ? STAND[stand] : `Als ${haken.toLowerCase()} abhaken`);
 </script>
 
-<div class="zeile dok" class:gewaehlt class:laeuft={stand} aria-busy={stand && stand !== 'unklar' ? 'true' : undefined}>
-	<a class="wohin kern" use:vorladen href="/dokument/{z.id}?von={von}" aria-current={gewaehlt ? 'page' : undefined}>
-		<img class="mini papier" src="/dokument/{z.id}/mini" alt="" width="36" height="50" loading="lazy" decoding="async" />
-		<span class="worte">
-			<span class="reihe">
-				<span class="name">{z.name}</span>{#if z.betrag}<span class="fest">{z.betrag}</span>{/if}
-			</span>
-			<span class="reihe unter">
-				<span class="name">{z.unter}</span>{#if z.marke}<span class="fest {z.marke.ton}">{z.marke.text}</span>{/if}
-			</span>
+{#snippet inhalt()}
+	<img class="mini papier" src="/dokument/{z.id}/mini" alt="" width="36" height="50" loading="lazy" decoding="async" />
+	<span class="worte">
+		<span class="reihe">
+			<span class="name">{z.name}</span>{#if z.betrag}<span class="fest">{z.betrag}</span>{/if}
 		</span>
-		{#if !onhaken}<span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>{/if}
-	</a>
+		<span class="reihe unter">
+			<span class="name">{z.unter}</span>{#if z.marke}<span class="fest {z.marke.ton}">{z.marke.text}</span>{/if}
+		</span>
+		<!-- Bricht die Zeile zwischen zwei Funden um, verlöre Safari für die Stimme das Leerzeichen dort. Sie bekommt den Text deshalb am Stück. -->
+		{#if stelle}<span class="stelle" aria-hidden="true">{#each stelle as s, i (i)}{#if s.fett}<b>{s.text}</b>{:else}{s.text}{/if}{/each}</span><span class="nur-vorlesen">{stelle.map((s) => s.text).join('')}</span>{/if}
+	</span>
+{/snippet}
+
+<div class="zeile dok" class:gewaehlt class:laeuft={stand} aria-busy={stand && stand !== 'unklar' ? 'true' : undefined}>
+	{#if onwahl}
+		<button type="button" class="wohin kern waehlt" role="checkbox" aria-checked={gewaehlt} use:spuerbar onclick={onwahl}>
+			<span class="punkt" class:gehakt={gewaehlt} aria-hidden="true">{#if gewaehlt}<Symbol name="haken" groesse="1em" />{/if}</span>
+			{@render inhalt()}
+		</button>
+	{:else}
+		<a class="wohin kern" use:vorladen href={beleg_href(z.id, von)} aria-current={gewaehlt ? 'page' : undefined}>
+			{@render inhalt()}
+			{#if !onhaken}<span class="winkel"><Symbol name="winkel-rechts" groesse="0.9em" /></span>{/if}
+		</a>
+	{/if}
 	{#if onhaken}
 		<button type="button" class="kreis" use:spuerbar class:gehakt={stand} class:unterwegs={stand === 'unterwegs' || stand === 'unklar'} aria-label="{kreis}: {z.name}{z.betrag ? `, ${z.betrag}` : ''}" onpointerdown={aufgesetzt} onclick={() => onhaken()}>
 			<span aria-hidden="true">{#if stand}<Symbol name="haken" groesse="1em" />{/if}</span>
@@ -172,6 +192,31 @@
 		color: var(--rot);
 		font-weight: 600;
 	}
+	/* Ein Stück Text um den Fund, höchstens zwei Zeilen. Fett und nicht gelb: Den Marker gibt es nur auf dem Papier. */
+	.stelle {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		margin-top: 2px;
+		font-size: var(--fussnote);
+		line-height: 1.35;
+		color: var(--text-zweit);
+		overflow-wrap: anywhere;
+	}
+	.stelle b {
+		font-weight: 600;
+		color: var(--text);
+	}
+	.waehlt {
+		border: 0;
+		background: none;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		padding-right: var(--raum-4);
+	}
 	.kreis {
 		align-self: stretch;
 		flex: none;
@@ -185,6 +230,10 @@
 		cursor: pointer;
 		-webkit-tap-highlight-color: transparent;
 	}
+	.punkt {
+		flex: none;
+	}
+	.punkt,
 	.kreis span {
 		display: grid;
 		place-items: center;
@@ -204,6 +253,7 @@
 	.kreis:active span {
 		transform: scale(0.88);
 	}
+	.punkt.gehakt,
 	.kreis.gehakt span {
 		border-color: var(--akzent-voll);
 		background: var(--akzent-voll);

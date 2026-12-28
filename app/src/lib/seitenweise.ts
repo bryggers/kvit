@@ -40,16 +40,16 @@ export function zusammen<Z extends MitId>(erste: Z[], weitere: Z[]): Z[] {
 }
 
 /**
- * Nach Monat, jeder nur einmal. Solange die weiteren Seiten noch die alten
- * sind, kann ein Monat zweimal vorkommen, und Svelte bricht bei doppelten
- * Schlüsseln die ganze Seite ab.
+ * Unter welcher Überschrift etwas steht, jede nur einmal. Solange die weiteren
+ * Seiten noch die alten sind, kann eine zweimal vorkommen, und Svelte bricht
+ * bei doppelten Schlüsseln die ganze Seite ab.
  */
-export function nach_monat<Z extends { monat: string }>(zeilen: Z[]): { monat: string; zeilen: Z[] }[] {
-	const monate = new Map<string, Z[]>();
+export function gruppiert<Z extends { gruppe: string }>(zeilen: Z[]): { gruppe: string; zeilen: Z[] }[] {
+	const aus = new Map<string, Z[]>();
 	for (const z of zeilen) {
-		const m = monate.get(z.monat);
-		if (m) m.push(z);
-		else monate.set(z.monat, [z]);
+		const da = aus.get(z.gruppe);
+		if (da) da.push(z);
+		else aus.set(z.gruppe, [z]);
 	}
-	return [...monate].map(([monat, zeilen]) => ({ monat, zeilen }));
+	return [...aus].map(([gruppe, zeilen]) => ({ gruppe, zeilen }));
 }

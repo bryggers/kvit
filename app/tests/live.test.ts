@@ -8,6 +8,8 @@ import * as dok from '#lib/server/dokumente';
 import { anmelden, ereignisstrom, live_nummer, live_stand, melden } from '#lib/server/live';
 import { load as rahmen } from '../src/routes/+layout.server';
 import { load as ablage } from '../src/routes/ablage/+page.server';
+import { load as ausgaben } from '../src/routes/ausgaben/+page.server';
+import { load as suche } from '../src/routes/suche/+page.server';
 import { load as beleg } from '../src/routes/dokument/[id]/+page.server';
 import { load as neu } from '../src/routes/neu/+page.server';
 import { load as offen } from '../src/routes/offen/+page.server';
@@ -92,9 +94,7 @@ describe('Die Nummer in den Daten', () => {
 			melden();
 			return ((await daten).seite_stand ?? NaN) - vorher;
 		};
-		for (const [name, laden] of Object.entries({ neu: seite(neu), offen: seite(offen), erledigt: seite(offen, { url: new URL('https://kvit.test/offen?ansicht=erledigt') }), ablage: seite(ablage), beleg: seite(beleg, { params: { id: String(neues.id) } }) })) expect(await laden(), name).toBe(0);
-		// Was Kvit nicht führt, lädt bei keiner Meldung neu. Mit einer Nummer hielte es sich ewig für veraltet.
-		expect(await seite(beleg, { params: { id: String(altes.id) } })()).toBeNaN();
+		for (const [name, laden] of Object.entries({ neu: seite(neu), offen: seite(offen), erledigt: seite(offen, { url: new URL('https://kvit.test/offen?ansicht=erledigt') }), ablage: seite(ablage), beleg: seite(beleg, { params: { id: String(neues.id) } }), 'alter Beleg': seite(beleg, { params: { id: String(altes.id) } }), ausgaben: seite(ausgaben), suche: seite(suche, { url: new URL('https://kvit.test/suche?q=rechnung') }) })) expect(await laden(), name).toBe(0);
 	});
 
 	test('jede Meldung kommt erst, wenn die Änderung in der Datenbank steht: Wer dann lädt, sieht sie', async () => {

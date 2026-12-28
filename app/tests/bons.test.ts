@@ -1441,6 +1441,12 @@ describe('Wenn etwas klemmt', () => {
 		await db.execute('delete from zugang');
 		(await import('#lib/server/styr')).styr_vergessen();
 		await db.update(dokument).set({ betrag: null, zahlweise: 'unklar', stand: 'gelesen' }).where(eq(dokument.id, d.id));
+		// Die Ablage erfährt davon, aber nur, wenn es etwas zu ergänzen gab.
+		const vorher = live_stand();
+		await bons.bons_lesen();
+		expect(live_stand()).toBe(vorher + 1);
+		await bons.bons_lesen();
+		expect(live_stand()).toBe(vorher + 1);
 		await lauf();
 		expect(await von(d.id)).toMatchObject({ betrag: 10.8, zahlweise: 'bezahlt' });
 		// Was jemand geleert hat, bleibt leer.

@@ -1,51 +1,61 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { geld, status_marke, status_satz, tag_mit_jahr, tag_mit_monat, titel_kuerzen } from '#lib/dokument';
-import { betrag_von } from '#lib/server/ablage';
+import { verwandtes } from '#lib/server/ablage';
+import { berichtigen } from '#lib/server/bearbeiten';
 import { ausraeumen, bon_marken, bon_neu_lesen, eingeraeumt_satz, einkauf, einraeumen, koennte_bon_sein, noch_ungelesen, vergessen, zuordnen } from '#lib/server/bons';
-import { abgehakt_von, andere_dran, berichtigen, dran, eines, gesehen_setzen, ist_gesehen, neu_lesen } from '#lib/server/dokumente';
+import { abgehakt_von, andere_dran, dran, eines, gesehen_setzen, ist_gesehen, neu_lesen } from '#lib/server/dokumente';
 import { EingabeFehler } from '#lib/server/fehler';
 import { girocode } from '#lib/server/girocode';
 import { betrag_eingabe, iban_schoen, tag_gueltig } from '#lib/server/lesen/text';
 import { live_stand } from '#lib/server/live';
 import * as pl from '#lib/server/paperless';
+import { betrag_hier, eintrag_von, sichtbare } from '#lib/server/register';
 import { seiten_masse } from '#lib/server/seiten';
+import { stellen_zur_suche } from '#lib/server/suche';
 import { nachbarn } from '#lib/server/zeilen';
-import { aus_paperless, zugriff } from '#lib/server/zugriff';
+import { aus_paperless, versuchen, zugriff } from '#lib/server/zugriff';
 import { OHNE_LISTE } from '#lib/styr';
+import { von_lesen } from '#lib/woher';
 import { tag_schluessel, zeitpunkt } from '#lib/zeit';
 
 export const load: PageServerLoad = async ({ params, locals, depends, url }) => {
+	depends('app:dokumente');
 	const seite_stand = live_stand();
 	const p = locals.benutzer!;
 	const id = await zugriff(params.id, p);
-	const roh = url.searchParams.get('von') ?? '/neu';
-	const von = ['/neu', '/offen', '/ablage'].find((x) => roh.startsWith(x)) ?? '/neu';
+	const von = von_lesen(url.searchParams.get('von'));
 	// Was Kvit selbst führt, steht auch da, wenn Paperless gerade nicht antwortet: Die IBAN braucht man vielleicht genau jetzt.
-	const [d, stamm, liste] = await Promise.all([eines(id, p), pl.stammdaten().catch(() => null), nachbarn(von, p)]);
-	// Was Kvit nicht führt, steht nur in Paperless: Fiele das gerade aus, wiche der offene Beleg bei der nächsten Live-Meldung der Fehlerseite.
-	if (d) depends('app:dokumente');
+	const [d, stamm, liste, dazu, gesucht] = await Promise.all([
+		eines(id, p),
+		pl.stammdaten().catch(() => null),
+		nachbarn(von, id, p).catch(() => null),
+		verwandtes(p, id).catch(() => ({ absender: null, themen: [] })),
+		stellen_zur_suche(id, von)
+	]);
 	// Denselben Namen kann es in Paperless je Besitzer noch einmal geben.
-	const namen = (m: Map<number, string> | undefined) => [...new Set(m?.values())].sort((a, b) => a.localeCompare(b, 'de'));
-	const wahl = { absender: namen(stamm?.absender), arten: namen(stamm?.arten) };
+	const namen = (m: Map<number, string> | null | undefined) => [...new Set(m?.values())].sort((a, b) => a.localeCompare(b, 'de'));
+	// Absender schlägt es nur vor, wenn diese Person etwas von ihnen sieht: Schon der Name kann verraten, was jemand für sich ablegt.
+	const bekannt = await sichtbare(p).then(({ liste }) => new Set(liste.map((e) => e.absender)), () => new Set<number | null>());
+	const wahl = { absender: namen(stamm && new Map([...stamm.absender].filter(([nr]) => bekannt.has(nr)))), arten: namen(stamm?.arten) };
 	// Die Maße der Seiten braucht der Ausschnitt; sie kommen nach, wenn die Seite schon steht.
 	const seiten = seiten_masse(id).catch(() => [] as number[]);
-	const gemeinsam = { id, von, wahl, seiten, liste, link: await pl.link(id) };
+	const gemeinsam = { id, von, wahl, seiten, liste, dazu, link: await pl.link(id) };
 
 	if (!d) {
-		// Von vor Kvit: Es zeigt, was Paperless weiß.
-		const [x] = await aus_paperless(() => pl.mehrere([id]));
+		// Von vor Kvit: Es zeigt, was im Register steht. Danach muss niemand Paperless fragen, die Seite bleibt also auch stehen, wenn es gerade nicht antwortet.
+		const x = await aus_paperless(() => eintrag_von(id, p));
 		if (!x) error(404, 'Dieses Dokument gibt es nicht mehr.');
-		const { absender, art } = await aus_paperless(() => pl.namen(x));
-		const b = betrag_von(x, art, await aus_paperless(() => pl.stammdaten()));
+		const { e, absender, art } = x;
 		return {
 			...gemeinsam,
-			titel: x.title,
+			seite_stand,
+			titel: e.titel,
 			name: absender ?? 'Ohne Absender',
-			unter: titel_kuerzen(x.title, absender),
+			unter: titel_kuerzen(e.titel, absender),
 			marke: null,
-			angaben: { absender, art, datum: x.created.slice(0, 10), datum_text: tag_mit_jahr(x.created.slice(0, 10)), betrag: b?.betrag ?? null, betrag_text: b && geld(b.betrag, b.waehrung), faellig: null, faellig_text: null },
-			stellen: [],
+			angaben: { titel: e.titel, absender, art, datum: e.datum, datum_text: tag_mit_jahr(e.datum), betrag: e.geld?.betrag ?? null, betrag_text: e.geld && geld(e.geld.betrag, e.geld.waehrung), ohne_betrag: e.vertraulich === true, faellig: null, faellig_text: null },
+			stellen: gesucht,
 			zweifel: [],
 			fuehrt: false,
 			gesehen: true,
@@ -67,6 +77,7 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 	const doppelt = d.doppeltVon ? await eines(d.doppeltVon, p) : null;
 	const heute = tag_schluessel(new Date());
 	const bon = (await bon_marken([id])).get(id);
+	const { geld: betrag, nennen } = betrag_hier(d);
 	return {
 		...gemeinsam,
 		seite_stand,
@@ -76,16 +87,18 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 		marke: d.erledigtAm || d.doppeltVon ? null : offen && d.faellig ? null : status_marke(d, heute),
 		satz: d.erledigtAm || d.doppeltVon ? null : status_satz(d, heute),
 		angaben: {
+			titel: d.titel,
 			absender: d.absender,
 			art: d.art,
 			datum: d.datum,
 			datum_text: tag_mit_jahr(d.datum),
-			betrag: d.betrag,
-			betrag_text: d.betrag === null ? null : geld(d.betrag, d.waehrung),
+			betrag: betrag?.betrag ?? null,
+			betrag_text: betrag && geld(betrag.betrag, betrag.waehrung),
+			ohne_betrag: !nennen,
 			faellig: d.faellig,
 			faellig_text: d.faellig ? tag_mit_jahr(d.faellig) : null
 		},
-		stellen: d.stellen,
+		stellen: gesucht.length ? gesucht : d.stellen,
 		zweifel: d.zweifel,
 		/** Kvit führt es selbst: Dann lässt es sich abhaken, neu lesen und unter „Offen“ stellen. */
 		fuehrt: true,
@@ -210,9 +223,13 @@ export const actions: Actions = {
 		const betrag = roh === undefined ? undefined : roh === '' ? null : betrag_eingabe(roh);
 		if (roh && betrag === null) return fail(400, { fehler: 'Diesen Betrag versteht Kvit nicht. Beispiel: 53,13' });
 		if (text('absender') === '') return fail(400, { fehler: 'Der Absender fehlt.' });
+		if (text('titel') === '') return fail(400, { fehler: 'Der Titel fehlt.' });
 		if (text('datum') === '') return fail(400, { fehler: 'Das Datum fehlt.' });
 		if (['datum', 'faellig'].some((n) => text(n) && !tag(n))) return fail(400, { fehler: 'Dieses Datum versteht Kvit nicht.' });
-		const ok = await berichtigen(id, { absender: text('absender'), art: text('art'), datum: tag('datum') ?? undefined, betrag, faellig: tag('faellig') }, locals.benutzer!);
-		return ok ? {} : fail(404, { fehler: 'Ältere Dokumente bitte in Paperless ändern.' });
+		return versuchen(async () => {
+			const ok = await berichtigen(id, { titel: text('titel')?.slice(0, 128), absender: text('absender'), art: text('art'), datum: tag('datum') ?? undefined, betrag, faellig: tag('faellig') }, locals.benutzer!);
+			if (!ok) throw new EingabeFehler('Dieses Dokument gibt es nicht mehr.', 404);
+			return {};
+		});
 	}
 };

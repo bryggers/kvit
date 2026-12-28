@@ -1,10 +1,13 @@
 <script lang="ts">
 	/**
-	 * Rahmen: drei Bereiche in einer Tab-Leiste (tab-bars.md): Neu, Offen
-	 * und Ablage. Einstellungen hängen am Profilbild oben rechts der Seiten
-	 * (am iPhone als Blatt), nicht als Tab.
+	 * Rahmen: fünf Bereiche in einer Tab-Leiste (tab-bars.md): Neu, Offen,
+	 * Ablage, Ausgaben und Suche. Einstellungen hängen am Profilbild oben
+	 * rechts der Seiten (am iPhone als Blatt), nicht als Tab.
 	 *
-	 * Am iPhone schwebt die Leiste als Kapsel über dem Inhalt (Glas). Ab
+	 * Am iPhone schwebt die Leiste als Kapsel über dem Inhalt (Glas), die Suche
+	 * daneben als eigener Kreis, wie in iOS 27. Noch ein Tipp darauf führt ins
+	 * Feld. Wird ausgewählt (lib/auswahl.svelte.ts), macht beides der Leiste
+	 * mit dem Platz, was sich mit den Dokumenten tun lässt. Ab
 	 * 768 × 500 px steht eine feste Seitenleiste an der Kante: bis 1099 px
 	 * schmal mit Symbol und kleinem Namen, darüber 240 px mit Namen,
 	 * einklappbar (ctrl ⌘ S, Cookie `kvit_seitenleiste`). Unten das Profil,
@@ -33,11 +36,14 @@
 	import { afterNavigate, beforeNavigate, goto, onNavigate, preloadCode } from '$app/navigation';
 	import Symbol from '#lib/components/Symbol.svelte';
 	import Aktualisieren from '#lib/components/Aktualisieren.svelte';
+	import Auswahlleiste from '#lib/components/Auswahlleiste.svelte';
 	import Hinweis from '#lib/components/Hinweis.svelte';
+	import HinzufuegenBlatt from '#lib/components/HinzufuegenBlatt.svelte';
 	import EinstellungenBlatt from '#lib/components/EinstellungenBlatt.svelte';
 	import Klopft from '#lib/components/Klopft.svelte';
 	import Plakette from '#lib/components/Plakette.svelte';
 	import { nach_tipp_sehen } from '#lib/angetippt';
+	import { auswahl } from '#lib/auswahl.svelte';
 	import { aufgesetzt, doppelklick, gehalten } from '#lib/doppelklick';
 	import { nicht_oeffnen } from '#lib/fallen';
 	import { fokus_bewahren } from '#lib/fokus';
@@ -61,6 +67,7 @@
 	import { geht_los, seite_da, start_merken, wechsel_absichern } from '#lib/seitenwechsel';
 	import { begleiten } from '#lib/still';
 	import type { Symbolname } from '#lib/symbole';
+	import { bereich_von } from '#lib/woher';
 	import { zeitpunkt } from '#lib/zeit';
 
 	let { data, children } = $props();
@@ -68,23 +75,20 @@
 	const TABS: { href: string; text: string; symbol: Symbolname }[] = [
 		{ href: '/neu', text: 'Neu', symbol: 'neu' },
 		{ href: '/offen', text: 'Offen', symbol: 'offen' },
-		{ href: '/ablage', text: 'Ablage', symbol: 'ablage' }
+		{ href: '/ablage', text: 'Ablage', symbol: 'ablage' },
+		{ href: '/ausgaben', text: 'Ausgaben', symbol: 'ausgaben' },
+		{ href: '/suche', text: 'Suche', symbol: 'suche' }
 	];
 
 	const ohne_leiste = $derived(['/abgemeldet'].includes(page.url.pathname) || !data.benutzer);
 
 	/** Zu welchem Tab gehört eine Adresse? Ein Beleg zu dem, von dem man kam. */
-	function tab_von(url: { pathname: string; searchParams: { get(k: string): string | null } }): string | undefined {
-		if (url.pathname.startsWith('/dokument/')) {
-			const von = url.searchParams.get('von') ?? '/neu';
-			return TABS.find((t) => von.startsWith(t.href))?.href ?? '/neu';
-		}
-		return TABS.find((t) => url.pathname.startsWith(t.href))?.href;
-	}
+	const tab_von = (url: { pathname: string; search: string }): string | undefined => bereich_von(url.pathname + url.search) ?? undefined;
 	// Schon während des Ladens das Ziel zeigen: Der Finger soll sofort sehen,
 	// dass der Tipp ankam.
 	const aktiver_tab = $derived(tab_von(navigating.to?.url ?? page.url));
 	const stelle = $derived(TABS.findIndex((t) => t.href === aktiver_tab));
+	const SUCHE = TABS.length - 1;
 
 	/*
 	 * Seitenleiste ab 1100 px offen oder eingeklappt; das Gerät merkt es
@@ -156,6 +160,12 @@
 			void goto(ziel);
 			return;
 		}
+		// Ins Suchfeld, und zwar noch im selben Tipp: Nur dann öffnet iOS die Tastatur.
+		const feld = ziel === '/suche' && document.querySelector<HTMLInputElement>('main input[type="search"]');
+		if (feld) {
+			feld.focus();
+			feld.select();
+		}
 		const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		window.scrollTo({ top: 0, behavior: ruhig ? 'auto' : 'smooth' });
 	}
@@ -177,7 +187,7 @@
 	onMount(() => {
 		if (!data.benutzer) return;
 		const leise = () => {
-			for (const p of ['/neu', '/offen', '/ablage', '/dokument/[id]', '/dokument/[id]/seiten', '/einstellungen'] as const) void preloadCode(p).catch(() => {});
+			for (const p of ['/neu', '/offen', '/ablage', '/ausgaben', '/suche', '/absender/[wer]', '/dokument/[id]', '/dokument/[id]/seiten', '/einstellungen'] as const) void preloadCode(p).catch(() => {});
 		};
 		const ric = (window as Window & { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
 		if (ric) ric(leise);
@@ -229,12 +239,22 @@
 	});
 
 	/*
-	 * Am Mac und am iPad mit Tastatur: 1 bis 3 und ⌘1 bis ⌘3 wechseln die
-	 * Bereiche, / springt in die Suche
-	 * der Ablage, ⌘F in die Suche der Seite, wo es eine gibt (sonst
-	 * bleibt es die Suche des Browsers). ctrl ⌘ S blendet die
-	 * Seitenleiste ein und aus.
+	 * Am Mac und am iPad mit Tastatur: 1 bis 5 und ⌘1 bis ⌘5 wechseln die
+	 * Bereiche, / führt in die Suche, ⌘F in die Suche der Seite, wo es
+	 * eine gibt (sonst bleibt es die Suche des Browsers). ctrl ⌘ S blendet
+	 * die Seitenleiste ein und aus.
 	 */
+	function ins_suchfeld() {
+		const feld = document.querySelector<HTMLInputElement>('main input[type="search"]');
+		feld?.focus();
+		feld?.select();
+	}
+	/** Wer schon in der Suche ist, will ins Feld und nicht alles von vorn. */
+	function zum_bereich(i: number) {
+		const { href } = TABS[i];
+		if (href === '/suche' && page.url.pathname === href) ins_suchfeld();
+		else void goto(href);
+	}
 	function taste(e: KeyboardEvent) {
 		// „/“ liegt auf einer deutschen Tastatur auf ⇧7.
 		if (e.altKey || (e.shiftKey && e.key !== '/') || e.defaultPrevented || ohne_leiste) return;
@@ -247,10 +267,10 @@
 			return;
 		}
 		if (e.metaKey || e.ctrlKey) {
-			const i = ['1', '2', '3'].indexOf(e.key);
+			const i = ['1', '2', '3', '4', '5'].indexOf(e.key);
 			if (i >= 0) {
 				e.preventDefault();
-				void goto(TABS[i].href);
+				zum_bereich(i);
 			} else if (e.key.toLowerCase() === 'f') {
 				const feld = document.querySelector<HTMLInputElement>('main input[type="search"]');
 				if (!feld) return;
@@ -262,15 +282,14 @@
 		}
 		const ziel = e.target as HTMLElement;
 		if (ziel.closest('input, textarea, select, [contenteditable], dialog[open]') || page.state.einstellungen) return;
-		const i = ['1', '2', '3'].indexOf(e.key);
+		const i = ['1', '2', '3', '4', '5'].indexOf(e.key);
 		if (i >= 0) {
 			e.preventDefault();
-			void goto(TABS[i].href);
+			zum_bereich(i);
 		} else if (e.key === '/') {
 			e.preventDefault();
-			const suchen = () => document.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
-			if (page.url.pathname === '/ablage') suchen();
-			else void goto('/ablage').then(suchen);
+			if (page.url.pathname === '/suche') ins_suchfeld();
+			else void goto('/suche').then(ins_suchfeld);
 		}
 	}
 
@@ -362,7 +381,8 @@
 		<nav
 			class="navigation glas"
 			class:klein={kapsel.klein}
-			class:ohne-linse={stelle < 0}
+			class:ohne-linse={stelle < 0 || stelle === SUCHE}
+			class:weg={auswahl.an}
 			style:--i={Math.max(stelle, 0)}
 			aria-label="Bereiche"
 		>
@@ -390,6 +410,7 @@
 					<!-- Vorgelesen wird erst der Name, dann die Zahl: Sie steht im Symbol, also davor. -->
 					<a
 						href={t.href}
+						class:nur-weit={t.href === '/suche'}
 						aria-current={gewaehlt ? 'page' : undefined}
 						aria-label={p.n > 0 ? `${t.text}, ${p.n} ${p.sagt}` : t.text}
 						class:gewaehlt
@@ -424,10 +445,18 @@
 				</a>
 			{/if}
 		</nav>
+		<!-- Die Suche für sich, aus eigenem Glas: In der Kapsel läge ihre Unschärfe über deren Grund statt über der Seite. -->
+		<a class="suchkreis glas" class:klein={kapsel.klein} class:weg={auswahl.an} class:gewaehlt={stelle === SUCHE} href="/suche" aria-label="Suche" aria-current={stelle === SUCHE ? 'page' : undefined} onclick={(e) => tab_tippen(e, '/suche')}>
+			<Symbol name="suche" groesse="26px" />
+		</a>
+		{#if auswahl.an}<Auswahlleiste />{/if}
 	{/if}
 
-	{#if data.benutzer}<EinstellungenBlatt />{/if}
-	{#if data.benutzer}<Klopft gaeste={data.klopft} />{/if}
+	{#if data.benutzer}
+		<EinstellungenBlatt />
+		<HinzufuegenBlatt />
+		<Klopft gaeste={data.klopft} />
+	{/if}
 </div>
 
 <style>
@@ -540,16 +569,82 @@
 			z-index: 20;
 			/* Mit Rändern in die Mitte, nicht mit `transform`: Auf einem iPhone wirkte das einmal doppelt, und die halbe Leiste lag neben dem Schirm. */
 			left: 0;
-			right: 0;
+			/* Vier Bereiche in der Kapsel, daneben der Kreis: Zusammen stehen sie in der Mitte. */
+			right: var(--kreis);
 			margin-inline: auto;
 			bottom: var(--kapsel-unten);
 			height: var(--kapsel-hoehe);
-			width: min(calc(100vw - 2 * var(--seitenrand)), 278px);
+			width: var(--kapsel-breite);
 			padding: 4px;
 			border-radius: var(--radius-rund);
 			box-sizing: border-box;
-			transform-origin: 50% 100%;
-			transition: transform 0.28s cubic-bezier(0.3, 0.9, 0.4, 1);
+			transform-origin: calc((var(--kapsel-breite) + var(--kreis)) / 2) 100%;
+			transition:
+				transform 0.28s cubic-bezier(0.3, 0.9, 0.4, 1),
+				opacity 0.18s ease,
+				visibility 0s;
+		}
+
+		.geruest {
+			--kreis: calc(var(--kapsel-hoehe) + var(--raum-2));
+			--kapsel-breite: min(calc(100vw - 2 * var(--seitenrand) - var(--kreis)), 300px);
+		}
+
+		.suchkreis {
+			position: fixed;
+			z-index: 20;
+			left: calc(50% + (var(--kapsel-breite) + var(--kreis)) / 2 - var(--kapsel-hoehe));
+			bottom: var(--kapsel-unten);
+			display: grid;
+			place-items: center;
+			width: var(--kapsel-hoehe);
+			height: var(--kapsel-hoehe);
+			border-radius: 50%;
+			color: var(--text);
+			-webkit-tap-highlight-color: transparent;
+			/* Beide schrumpfen auf dieselbe Mitte zu, sonst ginge zwischen ihnen eine Lücke auf. */
+			transform-origin: calc((var(--kreis) - var(--kapsel-breite)) / 2 - var(--raum-2)) 100%;
+			transition:
+				transform 0.28s cubic-bezier(0.3, 0.9, 0.4, 1),
+				opacity 0.18s ease,
+				color 0.2s ease,
+				visibility 0s;
+		}
+		.suchkreis::before {
+			content: '';
+			position: absolute;
+			inset: 4px;
+			border-radius: inherit;
+			background: var(--linse);
+			opacity: 0;
+			transition: opacity 0.2s ease;
+		}
+		.suchkreis.gewaehlt {
+			color: var(--akzent);
+		}
+		.suchkreis.gewaehlt::before {
+			opacity: 1;
+		}
+		.suchkreis > :global(svg) {
+			position: relative;
+		}
+		.suchkreis:active > :global(svg) {
+			transform: scale(0.9);
+		}
+		.suchkreis.klein {
+			transform: scale(0.84);
+		}
+
+		/* Solange ausgewählt wird, steht dort die Leiste mit dem, was sich tun lässt. */
+		.navigation.weg,
+		.suchkreis.weg {
+			opacity: 0;
+			visibility: hidden;
+			transition-delay: 0s, 0s, 0s, 0.18s;
+		}
+
+		.tabs .nur-weit {
+			display: none;
 		}
 
 		/* Beim Runterscrollen kleiner, als Ganzes skaliert. */
@@ -558,22 +653,23 @@
 		}
 
 		@media (prefers-reduced-motion: reduce) {
-			.navigation.klein {
+			.navigation.klein,
+			.suchkreis.klein {
 				transform: none;
 			}
 		}
 
 		.tabs {
 			display: grid;
-			grid-template-columns: repeat(3, 1fr);
+			grid-template-columns: repeat(4, 1fr);
 			height: 100%;
 		}
 
 		.linse {
 			top: 0;
 			bottom: 0;
-			left: calc(var(--i) * 100% / 3);
-			width: calc(100% / 3);
+			left: calc(var(--i) * 100% / 4);
+			width: calc(100% / 4);
 		}
 
 		.tabs a {
@@ -709,6 +805,7 @@
 
 		.linse,
 		.zahl,
+		.suchkreis,
 		.rand-unten {
 			display: none;
 		}

@@ -1,5 +1,31 @@
 # Änderungsverlauf
 
+## 0.7.0 – 2026-12-28
+
+- Die Ablage lässt sich nach Absender, Art, Jahr und Thema eingrenzen, auch zugleich. Jede Auswahl sagt, wie viel dahintersteht. Themen
+  sind die Tags aus Paperless.
+- Die Suche hat einen eigenen Knopf. Sie findet Wortteile, Beträge und Tage, sucht im Text und zeigt die Stelle, an der es steht. Auf dem
+  Dokument ist sie gelb.
+- Neu ist **Ausgaben**: was auf den Rechnungen und Belegen eines Jahres zusammenkommt, was regelmäßig abgeht, seit wann es teurer ist
+  und wohin das meiste ging. PayPal-Beleg und Rechnung zählen zusammen einmal, Rückzahlungen gehen ab.
+- Berichtigen lässt sich jetzt jedes Dokument, auch eins von vor Kvit, dazu sein Titel und seine Themen. „Alles von …“ führt zu allem
+  vom selben Absender.
+- Mehrere Dokumente auf einmal: Themen zuordnen, teilen, in den Papierkorb.
+- Hinzufügen: ein Papier fotografieren, Blatt für Blatt, oder PDFs auswählen. Am Mac geht auch Hineinziehen.
+- Wegwerfen heißt Papierkorb von Paperless, und gleich danach gibt es „Rückgängig“. Was noch offen ist, lässt sich nicht wegwerfen.
+- Am Mac geht es mit den Pfeiltasten durch die Liste neben dem Dokument, und 1 bis 5 führen in die Bereiche.
+- Die Ablage steht auch da, wenn Paperless gerade nicht antwortet. Eine Wahl gilt sofort, auch wenn die Liste dazu noch unterwegs ist.
+- Las Paperless gerade einen Stapel ein, stand Abgehaktes nach einer Minute wieder unter „Neu“. Jetzt wartet Kvit, bis der Haken dort
+  angekommen ist.
+- Nimmt jemand in Paperless einen alten Beleg für sich, sehen ihn die anderen nach einer Minute nicht mehr. Bisher konnte das eine
+  Stunde dauern.
+- Bei Lohn und anderem Vertraulichen fehlt in den Angaben jetzt die Zeile „Betrag“. Dort stand „keiner“, und wer einen eintrug,
+  überschrieb in Paperless den richtigen.
+
+**Beim Update:** keine Migration. Ein Proxy vor Kvit muss Dateien bis 64 MB durchlassen, sonst scheitert das Hinzufügen
+([betrieb.md](betrieb.md#https)). Hat das Konto von Kvit in Paperless nicht alle Rechte, braucht es zum Hinzufügen und Wegwerfen
+`add_document` und `delete_document`.
+
 ## 0.6.0 – 2026-12-28
 
 - Styr verbinden, ohne einen Schlüssel zu kopieren: Steht es nebenan, erscheint es in den Einstellungen unter „Gefunden“. „Verbinden“

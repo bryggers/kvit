@@ -1,7 +1,7 @@
 # Kvit – Projektgedächtnis (Kern)
 
 **Kvit** ist die App neben Paperless-ngx: ein Push je neuem Dokument, eine Liste dessen,
-was zu überweisen oder zu beantworten ist, und die Ablage mit Suche. Der Name steht groß
+was zu überweisen oder zu beantworten ist, die Ablage mit Suche und die Ausgaben. Der Name steht groß
 („Kvit“), technisch klein (`kvit`). Das Repo ist öffentlich.
 
 | | |
@@ -56,6 +56,7 @@ Ohne `SCHEIN_BENUTZER` in `.env` kommt die Anmeldeseite, dann gilt `anna` oder `
   ([docs/betrieb.md](docs/betrieb.md)).
 - Paperless wird nur über `lib/server/paperless.ts` angesprochen und nur gezielt
   geändert (einzelnes Tag, einzelnes Feld), nie ein ganzes Dokument überschrieben.
+- Listen, Zahlen und Namen kommen aus `register.ts › sichtbare`, damit niemand etwas von einem fremden Dokument erfährt.
 - Styr wird nur über `lib/server/styr.ts` angesprochen, beim Anklopfen auch über `klopfen.ts`, und bekommt nie Preise, Titel oder das Dokument.
 - `lib/nachbar.ts`, `lib/server/klopfen.ts`, `lib/server/kurz.ts` und ihre Tests (`nachbar.test.ts`, `klopfen_gemeinsam.ts`) sind in Kvit,
   Pleje, Styr und Vink dieselben Dateien: immer in allen vieren ändern. Was hier anders ist, steht in `klopfen_hier.ts`.
