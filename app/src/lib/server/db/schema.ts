@@ -60,8 +60,10 @@ export const benutzer = pgTable(
 		email: text('email'),
 		/** Was gemeldet wird: `alles`, oder `offen` für nur das, was eine Handlung braucht. */
 		umfang: text('umfang').notNull().default('alles'),
-		/** Was davor kam, gilt für diese Person als gesehen. */
+		/** Was davor kam, gilt für diese Person als gesehen. Steht seit ihrer ersten Anmeldung fest. */
 		neuAb: zeit('neu_ab').notNull().defaultNow(),
+		/** Was keine Aufgabe hat, zählt erst ab hier: seit sie zum ersten Mal `alles` bekommt (umfang.ts). Leer: ab `neu_ab`. */
+		allesAb: zeit('alles_ab'),
 		/** `picture` vom Anbieter (nur http/https), Quelle für `benutzer_bild`. */
 		bildUrl: text('bild_url'),
 		/** Letzter gelungener Abgleich mit dem Anbieter. */

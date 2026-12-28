@@ -128,7 +128,7 @@ export function mitteilung_erinnerung(d: Dokument, heute: string): Mitteilung {
 
 async function personen(): Promise<Person[]> {
 	return db
-		.select({ id: benutzer.id, oidcSub: benutzer.oidcSub, benutzername: benutzer.benutzername, anzeigename: benutzer.anzeigename, umfang: benutzer.umfang, neuAb: benutzer.neuAb })
+		.select({ id: benutzer.id, oidcSub: benutzer.oidcSub, benutzername: benutzer.benutzername, anzeigename: benutzer.anzeigename, umfang: benutzer.umfang, neuAb: benutzer.neuAb, allesAb: benutzer.allesAb })
 		.from(benutzer)
 		.orderBy(asc(benutzer.angelegtAm));
 }

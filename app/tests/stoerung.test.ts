@@ -13,6 +13,7 @@ import { neue_melden, STAPEL_RUHE_MS } from '#lib/server/melden';
 import { mehrere, stammdaten } from '#lib/server/paperless';
 import { seite_als_bild } from '#lib/server/seiten';
 import { lauf } from '#lib/server/takt';
+import { umfang_setzen } from '#lib/server/umfang';
 import { IBANS, LEER, type Welt } from '../werkzeuge/probewelt/welt';
 import { an, leeren, person, postfach, welt_an, welt_aus } from './hilfe';
 
@@ -238,7 +239,7 @@ describe('Der Posteingang in Paperless', () => {
 		const bo = await person('bo', 'offen');
 		const d = brief();
 		await alles();
-		await db.update(benutzer).set({ umfang: 'alles', neuAb: new Date() }).where(eq(benutzer.id, bo.id));
+		await umfang_setzen(bo.id, 'alles');
 		await dok.gesehen_setzen([d.id], true, anna);
 		expect(d.tags).toEqual([]);
 	});

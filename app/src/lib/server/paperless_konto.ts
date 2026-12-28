@@ -17,6 +17,7 @@ import { db } from './db';
 import { benutzer, pushAnmeldung, sitzung } from './db/schema';
 import { sitzungen_verstummen } from './live';
 import { konten_liste, PaperlessFehler, type PlKonto } from './paperless';
+import { umfang_setzen } from './umfang';
 import { paperless_zugang } from './zugang';
 
 /** Woran `benutzer.oidc_sub` ein Konto aus Paperless erkennt. Die Nummer bleibt, auch wenn sich der Name ändert. */
@@ -145,7 +146,7 @@ export async function konten_nachziehen(jetzt = Date.now()): Promise<void> {
 			continue;
 		}
 		const n = await hinaus([b.id]);
-		if (b.umfang !== 'offen') await db.update(benutzer).set({ umfang: 'offen' }).where(eq(benutzer.id, b.id));
+		await umfang_setzen(b.id, 'offen');
 		if (n) console.log(`[anmeldung] ${b.benutzername} ist in Paperless ${k ? 'gesperrt' : 'gelöscht'} und hier abgemeldet.`);
 	}
 	zuletzt_nachgezogen = jetzt;

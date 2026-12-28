@@ -7,6 +7,7 @@ import { benutzer, dokument, gesehen, merker } from '#lib/server/db/schema';
 import * as dok from '#lib/server/dokumente';
 import { anmelden } from '#lib/server/live';
 import { metriken_text } from '#lib/server/metriken';
+import { umfang_setzen } from '#lib/server/umfang';
 import type { Dok, Welt } from '../werkzeuge/probewelt/welt';
 import { leeren, person, welt_an, welt_aus } from './hilfe';
 
@@ -37,8 +38,8 @@ const nur_offenes = async (p: dok.Person) => (await db.update(benutzer).set({ um
 const neu = async (p: dok.Person) => (await dok.neue(p)).map((x) => x.d.id);
 const haken = async (d: Dok) => (await db.select().from(gesehen).where(eq(gesehen.dokumentId, d.id))).map((g) => g.benutzerId).sort();
 const beide = () => [anna.id, ben.id].sort();
-/** Der Lauf, der einmal je Stunde alles ansieht. */
-const stuendlich = () => dok.nachziehen(true);
+/** Der Lauf, der einmal je Stunde alles ansieht. Nie in derselben Millisekunde wie der davor, sonst hielte Kvit für unterwegs, was der am Eingang änderte. */
+const stuendlich = async () => (await new Promise((r) => setTimeout(r, 5)), await dok.nachziehen(true));
 
 test('erst nach neunzig Tagen, dann für beide, und in Paperless ist der Posteingang leer', async () => {
 	const [jung, alt] = [await ablegen(), await ablegen()];
@@ -110,6 +111,18 @@ test('darf jemand es erst jetzt sehen, ist es für ihn neu', async () => {
 	await stuendlich();
 	await stuendlich();
 	expect([await neu(anna), await neu(ben)]).toEqual([[d.id], []]);
+});
+
+test('wer erst nach langer Zeit wieder alles will, findet höchstens neunzig Tage vor', async () => {
+	await umfang_setzen(ben.id, 'offen');
+	const [alt, jung] = [await ablegen(), await ablegen()];
+	await seit_tagen(alt, 200);
+	await seit_tagen(jung, 80);
+	await stuendlich();
+	await umfang_setzen(ben.id, 'alles');
+	await stuendlich();
+	const [p] = await db.select().from(benutzer).where(eq(benutzer.id, ben.id));
+	expect(await neu(p)).toEqual([jung.id]);
 });
 
 test('was für niemanden neu ist, bleibt in Paperless im Posteingang', async () => {

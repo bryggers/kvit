@@ -7,6 +7,7 @@ import { db } from '#lib/server/db';
 import { benutzer, pushAnmeldung, sitzung } from '#lib/server/db/schema';
 import * as dok from '#lib/server/dokumente';
 import { alten_weg_schliessen, konten_nachziehen, konten_vergessen, mit_paperless_anmelden } from '#lib/server/paperless_konto';
+import { umfang_setzen } from '#lib/server/umfang';
 import { handle } from '../src/hooks.server';
 import { actions, load } from '../src/routes/anmelden/+page.server';
 import { GET as metriken } from '../src/routes/metrics/+server';
@@ -171,6 +172,21 @@ describe('Konten in Paperless ändern sich', () => {
 			// Auf ihren Haken wartet der Posteingang nicht mehr.
 			expect((await alle())[0].umfang).toBe('offen');
 		}
+	});
+
+	test('wieder freigegeben und zurück auf „Alles“: Was vorher neu war, ist es noch', async () => {
+		w.ablegen({ title: 'Bestand', content: 'alt', tags: [], added: '2026-01-01T09:00:00Z' });
+		await dok.aufnehmen();
+		const { id } = await angemeldet();
+		const d = w.ablegen({ title: 'Brief', content: 'neu' });
+		await dok.aufnehmen();
+		w.konten[0].is_active = false;
+		await konten_nachziehen();
+		w.konten[0].is_active = true;
+		await senden({});
+		expect((await alle())[0].umfang).toBe('offen');
+		await umfang_setzen(id, 'alles');
+		expect((await dok.neue((await alle())[0])).map((x) => x.d.id)).toEqual([d.id]);
 	});
 
 	test('wer Superuser ist oder das Recht über eine Gruppe hat, bleibt', async () => {

@@ -2,7 +2,8 @@ import { error, json } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 import { db } from '#lib/server/db';
-import { benutzer, pushAnmeldung } from '#lib/server/db/schema';
+import { pushAnmeldung } from '#lib/server/db/schema';
+import { umfang_setzen } from '#lib/server/umfang';
 
 /**
  * Zwei Einstellungen: die Nachtruhe dieses Geräts (über den Endpunkt, nur
@@ -13,12 +14,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const e = ((await request.json().catch(() => null)) ?? {}) as { endpunkt?: string; umfang?: string; ruhe?: { von: number; bis: number } | null };
 
 	if (e.umfang === 'alles' || e.umfang === 'offen') {
-		if (e.umfang === locals.benutzer.umfang) return json({ erfolg: true });
-		// Wer auf „Alles“ wechselt, soll nicht das ganze letzte Jahr als neu vorfinden.
-		await db
-			.update(benutzer)
-			.set({ umfang: e.umfang, ...(e.umfang === 'alles' ? { neuAb: new Date() } : {}) })
-			.where(eq(benutzer.id, locals.benutzer.id));
+		await umfang_setzen(locals.benutzer.id, e.umfang);
 		return json({ erfolg: true });
 	}
 

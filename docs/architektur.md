@@ -132,13 +132,13 @@ Connect zählt die Großschreibung nicht.
 ## Zu zweit
 
 - **Gesehen** gilt je Person (`gesehen`). Das Eingangs-Tag in Paperless geht weg, wenn alle,
-  die „Alles“ eingestellt haben, ein Dokument abgehakt haben. Was vor ihrem Wechsel auf
-  „Alles“ kam, zählt dabei nicht. Nimmt es jemand in Paperless weg, gilt es für alle als
-  gesehen. Kvit merkt sich, wie es das Tag selbst geändert hat, bis es dort angekommen ist:
-  Paperless tut das hinter seiner Warteschlange, und liest es gerade einen Stapel ein, steht
-  das alte Tag noch minutenlang da. Erst danach heißt ein Unterschied, dass es jemand in
-  Paperless war. Änderungen am Tag gehen einzeln nacheinander hinaus, damit sich „abhaken“
-  und „zurücknehmen“ nicht überholen.
+  die „Alles“ eingestellt haben, ein Dokument abgehakt haben. Gewartet wird nur auf das, was
+  bei ihnen unter „Neu“ steht. Ist das Tag schon weg, bringt Umschalten es nicht zurück.
+  Nimmt es jemand in Paperless weg, gilt es für alle als gesehen. Kvit merkt sich, wie es das
+  Tag selbst geändert hat, bis es dort angekommen ist: Paperless tut das hinter seiner
+  Warteschlange, und liest es gerade einen Stapel ein, steht das alte Tag noch minutenlang da.
+  Erst danach heißt ein Unterschied, dass es jemand in Paperless war. Änderungen am Tag gehen
+  einzeln nacheinander hinaus, damit sich „abhaken“ und „zurücknehmen“ nicht überholen.
 - **Nach neunzig Tagen** (`dokument.neu_seit`) setzt der stündliche Lauf den Haken selbst
   (`altes_abhaken`), für jeden, bei dem etwas noch „Neu“ ist. Es ist ein gewöhnlicher Haken, das
   Eingangs-Tag geht also mit weg.
@@ -155,7 +155,11 @@ Connect zählt die Großschreibung nicht.
 - **Dran:** Wer die IBAN kopiert oder den GiroCode öffnet, steht eine Stunde lang bei den
   anderen als „gerade dran“. Sind es zwei zugleich, sehen es beide. Am Dokument steht nur, wer
   zuletzt dazukam, die übrigen merkt sich der Server im Speicher.
-- Die erste Person bekommt alles gemeldet, jede weitere zunächst nur Offenes (`umfang`).
+- **Was man mitbekommt** (`umfang`): Die erste Person bekommt alles gemeldet, jede weitere
+  zunächst nur Offenes. Umschalten hakt nichts ab (`umfang.ts`). Zurück auf „Alles“ steht unter
+  „Neu“ wieder, was noch keinen Haken hat, auch was inzwischen kam. Nur beim ersten Mal zählt,
+  was keine Aufgabe hat, erst ab diesem Augenblick (`benutzer.alles_ab`). Sonst stünde da jeder
+  Brief seit der ersten Anmeldung (`benutzer.neu_ab`).
 
 ## Belege von vor Kvit
 

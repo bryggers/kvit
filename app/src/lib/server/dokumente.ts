@@ -733,7 +733,7 @@ export async function neu_lesen(id: number): Promise<boolean> {
 /* Wer was sieht                                                       */
 /* ------------------------------------------------------------------ */
 
-export type Person = Pick<Benutzer, 'id' | 'oidcSub' | 'benutzername' | 'anzeigename' | 'umfang' | 'neuAb'>;
+export type Person = Pick<Benutzer, 'id' | 'oidcSub' | 'benutzername' | 'anzeigename' | 'umfang' | 'neuAb' | 'allesAb'>;
 /** Was es braucht, um zu entscheiden, wem ein Dokument gehört. */
 export type Wer = Pick<Person, 'benutzername' | 'oidcSub'>;
 
@@ -760,13 +760,14 @@ export const vorname = (p: Pick<Person, 'anzeigename'>) => p.anzeigename.trim().
 /**
  * „Neu“ ist für jede Person, was ihr gemeldet wird und was sie noch nicht
  * abgehakt hat: alles, oder nur das, was eine Handlung braucht. Hat die
- * andere Person es schon erledigt, steht es trotzdem noch da.
+ * andere Person es schon erledigt, steht es trotzdem noch da. Umschalten
+ * zwischen beidem hakt nichts ab (umfang.ts).
  */
 const ist_neu = (p: Person): SQL =>
 	and(
 		sichtbar(p),
 		gte(dokument.hinzugefuegtAm, p.neuAb),
-		p.umfang === 'alles' ? undefined : isNotNull(dokument.aufgabe),
+		p.umfang !== 'alles' ? isNotNull(dokument.aufgabe) : p.allesAb ? or(isNotNull(dokument.aufgabe), gte(dokument.hinzugefuegtAm, p.allesAb)) : undefined,
 		sql`not exists (select 1 from ${gesehen} where ${gesehen.dokumentId} = ${dokument.id} and ${gesehen.benutzerId} = ${p.id})`
 	)!;
 
@@ -866,7 +867,7 @@ export async function gesehen_setzen(ids: number[], an: boolean, p: Person, am?:
 	return nummern;
 }
 
-/** Fehlt noch der Haken von jemandem, der alles bekommt? Was vor dem Wechsel auf „Alles“ kam, gilt für diese Person als gesehen. */
+/** Fehlt noch der Haken von jemandem, der alles bekommt? Gewartet wird nur auf das, was bei dieser Person unter „Neu“ steht (`ist_neu`). */
 const wartet_auf_haken = () => exists(
 	db
 		.select({ eins: sql`1` })
@@ -875,6 +876,7 @@ const wartet_auf_haken = () => exists(
 			and(
 				eq(benutzer.umfang, 'alles'),
 				lte(benutzer.neuAb, dokument.hinzugefuegtAm),
+				or(isNull(benutzer.allesAb), lte(benutzer.allesAb, dokument.hinzugefuegtAm), isNotNull(dokument.aufgabe)),
 				or(
 					isNull(dokument.besitzer),
 					// Wie `ist_konto_von`.

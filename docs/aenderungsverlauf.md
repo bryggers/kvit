@@ -1,5 +1,15 @@
 # Änderungsverlauf
 
+## 0.7.3 – 2026-12-28
+
+- Wer unter „Was du mitbekommst“ kurz auf „Nur, wenn etwas zu tun ist“ stellte und wieder zurück, fand „Neu“ leer vor. Kvit hielt alles für
+  gesehen, was vor dem Umschalten kam. Jetzt steht wieder da, was noch keinen Haken hat.
+- Wählt jemand zum ersten Mal „Jedes neue Dokument“, bleibt stehen, was schon unter „Neu“ stand. Auch das verschwand bisher.
+
+**Beim Update:** eine Migration (`0005`), eine Spalte. Was bei der ersten Person eines Haushalts durch das Umschalten verschwunden war, steht
+danach wieder unter „Neu“, soweit es keine neunzig Tage her ist. Bei den anderen ist nicht mehr zu erkennen, ob etwas fehlt. In der Ablage
+steht alles.
+
 ## 0.7.2 – 2026-12-28
 
 - **Dunkles Symbol für den Home-Bildschirm.** Wer das Symbol auch im hellen Stil dunkel haben möchte,

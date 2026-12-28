@@ -21,6 +21,7 @@ import { ZU_ALT } from '#lib/server/lesen/pruefen';
 import { tage_dazu, tage_zwischen } from '#lib/server/lesen/text';
 import { erinnern, erledigte_melden, neue_melden, wieder_offen_melden } from '#lib/server/melden';
 import { PaperlessFehler, stammdaten } from '#lib/server/paperless';
+import { umfang_setzen } from '#lib/server/umfang';
 import { tag_schluessel } from '#lib/zeit';
 import { IBANS, LEER, welt_bauen, welt_starten, type Dok, type Fund, type Welt } from '../werkzeuge/probewelt/welt';
 import { leeren, person, postfach, type Post } from './hilfe';
@@ -47,7 +48,7 @@ type Schritt =
 	| { tu: 'ki_liest'; d?: number; wie: Lesart }
 	| { tu: 'loeschen' | 'in_den_eingang' | 'aus_dem_eingang'; d?: number }
 	| { tu: 'besitzer'; d?: number; wem?: number }
-	| { tu: 'umfang'; umfang: 'alles' | 'offen' }
+	| { tu: 'umfang'; umfang: 'alles' | 'offen'; p?: 1 }
 	| { tu: 'stoerung'; was: Stoerung; aus?: true }
 	/** `b` geschieht, während `a` auf die `n`-te Antwort von Paperless, der KI oder dem Push-Dienst wartet. */
 	| { tu: 'mitten'; a: Schritt; n: number; b: Schritt }
@@ -80,6 +81,8 @@ const BEKANNT: [string, Schritt[]][] = [
 	['das Zurücknehmen scheitert', [{ tu: 'kommt', was: 'brief' }, { tu: 'lauf' }, { tu: 'gesehen' }, { tu: 'stoerung', was: 'schreiben' }, { tu: 'ungesehen' }]],
 	['die Bestätigung geht verloren', [{ tu: 'kommt', was: 'brief' }, { tu: 'lauf' }, { tu: 'stoerung', was: 'antwort' }, { tu: 'gesehen' }]],
 	['die Bestätigung geht verloren, dann zurückgenommen', [{ tu: 'kommt', was: 'brief' }, { tu: 'lauf' }, { tu: 'stoerung', was: 'antwort' }, { tu: 'gesehen' }, { tu: 'stoerung', was: 'antwort', aus: true }, { tu: 'ungesehen' }]],
+	['hin- und hergeschaltet', [{ tu: 'kommt', was: 'brief' }, { tu: 'lauf' }, { tu: 'umfang', umfang: 'offen' }, { tu: 'kommt', was: 'brief' }, { tu: 'lauf' }, { tu: 'umfang', umfang: 'alles' }]],
+	['Bo bekommt erst nach einer Weile alles', [{ tu: 'kommt', was: 'brief' }, { tu: 'kommt', was: 'rechnung' }, { tu: 'lauf' }, { tu: 'umfang', umfang: 'alles', p: 1 }, { tu: 'zeit', min: 5 }, { tu: 'kommt', was: 'brief' }, { tu: 'lauf' }]],
 	['abgehakt, während Kvit nach dem Rest des Stapels fragt', [{ tu: 'kommt', was: 'rechnung', scan: true }, { tu: 'lauf' }, { tu: 'mitten', a: { tu: 'zeit', min: 5 }, n: 9, b: { tu: 'erledigen' } }]],
 	['abgehakt, während die Mitteilungen hinausgehen', [{ tu: 'kommt', was: 'rechnung', scan: true }, { tu: 'kommt', was: 'rechnung', scan: true }, { tu: 'lauf' }, { tu: 'mitten', a: { tu: 'zeit', min: 5 }, n: 11, b: { tu: 'erledigen', d: 1 } }]]
 ];
@@ -116,7 +119,7 @@ function erfinden(z: () => number): Schritt[] {
 		if (x < 0.3) return zeit();
 		if (x < 0.53) return tippen();
 		if (x < 0.64) return drueben();
-		if (x < 0.65) return { tu: 'umfang', umfang: eins('alles', 'offen') };
+		if (x < 0.65) return { tu: 'umfang', umfang: eins('alles', 'offen'), p: wohl(0.5, 1 as const) };
 		if (x < 0.66) return { tu: 'zugleich', l: Array.from({ length: 6 }, () => ({ ...kommt(), scan: true }) as Schritt) };
 		if (x < 0.72) return { tu: 'stoerung', was: eins('ki', 'guthaben', 'paperless', 'antwort', 'schreiben', 'eins'), aus: wohl(0.4, true) };
 		if (GLEICHZEITIG && x < 0.84) return { tu: 'zugleich', l: [lange(), z() < 0.6 ? tippen() : lange(), ...(z() < 0.4 ? [lange()] : [])] };
@@ -157,6 +160,8 @@ type Beleg = {
 let w: Welt;
 let server: Awaited<ReturnType<typeof welt_starten>>['server'];
 let personen: dok.Person[] = [];
+/** Seit wann jemand auch bekommt, was keine Aufgabe hat. Zählt vom ersten Mal an, auch wenn es zwischendurch anders war. */
+let alles_seit: number[] = [];
 let belege: Beleg[] = [];
 let rechnungen: Rechnung[] = [];
 /** Was nach dem vorigen Schritt in der Datenbank stand. */
@@ -346,7 +351,10 @@ async function ausfuehren(s: Schritt): Promise<unknown> {
 		return;
 	}
 	if (s.tu === 'umfang') {
-		[personen[1]] = await db.update(benutzer).set({ umfang: s.umfang, ...(s.umfang === 'alles' ? { neuAb: new Date() } : {}) }).where(eq(benutzer.id, personen[1].id)).returning();
+		const [i, { id }] = [s.p ?? 0, wer(s)];
+		await umfang_setzen(id, s.umfang);
+		[personen[i]] = await db.select().from(benutzer).where(eq(benutzer.id, id));
+		if (s.umfang === 'alles') alles_seit[i] = Math.min(alles_seit[i], uhr);
 		for (const b of belege) b.andere_leute = b.r.leise = true;
 		return;
 	}
@@ -426,6 +434,8 @@ async function ausfuehren(s: Schritt): Promise<unknown> {
 /* ------------------------------------------------------------------ */
 
 const darf = (p: dok.Person, z: Dokument) => z.besitzer === null || z.besitzer === p.benutzername;
+/** Steht bei dieser Person unter „Neu“: was sie bekommt und noch nicht abgehakt hat. */
+const ist_neu = (p: dok.Person, z: Dokument) => darf(p, z) && !beleg(z.id).haken.has(p.id) && (z.aufgabe !== null || (p.umfang === 'alles' && z.hinzugefuegtAm.getTime() >= alles_seit[personen.indexOf(p)]));
 const FORDERT = /bitte(?: bis .*| heute noch)? überweisen|(?:Tage Zeit|noch offen|ist die Frist|letzte Tag|Tagen offen): /i;
 const ERINNERT = /^(?:Seit \d+ Tagen offen|Die Frist ist vorbei|Heute ist der letzte Tag|Morgen ist die Frist|Noch \d+ Tage Zeit|Bitte .+ überweisen, danach ist )/;
 const aus_marke = (m: Post) => Number(m.marke.match(/^dokument-(\d+)$/)?.[1]);
@@ -489,6 +499,11 @@ async function ansehen() {
 		const ist = haken.filter((h) => h.dokumentId === z.id).map((h) => h.benutzerId);
 		if (ist.sort().join() !== [...b.haken].sort().join()) melden('H1', `${was}: gesehen von ${ist.length} statt ${b.haken.size}`);
 	}
+	// „Neu“ ist, was jemand bekommt und noch nicht abgehakt hat. Umschalten blendet etwas aus, hakt es aber nicht ab.
+	for (const p of personen) {
+		const [ist, soll] = [(await dok.neue(p)).map((x) => x.d.id), [...alle.values()].filter((z) => ist_neu(p, z)).map((z) => z.id)].map((l) => l.sort((a, b) => a - b).map(nummer).join(', '));
+		if (ist !== soll) melden('N1', `Bei ${p.benutzername} steht unter „Neu“: ${ist || 'nichts'}, richtig wäre: ${soll || 'nichts'}`);
+	}
 	// Von derselben Rechnung ist nur eine offen, sonst zahlt sie jemand zweimal.
 	for (const r of rechnungen) {
 		const l = [...alle.values()].filter((z) => beleg(z.id).r === r && offen(z));
@@ -510,7 +525,7 @@ async function am_ende() {
 		const felder = Object.fromEntries(d.custom_fields.map((f) => [w.felder.find((x) => x.id === f.field)!.name, f.value]));
 		const soll = { Betrag: z.betrag === null ? undefined : `EUR${z.betrag.toFixed(2)}`, 'Erledigt am': z.erledigtAls === 'getan' ? tag_schluessel(z.erledigtAm!) : undefined, 'Fällig am': z.aufgabe && z.faellig && z.erledigtAls !== 'unnoetig' ? z.faellig : undefined };
 		for (const [k, wert] of Object.entries(soll)) if (felder[k] !== wert && !(k === 'Fällig am' && b.hand.faellig && !offen(z))) melden(`P3 ${k}`, `${was}: in Paperless ${felder[k]}, richtig wäre ${wert}`);
-		const fehlt = personen.some((p) => p.umfang === 'alles' && p.neuAb <= z.hinzugefuegtAm && darf(p, z) && !b.haken.has(p.id));
+		const fehlt = personen.some((p) => p.umfang === 'alles' && ist_neu(p, z));
 		if (!b.andere_leute && (d.tags.length ? b.haken.size && !fehlt : fehlt)) melden('P4', `${was} haben ${fehlt ? 'nicht ' : ''}alle gesehen, im Eingang liegt es ${d.tags.length ? 'noch' : 'nicht mehr'}`);
 		for (const p of personen) if (offen(z) && darf(p, z) && !b.r.leise && !postfach.some((x) => x.an === p.benutzername && (x.pfad.endsWith(`/${z.id}`) || x.marke === 'stapel'))) melden('M7', `${p.benutzername} hat von ${was} nie etwas gehört`);
 	}
@@ -541,6 +556,7 @@ async function ablauf(saat: number, schritte: Schritt[]): Promise<Verstoss | und
 	w = welt_bauen();
 	w.konten.push({ id: 9, username: 'scanner' });
 	personen = [await person('anna'), await person('bo', saat % 3 ? 'offen' : 'alles')];
+	alles_seit = [0, saat % 3 ? Infinity : 0];
 	[belege, rechnungen, freie, nebenher, stoerungen, stand] = [[], [], [], [], new Set(), new Map()];
 	[verstoss, mitten, laeuft, schritt_nr, naechste] = [undefined, undefined, false, 0, 0];
 	// Eigene Nummern je Ablauf: Was Kvit sich im Speicher merkt, überlebt den einzelnen.

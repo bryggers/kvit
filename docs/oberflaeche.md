@@ -128,6 +128,8 @@ dem Papier, als Textmarker.
 - **Nach neunzig Tagen gilt etwas von selbst als gesehen.** Sonst sammelt sich über die Jahre alles, was
   jemand nie abhakt. Zu Überweisendes bleibt in „Offen“. Gezählt wird, seit es in „Neu“ steht, nicht
   seit es in Paperless liegt.
+- **Umschalten unter „Was du mitbekommst“ hakt nichts ab.** Zurück auf „Jedes neue Dokument“ steht unter „Neu“
+  wieder alles, was noch keinen Haken hat.
 - **„Bitte ansehen“ bleibt in „Neu“, bis es jemand tut.** Das konnte Kvit nicht lesen, oder es weiß nicht,
   ob etwas zu überweisen ist. In „Offen“ steht es nicht, nach neunzig Tagen wäre es also ganz weg.
 - **Belege von vor Kvit** zeigen den Betrag aus dem Feld „Betrag“ in Paperless, sonst den aus
