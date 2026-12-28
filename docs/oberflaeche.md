@@ -102,6 +102,8 @@ dem Papier, als Textmarker.
 
 ## Entscheidungen
 
+- **Der Titel eines Bereichs steht auf der Höhe des Profilbilds,** auf Unterseiten unter „‹ …“ (`Seite.svelte`). Links oben steht in den
+  Bereichen deshalb kein Knopf, „Auswählen“ steht rechts. Passt der Titel nicht neben die Knöpfe, steht er darunter.
 - **Vier Bereiche und daneben ein runder Knopf für die Suche,** wie in iOS. Ein zweiter Tipp darauf springt ins Feld. Am Mac geht es mit
   den Tasten 1 bis 5 und `/`.
 - **Ein Filter bietet nur an, was etwas findet,** und sagt, wie viel. Ist 2026 gewählt, stehen bei den Absendern nur die mit Post aus

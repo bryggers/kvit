@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## 0.8.2 (2026-12-28)
+
+- **Der Titel eines Bereichs steht auf der Höhe des Profilbilds.** Bisher stand er eine Zeile tiefer, jetzt passt mehr auf den Schirm. In der Ablage
+  ist „Auswählen“ dafür nach rechts gerückt, neben das Plus.
+
 ## 0.8.1 (2026-12-28)
 
 - Der einmalige Einrichtungslink öffnet das Formular auch im bereits geöffneten Tab.

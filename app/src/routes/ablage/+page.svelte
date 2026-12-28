@@ -37,8 +37,7 @@
 <svelte:head><title>Ablage – Kvit</title></svelte:head>
 
 <Seite titel="Ablage">
-	{#snippet links()}<AuswahlKnopf da={data.zeilen.length > 0} />{/snippet}
-	{#snippet rechts()}{#if auswahl.an}<AlleKnopf filter={grenzen.filter} />{:else}{#if !data.nur_lesen}<HinzufuegenKnopf />{/if}<EinstellungenKnopf />{/if}{/snippet}
+	{#snippet rechts()}{#if auswahl.an}<AlleKnopf filter={grenzen.filter} />{/if}<AuswahlKnopf da={data.zeilen.length > 0} />{#if !auswahl.an}{#if !data.nur_lesen}<HinzufuegenKnopf />{/if}<EinstellungenKnopf />{/if}{/snippet}
 
 	{#if data.auswahl}<Merkmale {grenzen} auswahl={data.auswahl} ongewaehlt={sagen} />{/if}
 	<div class="ergebnis" aria-busy={grenzen.unterwegs}>
