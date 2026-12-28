@@ -3,7 +3,7 @@
 ## 0.7.2 – 2026-12-28
 
 - **Dunkles Symbol für den Home-Bildschirm.** Wer das Symbol auch im hellen Stil dunkel haben möchte,
-  wählt in Safari unter `/dunkel/akzent.html` zwischen einem farbigen Detail und dem ganzen Zeichen in Farbe.
+  öffnet in Safari `/dunkel/farbe.html` und fügt das Zeichen in der App-Farbe hinzu.
   Das bisherige Symbol bleibt unverändert.
 
 **Beim Update:** keine Migration.
