@@ -7,7 +7,7 @@
  * gesetzt und Kvit das Dokument gelesen hat (melden.ts).
  */
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm';
-import { PAPERLESS_NUR_LESEN } from '$app/env/private';
+import { nur_lesen } from './lesemodus';
 import { tag_mit_monat, type Geld } from '#lib/dokument';
 import type { Stueck } from '#lib/nachschub';
 import { tag_schluessel } from '#lib/zeit';
@@ -889,7 +889,7 @@ const wartet_auf_haken = () => exists(
 
 /** Was abgehakt ist und in Paperless trotzdem noch im Eingang liegt, dazu alles, was beim letzten Mal scheiterte. */
 async function eingang_aufraeumen() {
-	if (PAPERLESS_NUR_LESEN) return;
+	if (nur_lesen()) return;
 	const abgehakt = exists(db.select({ eins: sql`1` }).from(gesehen).where(eq(gesehen.dokumentId, dokument.id)));
 	const l = await db.select({ id: dokument.id }).from(dokument).where(and(eq(dokument.eingang, true), abgehakt, sql`not ${wartet_auf_haken()}`)).limit(200);
 	const laeuft = gleicht_an !== undefined;

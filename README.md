@@ -119,11 +119,12 @@ Eigene Dokumenttypen und Felder sind kein Problem: Kvit nimmt, was es in Paperle
 mkdir kvit && cd kvit
 curl -LO https://raw.githubusercontent.com/bryggers/kvit/main/docker/docker-compose.yml
 curl -L -o .env https://raw.githubusercontent.com/bryggers/kvit/main/app/.env.example && chmod 600 .env
-# In .env ORIGIN, PAPERLESS_URL und PAPERLESS_TOKEN ausfüllen, dann:
-docker compose up -d
+# In .env ORIGIN auf die eigene Adresse setzen, dann:
+docker compose up -d --wait
+docker compose exec kvit cat /tmp/kvit-einrichten
 ```
 
-Das Abbild gibt es für amd64 und arm64. Danach die Adresse öffnen und sich mit dem Konto aus Paperless anmelden. Zu sehen ist alles, was dort niemandem gehört, dazu das Eigene.
+Das Abbild gibt es für amd64 und arm64. Öffne den einmaligen Link nur selbst. Trage die Adresse von Paperless und den API-Token aus dem Profil eines eigenen Kontos für Kvit ein. „Nur lesen“ ist anfangs an. Nach der Prüfung meldest du dich mit deinem persönlichen Paperless-Konto an. Wer schon `PAPERLESS_URL` und `PAPERLESS_TOKEN` gesetzt hat, kommt direkt zur Anmeldung und braucht den letzten Befehl nicht. Zu sehen ist alles, was dort niemandem gehört, dazu das Eigene.
 
 Was schon in Paperless liegt, meldet Kvit nicht nach. Nur was dort noch das Eingangs-Tag hat, liest es beim ersten Start und stellt es still unter **Neu**. Zum Ausprobieren gibt es `PAPERLESS_NUR_LESEN=an`, dann liest Kvit nur mit und ändert dort nichts.
 

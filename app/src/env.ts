@@ -3,8 +3,8 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 /**
  * Alle Umgebungsvariablen von Kvit an einer Stelle, mit Prüfung beim
  * Start. Fährt der Server hoch, stimmt die Konfiguration, statt dass das
- * erste Dokument in einen Fehler läuft. Pflicht sind die Datenbank und
- * der Zugang zu Paperless.
+ * erste Dokument in einen Fehler läuft. Ohne Paperless-Zugang startet eine leere
+ * Installation mit der einmaligen Einrichtung.
  *
  * Ob OpenID Connect nur halb eingerichtet ist, prüft `anmeldung_konfig()`
  * in lib/server/anmeldung_konfig.ts beim Start.
@@ -131,11 +131,11 @@ export const variables = defineEnvVars({
 	 * hier etwas ändert (lib/server/zugang.ts). */
 	PAPERLESS_URL: {
 		description: 'Adresse von Paperless-ngx, wie Kvit sie erreicht, z. B. https://paperless.example.org',
-		schema: (wert) => adresse('PAPERLESS_URL')(pflicht('PAPERLESS_URL')(wert))!
+		schema: (wert) => adresse('PAPERLESS_URL')(wert) ?? ''
 	},
 	PAPERLESS_TOKEN: {
 		description: 'API-Token eines Kontos, das alle Dokumente sehen und ändern darf (Paperless › Profil).',
-		schema: pflicht('PAPERLESS_TOKEN')
+		schema: (wert) => freiwillig(wert) ?? ''
 	},
 	PAPERLESS_LINK: {
 		description: 'Adresse von Paperless im Browser, wenn sie eine andere ist. Leer = PAPERLESS_URL.',

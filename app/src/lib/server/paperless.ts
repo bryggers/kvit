@@ -9,7 +9,8 @@
  *
  * Mit PAPERLESS_NUR_LESEN=an bleibt jede Änderung aus und steht nur im Log.
  */
-import { FELD_BETRAG, FELD_ERLEDIGT, FELD_FAELLIG, PAPERLESS_NUR_LESEN } from '$app/env/private';
+import { FELD_BETRAG, FELD_ERLEDIGT, FELD_FAELLIG } from '$app/env/private';
+import { nur_lesen } from './lesemodus';
 import { paperless_zugang, zugang_nummer, type Zugang } from './zugang';
 
 export class PaperlessFehler extends Error {
@@ -82,7 +83,7 @@ async function holen<T>(pfad: string, suche: Suche = {}, an?: Zugang): Promise<T
 }
 
 async function senden(methode: 'POST' | 'PATCH' | 'DELETE', pfad: string, inhalt?: unknown, an?: Zugang): Promise<unknown> {
-	if (PAPERLESS_NUR_LESEN) {
+	if (nur_lesen()) {
 		console.log(`[paperless] nur lesen, nicht geändert: ${methode} ${pfad} ${JSON.stringify(inhalt ?? null).slice(0, 160)}`);
 		return null;
 	}
@@ -200,7 +201,7 @@ export async function namen(d: Nummern) {
 async function anlegen(pfad: string, name: string, wo: (s: Stammdaten) => Map<number, string>): Promise<number | null> {
 	const r = (await senden('POST', pfad, { name, owner: null })) as { id: number } | null;
 	const s = await stammdaten(true);
-	if (PAPERLESS_NUR_LESEN) return null;
+	if (nur_lesen()) return null;
 	// Brach nur die Antwort ab, gibt es ihn trotzdem. Ohne Nummer nähme die Änderung danach den bisherigen weg.
 	const id = r?.id ?? [...wo(s)].find(([, n]) => n === name)?.[0];
 	if (id === undefined) throw new PaperlessFehler(`Paperless antwortet unvollständig: „${pfad}“ ohne Nummer`, 0);
@@ -213,7 +214,7 @@ export const absender_anlegen = (name: string) => anlegen('/api/correspondents/'
 /* ------------------------------------------------------------------ */
 
 /** Was das Konto von Kvit mindestens dürfen muss. Ein Superuser darf alles. */
-const NOETIG = ['view_document', 'view_correspondent', 'view_documenttype', 'view_tag', 'view_customfield', 'view_user', 'view_paperlesstask', ...(PAPERLESS_NUR_LESEN ? [] : ['change_document'])];
+const noetig = (lesen: boolean) => ['view_document', 'view_correspondent', 'view_documenttype', 'view_tag', 'view_customfield', 'view_user', 'view_paperlesstask', ...(lesen ? [] : ['change_document'])];
 
 /** `kein_paperless`: Dort antwortet etwas anderes. */
 export type Befund = { konto: { username: string; superuser: boolean } } | { fehler: string; kein_paperless?: true };
@@ -221,7 +222,7 @@ export type Befund = { konto: { username: string; superuser: boolean } } | { feh
 const zu_wenig = (wer: string): Befund => ({ fehler: `${wer} darf in Paperless nicht alles, was Kvit braucht. Am einfachsten ist der Token eines Superusers.` });
 
 /** Was eine Antwort auf /api/ui_settings/ heißt. `ziel`: wohin sie weiterleitet. */
-export function befund_deuten(status: number, daten: unknown, url: string, ziel: string | null = null): Befund {
+export function befund_deuten(status: number, daten: unknown, url: string, ziel: string | null = null, lesen = nur_lesen()): Befund {
 	const d = (daten && typeof daten === 'object' ? daten : {}) as { detail?: unknown; user?: { username?: string; is_superuser?: boolean }; permissions?: string[] };
 	if (status === 406) return { fehler: ZU_ALT };
 	// Ohne `detail` weist nicht Paperless ab, sondern etwas davor.
@@ -234,19 +235,19 @@ export function befund_deuten(status: number, daten: unknown, url: string, ziel:
 	}
 	if (status !== 200 || !d.user?.username || !Array.isArray(d.permissions)) return { fehler: 'Unter dieser Adresse antwortet kein Paperless.', kein_paperless: true };
 	const { username, is_superuser: superuser = false } = d.user;
-	if (!superuser && !NOETIG.every((r) => d.permissions!.includes(r))) return zu_wenig(`„${username}“`);
+	if (!superuser && !noetig(lesen).every((r) => d.permissions!.includes(r))) return zu_wenig(`„${username}“`);
 	return { konto: { username, superuser } };
 }
 
 /** Antwortet dort ein Paperless, und genügt der Token? Umleitungen folgt es nicht, der Token bleibt beim Ziel. */
-export async function pruefen(z: Zugang): Promise<Befund> {
+export async function pruefen(z: Zugang, lesen = nur_lesen()): Promise<Befund> {
 	try {
 		const r = await fetch(`${z.url}/api/ui_settings/`, {
 			headers: { accept: 'application/json; version=10', authorization: `Token ${z.schluessel}` },
 			redirect: 'manual',
 			signal: AbortSignal.timeout(8000)
 		});
-		return befund_deuten(r.status, await r.json().catch(() => null), z.url, r.headers.get('location'));
+		return befund_deuten(r.status, await r.json().catch(() => null), z.url, r.headers.get('location'), lesen);
 	} catch {
 		return { fehler: 'Unter dieser Adresse antwortet niemand.' };
 	}
@@ -501,7 +502,7 @@ export async function eingang_setzen(ids: number[], drin: boolean): Promise<bool
 	const { eingang } = await stammdaten();
 	if (eingang === null || ids.length === 0) return true;
 	await sammel(drin ? 'add_tag' : 'remove_tag', ids, { tag: eingang });
-	return !PAPERLESS_NUR_LESEN;
+	return !nur_lesen();
 }
 
 /** Die Felder, die Kvit in Paperless führt. Wie sie heißen, sagt die Umgebung; fehlt eins, legt Kvit es beim ersten Schreiben an. */
@@ -633,7 +634,7 @@ export const in_den_papierkorb = (id: number, an: Zugang) => senden('DELETE', `/
 
 /** Gibt Paperless eine Datei zum Einlesen. Liefert die Nummer der Aufgabe, `null`, wenn Kvit nur lesen darf. */
 export async function hochladen(name: string, daten: Uint8Array, art: string): Promise<string | null> {
-	if (PAPERLESS_NUR_LESEN) {
+	if (nur_lesen()) {
 		console.log(`[paperless] nur lesen, nicht hochgeladen: ${daten.byteLength} Bytes`);
 		return null;
 	}
@@ -666,7 +667,7 @@ export async function eigenes_konto(): Promise<EigenesKonto> {
 	if (eigenes?.nummer !== nummer || Date.now() - eigenes.am >= EIGENES_MS) {
 		const { user, permissions } = await holen<{ user: { id: number; is_superuser?: boolean }; permissions: string[] }>('/api/ui_settings/');
 		const rechte = new Set(permissions);
-		eigenes = { nummer, am: Date.now(), konto: { id: user.id, darf: (r) => (user.is_superuser === true || rechte.has(r)) && !(PAPERLESS_NUR_LESEN && !r.startsWith('view_')) } };
+		eigenes = { nummer, am: Date.now(), konto: { id: user.id, darf: (r) => (user.is_superuser === true || rechte.has(r)) && !(nur_lesen() && !r.startsWith('view_')) } };
 	}
 	return eigenes.konto;
 }

@@ -19,7 +19,7 @@
 	import Schalter from './Schalter.svelte';
 	import StyrBlatt from './StyrBlatt.svelte';
 	import { erreichbar } from '#lib/erreichbar';
-	import type { Partner } from '#lib/klopfen';
+	import { bonhinweis, type Partner } from '#lib/klopfen';
 	import { NAMEN } from '#lib/nachbar';
 	import { neues_ansagen } from '#lib/neues.svelte';
 	import { am_netz, keine_verbindung, NICHT_ERREICHT } from '#lib/netz';
@@ -357,9 +357,7 @@
 			</li>
 		</ul>
 		<p class="fuss">
-			<!-- Das weiche Trennzeichen: Safari trennt bei großer Schrift sonst „Nachbara-dresse“. -->
-			Unter der Nachbar&shy;adresse gefunden. Verbunden ist es erst, wenn du es dort erlaubst. Danach räumt Kvit Kassenbons in den Vorrat ein, dafür geht das
-			Bild des Bons an Claude.
+			Erlaube die Verbindung auch in Styr. {bonhinweis(data.ki)}
 		</p>
 	</section>
 {/if}
@@ -391,8 +389,9 @@
 		{:else if data.styr}
 			<li><div class="zeile" {...EIN_SATZ}><span class="haupt">Styr</span><span class="wert" class:fehler={data.styr === 'gestört'}>{data.styr}</span></div></li>
 		{/if}
-		<li><div class="zeile" {...EIN_SATZ}><span class="haupt">Belege liest</span><span class="wert">{data.ki}</span></div></li>
+		<li><div class="zeile" {...EIN_SATZ}><span class="haupt">{data.ki ? 'Belege liest' : 'Belege lesen'}</span><span class="wert">{data.ki ?? 'Ohne KI'}</span></div></li>
 	</ul>
+	{#if !nebenan.length && (!data.ki || data.ki === 'Eigener Server')}<p class="fuss">{bonhinweis(data.ki)}</p>{/if}
 </section>
 
 <section class="gruppe">
@@ -408,7 +407,7 @@
 <p class="fassung">Kvit {data.version}</p>
 
 {#if data.zugang}<PaperlessBlatt offen={paperless_offen} zugang={data.zugang} onschliessen={() => (paperless_offen = false)} ongeaendert={neu_laden} />{/if}
-{#if data.styr_zugang}<StyrBlatt offen={styr_offen} {vorschlag} styr={data.styr_zugang.stand} onschliessen={() => (styr_offen = false)} ongeaendert={styr_geaendert} />{/if}
+{#if data.styr_zugang}<StyrBlatt ki={data.ki} offen={styr_offen} {vorschlag} styr={data.styr_zugang.stand} onschliessen={() => (styr_offen = false)} ongeaendert={styr_geaendert} />{/if}
 <Anklopfen bei={klopft_an} onschliessen={() => (klopft_an = null)} onverbunden={umsehen} onvonhand={() => von_hand(nebenan[0]?.url ?? '')} />
 
 <style>

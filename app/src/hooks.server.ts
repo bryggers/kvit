@@ -1,7 +1,7 @@
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { json, redirect, type RequestEvent } from '@sveltejs/kit';
-import { dev } from '$app/env';
-import { PAPERLESS_NUR_LESEN, PAPERLESS_URL, SCHEIN_BENUTZER } from '$app/env/private';
+import { building, dev } from '$app/env';
+import { PAPERLESS_URL, SCHEIN_BENUTZER } from '$app/env/private';
 import { abgleich_wenn_faellig, alle_wenn_faellig } from '#lib/server/abgleich';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { SITZUNGS_COOKIE, benutzer_nach_namen, person_aufnehmen, sitzung_pruefen, sitzungs_cookie_setzen, sitzungs_hash } from '#lib/server/auth';
@@ -13,25 +13,30 @@ import { alten_weg_schliessen } from '#lib/server/paperless_konto';
 import { log_schuetzen } from '#lib/server/protokoll';
 import { push_bereit } from '#lib/server/push';
 import { starten, stoppen } from '#lib/server/takt';
+import { einmalig, vorbereiten } from '#lib/server/erster_start';
+import { nur_lesen } from '#lib/server/lesemodus';
 import { paperless_zugang } from '#lib/server/zugang';
 
 let beenden_registriert = false;
 
-export const init: ServerInit = () => {
+export const init: ServerInit = async () => {
+	if (building) return;
 	log_schuetzen();
 	// Wirft mit einer Anleitung, wenn niemand hineinkäme.
 	const { oidc } = anmeldung_konfig();
 	const anmeldung = dev && SCHEIN_BENUTZER ? 'ohne Anmeldung' : oidc ? `Anmeldung über ${oidc.name} (${oidc.issuer})` : 'Anmeldung mit dem Konto aus Paperless';
 	console.log(`Kvit: ${anmeldung}.`);
-	void paperless_zugang().then(
-		(z) => console.log(`Kvit: Paperless unter ${z.url}${z.url === PAPERLESS_URL ? '' : ', aus den Einstellungen'}${PAPERLESS_NUR_LESEN ? ', nur lesend' : ''}.`),
-		(f) => console.error('Kvit: Verbindung zu Paperless nicht gelesen:', (f as Error).message)
-	);
 	const ki = ki_konfig();
 	console.log(ki ? `Kvit: Belege liest ${ki.anbieter}.` : 'Kvit: Belege werden ohne KI gelesen.');
 	if (!push_bereit()) console.warn('Kvit: Keine Mitteilungen, es fehlt VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY oder VAPID_SUBJECT.');
-	void alten_weg_schliessen().catch((f) => console.error('[anmeldung] Alte Sitzungen nicht beendet:', (f as Error).message));
-	starten();
+	await vorbereiten(() => {
+		void paperless_zugang().then(
+			(z) => console.log(`Kvit: Paperless unter ${z.url}${z.url === PAPERLESS_URL ? '' : ', aus den Einstellungen'}${nur_lesen() ? ', nur lesend' : ''}.`),
+			(f) => console.error('Kvit: Verbindung zu Paperless nicht gelesen:', (f as Error).message)
+		);
+		void alten_weg_schliessen().catch((f) => console.error('[anmeldung] Alte Sitzungen nicht beendet:', (f as Error).message));
+		starten();
+	});
 	if (beenden_registriert) return;
 	beenden_registriert = true;
 	// Offene Ereignisströme sofort schließen, sonst wartet der Server beim Beenden 30 s auf sie.
@@ -89,6 +94,11 @@ function schuetzen(antwort: Response): Response {
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const pfad = event.url.pathname;
+	if (einmalig() && pfad !== '/gesundheit') {
+		if (event.route?.id === '/einrichten') return schuetzen(await resolve(event));
+		redirect(303, '/einrichten');
+	}
+	if (event.route?.id === '/einrichten') redirect(303, '/anmelden');
 	// Auch wenn jemand den Pfad verschlüsselt schreibt (`/%61pi`): SvelteKit findet den Weg trotzdem.
 	if (unter(pfad, '/api') || event.route?.id?.startsWith('/api/')) return schuetzen(abweisen(event) ?? (await resolve(event)));
 	const sitzungs_id = event.cookies.get(SITZUNGS_COOKIE);

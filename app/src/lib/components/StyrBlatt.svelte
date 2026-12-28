@@ -7,6 +7,7 @@
 	 *
 	 * Die Namen der Menüs in der Anleitung sind wörtlich aus Styr übernommen.
 	 */
+	import { bonhinweis } from '#lib/klopfen';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { nach_safari } from '#lib/nach_safari';
@@ -16,7 +17,7 @@
 	import Schalter from './Schalter.svelte';
 
 	type Stand = { url: string; fehler: string | null; selbst: boolean; liste: boolean };
-	let { offen, vorschlag = '', styr, onschliessen, ongeaendert }: { offen: boolean; /** Unter dieser Adresse hat Styr geantwortet. */ vorschlag?: string; styr: Stand | null; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
+	let { ki, offen, vorschlag = '', styr, onschliessen, ongeaendert }: { ki: string | null; offen: boolean; /** Unter dieser Adresse hat Styr geantwortet. */ vorschlag?: string; styr: Stand | null; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
 
 	let adresse = $state('');
 	let schluessel = $state('');
@@ -115,7 +116,7 @@
 		{:else if styr?.fehler}
 			<p class="blatt-fussnote blatt-fehler">{styr.fehler}</p>
 		{:else if !styr}
-			<p class="blatt-fussnote">Styr führt Einkaufsliste und Vorrat. Verbunden liest Kvit von Kassenbons die Artikel und räumt sie dort ein. Dafür geht das Bild des Bons an Claude. Styr bekommt keine Beträge und keine Dokumente.</p>
+			<p class="blatt-fussnote">Styr führt Einkaufsliste und Vorrat. {bonhinweis(ki)} Styr bekommt keine Beträge und keine Dokumente.</p>
 		{/if}
 
 		{#if !styr}

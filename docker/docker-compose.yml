@@ -1,10 +1,11 @@
 # Kvit mit Datenbank, neben einem Paperless, das schon läuft.
 #
 #   curl -L -o .env https://raw.githubusercontent.com/bryggers/kvit/main/app/.env.example
-#   chmod 600 .env          # dann darin ORIGIN und PAPERLESS_… ausfüllen
-#   docker compose up -d
+#   chmod 600 .env          # dann darin ORIGIN ausfüllen
+#   docker compose up -d --wait
+#   docker compose exec kvit cat /tmp/kvit-einrichten
 #
-# Danach die Adresse aus ORIGIN öffnen und sich mit dem Konto aus Paperless
+# Den einmaligen Link öffnen, Paperless verbinden und mit dem eigenen Konto
 # anmelden. Das Datenbank-Passwort und die Schlüssel für Mitteilungen
 # entstehen beim ersten Start und liegen im Volume `geheim`.
 #

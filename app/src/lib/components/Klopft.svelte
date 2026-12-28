@@ -8,13 +8,13 @@
 	import Klopfblatt from './Klopfblatt.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
-	import { TEXTE } from '#lib/klopfen';
+	import { bonhinweis, TEXTE } from '#lib/klopfen';
 	import { NAMEN } from '#lib/nachbar';
 	import { nachladen } from '#lib/nachladen';
 	import type { Gast } from '#lib/server/klopfen';
 
 	/* Mit Vorgabe: Nach dem Zurückspielen einer älteren Fassung fragt eine offene Seite noch einen Server, der das nicht kennt. */
-	let { gaeste = [] }: { gaeste?: Gast[] } = $props();
+	let { ki, gaeste = [] }: { ki: string | null; gaeste?: Gast[] } = $props();
 
 	/** Was gerade dasteht, auch noch beim Hinausfahren. */
 	let frage = $state<Gast | null>(null);
@@ -94,7 +94,7 @@
 			<ul>
 				<li><span>{name} darf hier</span><span class="neben">{TEXTE[frage.app].hier}</span></li>
 				<li><span>Kvit darf dort</span><span class="neben">{TEXTE[frage.app].dort}</span></li>
-				<li><span>Claude bekommt</span><span class="neben">{TEXTE[frage.app].claude}</span></li>
+				<li><span>{ki ?? 'Ohne KI'}</span><span class="neben">{bonhinweis(ki)}</span></li>
 			</ul>
 			<p class="ort">{frage.ort}</p>
 			<button type="button" class="erlauben" aria-disabled={sendet} onclick={() => void antworten('erlauben')}>{sendet ? 'Einen Augenblick …' : 'Erlauben'}</button>

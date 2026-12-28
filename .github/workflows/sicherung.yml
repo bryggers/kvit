@@ -24,12 +24,18 @@ jobs:
       - name: Auf leerer Datenbank starten
         run: |
           echo 'HAUSHALT_NAME=Beispiel' > .env
-          printf '%s\n' 'PAPERLESS_URL=http://host.docker.internal:59110' 'PAPERLESS_TOKEN=probewelt' >> .env
+          echo 'ORIGIN=http://localhost:3400' >> .env
           (cd ../app && WELT_ADRESSE=0.0.0.0 nohup node --experimental-strip-types werkzeuge/probewelt/server.ts >/tmp/welt.log 2>&1 &)
           docker compose up -d --wait --wait-timeout 180
           docker compose exec -T kvit sh -ec 'test "$HAUSHALT_NAME" = Beispiel'
           curl -fsSL http://127.0.0.1:3400/ -o /tmp/start
-          test -s /tmp/start
+          grep -q 'Paperless verbinden' /tmp/start
+          link=$(docker compose exec -T kvit cat /tmp/kvit-einrichten)
+          test "${link%#*}" = http://localhost:3400/einrichten
+          ziel=$(curl -fsS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Origin: http://localhost:3400' -H 'Accept: text/html' \
+            --data-urlencode "code=${link#*#}" --data 'adresse=http://host.docker.internal:59110&token=probewelt&lesen=an' http://localhost:3400/einrichten)
+          test "$ziel" = '303 http://localhost:3400/anmelden'
+          docker compose exec -T kvit test ! -e /tmp/kvit-einrichten
           docker compose exec -T kvit sha256sum /geheim/vapid.json > /tmp/schluessel
       - name: Bestand, Schlüssel und Abbruch bei defektem Dump prüfen
         run: |
@@ -60,5 +66,7 @@ jobs:
           sichern zurueck "$tag"
           docker compose up -d --wait --wait-timeout 180
           test "$(db 'select zahl from probe')" = 42
+          test "$(db "select wert from merker where name='paperless_lesemodus'")" = an
+          curl -fsSL http://localhost:3400/ | grep -q 'Mit deinem Konto aus Paperless'
           docker compose exec -T kvit sha256sum /geheim/vapid.json | cmp /tmp/schluessel -
           curl -fsS http://127.0.0.1:3400/gesundheit >/dev/null

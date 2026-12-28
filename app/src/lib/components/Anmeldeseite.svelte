@@ -16,14 +16,14 @@
 		text = null,
 		symbol = 'person',
 		children
-	}: { titel: string; text?: string | null; symbol?: Symbolname; children?: Snippet } = $props();
+	}: { titel: string; text?: string | null; symbol?: Symbolname | 'kvit'; children?: Snippet } = $props();
 </script>
 
 <svelte:head><title>{titel} – Kvit</title></svelte:head>
 
 <Seite>
 	<div class="anmeldeseite">
-		<Symbol name={symbol} groesse="2.4em" />
+		{#if symbol === 'kvit'}<img src="/symbol.svg" alt="" width="45" height="45" style="border-radius: 24%" />{:else}<Symbol name={symbol} groesse="2.4em" />{/if}
 		<h1>{titel}</h1>
 		{#if text}<p class="text">{text}</p>{/if}
 		{#if children}

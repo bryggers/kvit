@@ -455,7 +455,7 @@
 	{#if data.benutzer}
 		<EinstellungenBlatt />
 		<HinzufuegenBlatt />
-		<Klopft gaeste={data.klopft} />
+		<Klopft ki={data.ki} gaeste={data.klopft} />
 	{/if}
 </div>
 

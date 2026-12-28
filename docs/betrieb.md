@@ -11,10 +11,19 @@ Voraussetzung ist Docker mit Compose ab 2.24.
 mkdir kvit && cd kvit
 curl -LO https://raw.githubusercontent.com/bryggers/kvit/main/docker/docker-compose.yml
 curl -L -o .env https://raw.githubusercontent.com/bryggers/kvit/main/app/.env.example && chmod 600 .env
-docker compose up -d    # erst .env ausfüllen
+docker compose up -d --wait    # erst ORIGIN in .env setzen
 ```
 
-In `.env` gehören drei Angaben, die Vorlage sagt, wohin:
+Lass bei der ersten Einrichtung `PAPERLESS_URL` und `PAPERLESS_TOKEN` leer. Öffne den Link aus
+`docker compose exec kvit cat /tmp/kvit-einrichten` selbst über HTTPS. Wer den Link hat, kann das Archiv festlegen.
+Gib die Adresse aus Sicht des Containers ein und den API-Token aus dem Paperless-Profil. Der Link gilt bis zur
+ersten erfolgreichen Prüfung oder bis zum Neustart. Dann gibt es auf einer leeren Installation einen neuen.
+Kvit speichert den Zugang und die Wahl „Nur lesen“ in der Datenbank. Schütze deshalb auch die Sicherungen.
+
+„Nur lesen“ ist anfangs eingeschaltet. Zum späteren Freigeben in `.env` ausdrücklich
+`PAPERLESS_NUR_LESEN=aus` setzen und `docker compose up -d` ausführen. Die Einstellung in der Datei hat Vorrang.
+
+Wer den Zugang in `.env` einträgt, lässt die Einrichtung in der App aus. Dabei gelten diese Angaben:
 
 | Variable | Was |
 |---|---|
@@ -151,8 +160,7 @@ KI_ADRESSE=http://ollama:11434/v1
 KI_MODELL=qwen3-vl:8b
 ```
 
-Danach `docker compose up -d`. **Maßgeblich ist die Einstellung in der Umgebung.** In der App
-steht an einigen Stellen noch pauschal Claude. Der gewählte Anbieter erhält Text, Titel, Art,
+Danach `docker compose up -d`. In den Einstellungen unter „Verbindungen“ steht, wer Belege liest. Der gewählte Anbieter erhält Text, Titel, Art,
 Datum und Absender der zugelassenen Dokumente. Für Kassenbons muss das Modell Bilder lesen können.
 
 ## Kassenbons in den Vorrat (Styr)

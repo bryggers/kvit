@@ -1,6 +1,10 @@
 # Änderungsverlauf
 
-## Noch ohne Nummer
+## 0.8.0 (2026-12-28)
+
+- **Erster Start.** Ein einmaliger Link vom Server öffnet die Einrichtung von Paperless. „Nur lesen“ ist voreingestellt.
+  Bestehende Installationen mit Adresse und Token in der Umgebung starten wie gewohnt.
+  Die Einstellungen und die Verbindung mit Styr nennen den gewählten KI-Anbieter.
 
 - **Lesen ohne Claude.** Ohne KI erkennt Kvit Zahlungsdaten in XRechnungen, ZUGFeRD und GiroCodes.
   Für Dokumenttexte und Bonbilder lassen sich auch OpenAI und eigene Server wie Ollama

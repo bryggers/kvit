@@ -38,3 +38,11 @@ export function ki_bilden(w: Werte): Lesekonfig | null {
 
 export const ki_konfig = () => ki_bilden({ KI_ANBIETER, KI_ADRESSE, KI_MODELL, KI_SCHLUESSEL, ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL });
 export const ki_bereit = () => ki_konfig() !== null;
+
+/** Nur die Anzeige geht an den Browser. Keine Schlüssel, Modellnamen oder internen Adressen. */
+export function empfaenger(k = ki_konfig()) {
+	if (!k) return null;
+	if (k.anbieter === 'openai') return 'OpenAI';
+	if (k.anbieter === 'kompatibel' || (k.adresse && new URL(k.adresse).hostname !== 'api.anthropic.com')) return 'Eigener Server';
+	return 'Claude';
+}

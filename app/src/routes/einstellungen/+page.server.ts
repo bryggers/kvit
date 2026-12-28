@@ -1,7 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
-import { ANTHROPIC_API_KEY } from '$app/env/private';
 import { VAPID_PUBLIC_KEY } from '$app/env/public';
 import { VERSION } from '#lib/fassung';
 import type { Partner } from '#lib/klopfen';
@@ -51,7 +50,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		styr: styr && (styr.fehler ? 'gestört' : 'verbunden'),
 		/** Auch nur für den, der es ändern darf, und ohne den Schlüssel. */
 		styr_zugang: darf ? { stand: styr } : null,
-		ki: ANTHROPIC_API_KEY ? 'Claude' : 'nur feste Regeln',
 		anbieter: anmeldung_konfig().oidc?.name ?? 'Paperless',
 		version: VERSION
 	};
