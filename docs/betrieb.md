@@ -67,6 +67,11 @@ Adresse mit `https://`. Damit die Bremse beim Anmelden das richtige Gerät zähl
 
 Auf dem iPhone muss Kvit auf dem Home-Bildschirm liegen, das will Apple so.
 
+**Ein dauerhaft dunkles Symbol** gibt es auf Wunsch. Öffne in Safari die Adresse von Kvit
+mit `/dunkel/akzent.html` am Ende. Wähle „Akzent“ oder „Ganz in Farbe“ und tippe dann auf
+**Teilen › Zum Home-Bildschirm**. Dieser Eintrag bleibt auch im hellen Stil dunkel.
+Dein bisheriger Eintrag bleibt erhalten. Prüfe Anmeldung und Mitteilungen im neuen Eintrag.
+
 Beim Hinzufügen nimmt Kvit bis zu 64 MB auf einmal an (`BODY_SIZE_LIMIT`). Ein Proxy davor muss das auch durchlassen, bei nginx
 mit `client_max_body_size 64m`.
 

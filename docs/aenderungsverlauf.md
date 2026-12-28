@@ -1,5 +1,13 @@
 # Änderungsverlauf
 
+## 0.7.2 – 2026-12-28
+
+- **Dunkles Symbol für den Home-Bildschirm.** Wer das Symbol auch im hellen Stil dunkel haben möchte,
+  wählt in Safari unter `/dunkel/akzent.html` zwischen einem farbigen Detail und dem ganzen Zeichen in Farbe.
+  Das bisherige Symbol bleibt unverändert.
+
+**Beim Update:** keine Migration.
+
 ## 0.7.1 – 2026-12-28
 
 - Am iPhone und iPad bleiben abgehakte Belege an ihrer Stelle, bis zweieinhalb Sekunden niemand mehr einen Kreis antippt, und gehen dann
