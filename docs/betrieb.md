@@ -5,7 +5,7 @@ Paperless-ngx ab 3.1, das schon läuft. Das Abbild `ghcr.io/bryggers/kvit` gibt 
 
 ## Einrichten
 
-Voraussetzung ist Docker mit Compose ab 2.24.
+Voraussetzung ist Docker Engine ab 25 mit Compose ab 2.24.
 
 ```sh
 mkdir kvit && cd kvit
@@ -62,7 +62,7 @@ Das ist auch der Weg, wenn eine ältere Kopie genügen muss oder niemand mehr in
 Richtige, setzt man die App darauf zurück:
 
 ```sh
-docker compose exec db psql -U kvit -d kvit -c "delete from zugang where dienst = 'paperless'"
+docker compose exec -T db psql -U kvit -d kvit -c "delete from zugang where dienst = 'paperless'" &&
 docker compose restart kvit
 ```
 
@@ -184,8 +184,10 @@ Beide Adressen müssen aus den Containern erreichbar sein. Dann finden sich die 
 Aus Styr geht es genauso (Einstellungen › Verbindungen). Die Adresse steht dabei: Verbinde und erlaube nur, was du kennst. Der Schlüssel,
 den Kvit so bekommt, öffnet in Styr nur die Kassenbons.
 
-Fehlt „Gefunden“, prüfe Namen, Ports und Erreichbarkeit aus beiden Containern. Sehen sie sich unter einer anderen Adresse als der Browser, hilft `EIGENE_ADRESSE` in der `.env`, etwa
-`http://kvit:3000`: Kvit sucht dann auch unter `http://styr:3000`. Sonst geht es von Hand:
+Fehlt „Gefunden“, prüfe Namen, Ports und Erreichbarkeit aus beiden Containern. Auf einem Rechner hilft ein gemeinsames Docker-Netz,
+[ohne](https://github.com/bryggers/.github/blob/main/ZUSAMMEN.md#eine-app-läuft-schon) oder
+[mit Tailscale-Sidecar](../docker/beispiele/tailscale/LIESMICH.md#mit-styr-verbinden). Dazu gehört in beiden Apps `EIGENE_ADRESSE` in der `.env`,
+hier `http://kvit:3000` und in Styr `http://styr:3000`, mit Sidecar `http://kvit-ts:3000` und `http://styr-ts:3000`: Kvit sucht dann auch dort. Sonst geht es von Hand:
 
 1. In Styr unter Einstellungen › Siri und Kurzbefehle einen Schlüssel anlegen, Name „Kvit“, Bereich „Haushalt (API v1)“.
 2. In Kvit unter Einstellungen › Verbindungen › Styr Adresse und Schlüssel eintragen. Steht Styr schon unter „Gefunden“, führt „Andere
@@ -216,15 +218,18 @@ Pro Tag gibt es einen Stand. Vorzeitig sichern geht mit
 `docker compose run --rm sicherung jetzt`. Die Meldungen stehen in
 `docker compose logs sicherung`.
 
-Kopiere `sicherungen/`, die Compose-Datei und deine `.env` regelmäßig
-verschlüsselt auf einen anderen Rechner. Die Dateien enthalten Schlüssel.
+Kopiere `sicherungen/`, deine `.env` und die Compose-Dateien, auch eine
+`docker-compose.override.yml`, regelmäßig verschlüsselt auf einen anderen
+Rechner. Die Dateien enthalten Schlüssel.
 Für eine externe Datenbank brauchst du eine eigene Sicherung.
 
 Auf einem leeren Rechner vor dem ersten Start die Dateien zurückkopieren.
+Steht in der `docker-compose.override.yml` ein gemeinsames Netz, legst du es
+zuerst an, etwa mit `docker network create bryggers`.
 Das Datum aus `sicherungen/kvit-JJJJ-MM-TT` einsetzen.
 
 ```sh
-docker compose run --rm sicherung zurueck 2026-12-28
+docker compose run --rm sicherung zurueck 2026-12-28 &&
 docker compose up -d
 ```
 
@@ -247,9 +252,9 @@ das bleibt, bis jemand das Dokument in Paperless löscht: nicht einmal 1 KB je D
 Zurückspielen auf einem leeren Rechner, im Ordner mit der Compose-Datei und mit der gesicherten `.env`:
 
 ```sh
-docker compose run --rm -T --no-deps --user root --entrypoint tar kvit xzf - -C / < geheim-….tar.gz
-docker compose up -d --wait db
-gunzip -c kvit-db-….sql.gz | docker compose exec -T db psql -q -U kvit -d kvit
+docker compose run --rm -T --no-deps --user root --entrypoint tar kvit xzf - -C / < geheim-….tar.gz &&
+docker compose up -d --wait db &&
+gunzip -c kvit-db-….sql.gz | docker compose exec -T db psql -q -U kvit -d kvit &&
 docker compose up -d
 ```
 

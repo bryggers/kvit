@@ -13,7 +13,7 @@
 # den Dump davor legen, damit er in derselben Nacht mitkommt.
 #
 # Mitgesichert werden /geheim (Datenbank-Passwort, VAPID-Schlüssel), .env
-# und die Compose-Datei. Ohne die VAPID-Schlüssel müssten nach einer
+# und die Compose-Dateien. Ohne die VAPID-Schlüssel müssten nach einer
 # Wiederherstellung alle Geräte die Mitteilungen neu erlauben.
 #
 # Einstellbar über die Umgebung:
@@ -94,6 +94,7 @@ elif [ ! -f "$KVIT_DIR/.env" ]; then
 fi
 [ -f "$KVIT_DIR/.env" ] && cp "$KVIT_DIR/.env" "$ZIEL/env-$STEMPEL.bak"
 cp "$KVIT_DIR/docker-compose.yml" "$ZIEL/docker-compose-$STEMPEL.yml.bak"
+[ -f "$KVIT_DIR/docker-compose.override.yml" ] && cp "$KVIT_DIR/docker-compose.override.yml" "$ZIEL/docker-compose-$STEMPEL.override.yml.bak"
 
 for muster in 'kvit-db-*.sql.gz' 'geheim-*.tar.gz' 'env-*.bak' 'docker-compose-*.yml.bak'; do
   find "$ZIEL" -maxdepth 1 -name "$muster" -mtime +"$VORHALTETAGE" -delete

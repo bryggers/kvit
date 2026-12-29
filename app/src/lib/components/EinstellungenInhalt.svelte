@@ -28,6 +28,7 @@
 		als_app_installiert,
 		anmelden,
 		eigener_endpunkt,
+		ohne_https,
 		probe_senden,
 		ruhe_einstellen,
 		umfang_einstellen,
@@ -241,7 +242,9 @@
 	<h2>Mitteilungen auf diesem Gerät</h2>
 	{#if zustand === 'unmoeglich'}
 		<div class="liste hinweis">
-			{#if !installiert}
+			{#if ohne_https()}
+				<p>Mitteilungen lässt der Browser nur unter einer Adresse mit https zu. Gerade ist Kvit über http geöffnet.</p>
+			{:else if !installiert}
 				<p><strong>Erst zum Home-Bildschirm hinzufügen.</strong></p>
 				<p>
 					Auf dem iPhone kommen Mitteilungen nur in der installierten Fassung an: in Safari unten auf

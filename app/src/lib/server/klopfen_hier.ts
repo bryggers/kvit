@@ -15,7 +15,11 @@ export const hier = {
 	partner: ['styr'],
 	Fehler: EingabeFehler,
 	adressen: eigene_adressen,
-	verbindung: (_app: Partner) => styr_zugang(),
+	/** Welches Styr es ist, merkt sich Kvit nicht. */
+	async verbindung(_app: Partner) {
+		const z = await styr_zugang();
+		return z && { ...z, instanzId: null };
+	},
 	/** Er taugt nur zum Verbinden (klopfschluessel.ts). */
 	schluessel: async (app: Partner, von: string) => klopfschluessel_anlegen(app, von),
 	verwerfen: async (id: string) => klopfschluessel_verwerfen(id),
