@@ -1,11 +1,11 @@
 # Änderungsverlauf
 
-## Noch nicht veröffentlicht
+## 0.8.3 (2026-12-29)
 
-Auch 0.8.2 gibt es noch nicht als Release.
+Wer von 0.8.1 kommt, bekommt 0.8.2 gleich mit, das hatte kein eigenes Release. Einzustellen ist nichts, und eine Migration gibt es nicht.
 
 - Über http steht bei den Mitteilungen, dass sie https brauchen. Bisher stand dort der Weg zum Home-Bildschirm, und der hilft dann nicht.
-- Die Anleitung erklärt das gemeinsame Docker-Netz mit Styr, auch mit Tailscale-Sidecar. `docker/sicherung/backup_run.sh` nimmt jetzt auch die `docker-compose.override.yml` mit.
+- Die Anleitung erklärt das gemeinsame Docker-Netz mit Styr, auch mit Tailscale-Sidecar. `docker/sicherung/backup_run.sh` nimmt jetzt auch die `docker-compose.override.yml` mit. Das Skript steckt nicht im Abbild, wer damit sichert, holt es einmal neu.
 
 ## 0.8.2 (2026-12-28)
 
