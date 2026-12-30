@@ -103,7 +103,8 @@ async function an_geraet(g: PushAnmeldung, m: Fertig, wie: typeof BLEIBT | typeo
 			geraet_weg(g.endpunkt);
 			console.warn(`[push] Anmeldung ${g.geraetename ?? g.id} ist abgelaufen, entfernt.`);
 		} else {
-			const text = fehler instanceof Error ? fehler.message : String(fehler);
+			// `web-push` sagt nur „unexpected response code“. Woran es lag, steht in der Antwort, bei Apple etwa BadJwtToken.
+			const text = fehler instanceof WebPushError ? `Antwort ${code} ${String(fehler.body ?? '').replace(/[\p{C}\s]+/gu, ' ').slice(0, 200)}`.trim() : fehler instanceof Error ? fehler.message : String(fehler);
 			console.error(`[push] an ${g.geraetename ?? g.id} fehlgeschlagen:`, text);
 			await db
 				.update(pushAnmeldung)

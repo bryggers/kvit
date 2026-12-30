@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db';
-import { dokument, pushAnmeldung } from '#lib/server/db/schema';
+import { benutzer, dokument, pushAnmeldung } from '#lib/server/db/schema';
 import { OHNE_FILTER } from '#lib/ablage';
 import { gefunden, liste_laden } from '#lib/server/ablage';
 import * as dok from '#lib/server/dokumente';
@@ -11,6 +11,8 @@ import { BEDENKZEIT_MS, erinnern, erledigte_melden, neue_melden, STAPEL_RUHE_MS,
 import { stammdaten } from '#lib/server/paperless';
 import { nachtruhe_pruefen } from '#lib/server/push';
 import { seite_als_bild, seiten_masse } from '#lib/server/seiten';
+import { umfang_setzen } from '#lib/server/umfang';
+import { load as startseite } from '../src/routes/+page.server';
 import { aus_teilen } from '../werkzeuge/probewelt/pdf';
 import { LEER, IBANS, neues, type Welt } from '../werkzeuge/probewelt/welt';
 import { an, leeren, person, postfach, welt_an, welt_aus, register_neu } from './hilfe';
@@ -94,6 +96,31 @@ describe('Neues', () => {
 		w.liest_ein = false;
 		await neue_melden(new Date(Date.now() + STAPEL_RUHE_MS));
 		expect(postfach.map((p) => [p.titel, p.text])).toEqual([['7 neue Dokumente', 'Nichts davon musst du erledigen.']]);
+	});
+
+	test('kann Kvit einen Stapel nicht lesen, gibt es keine Entwarnung', async () => {
+		for (let i = 0; i < 7; i++) w.ablegen({ title: `Scan ${i}`, art: 'Brief', content: i < 3 ? '' : 'Ein Brief mit genug Text, damit er nicht als leeres Blatt gilt.', quelle: 'folder_consume', added: vorhin(1) });
+		await alles();
+		await neue_melden(new Date(Date.now() + STAPEL_RUHE_MS));
+		expect(postfach.map((p) => [p.titel, p.text, p.pfad])).toEqual([['7 neue Dokumente', 'Bei 3 ist etwas zu tun.', '/neu']]);
+	});
+
+	test('wer nur Offenes bekommt, erfährt auch, was Kvit nicht lesen konnte, und findet es unter „Neu“', async () => {
+		const bo = await person('bo', 'offen');
+		for (let i = 0; i < 7; i++) w.ablegen({ title: `Scan ${i}`, art: 'Brief', content: i < 3 ? '' : 'Ein Brief mit genug Text, damit er nicht als leeres Blatt gilt.', quelle: 'folder_consume', added: vorhin(1) });
+		await alles();
+		await neue_melden(new Date(Date.now() + STAPEL_RUHE_MS));
+		expect(an('bo').map((p) => p.text)).toEqual(Array(3).fill(expect.stringMatching(/ansehen/)));
+		expect((await dok.neue(bo)).map((x) => x.d.titel).sort()).toEqual(['Scan 0', 'Scan 1', 'Scan 2']);
+		expect(await dok.gueltige(bo)).toHaveLength(3);
+		// Auch die App öffnet dort, solange nichts offen ist.
+		await expect(startseite({ locals: { benutzer: bo } } as never)).rejects.toMatchObject({ location: '/neu' });
+		// Sieht es sich jemand an, ist es für beide getan. Und Umschalten nimmt nichts weg.
+		await dok.gesehen_setzen([(await dok.neue(bo))[0].d.id], true, anna);
+		expect(await dok.neue(bo)).toHaveLength(2);
+		await umfang_setzen(bo.id, 'alles');
+		const [danach] = await db.select().from(benutzer).where(eq(benutzer.id, bo.id));
+		expect(await dok.neue(danach)).toHaveLength(2);
 	});
 
 	test('Paperless weg: Nichts geht verloren, der nächste Lauf holt es nach', async () => {

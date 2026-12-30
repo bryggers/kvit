@@ -7,6 +7,7 @@ import { db } from './db';
 import { dokument } from './db/schema';
 import { darf_sehen, type Wer } from './dokumente';
 import { EingabeFehler } from './fehler';
+import { paperless_weg } from './metriken';
 import { mehrere, namen, PaperlessFehler } from './paperless';
 import { besitzer_im_register } from './register';
 
@@ -53,7 +54,7 @@ export async function ohne_paperless(tun: () => Promise<Liste>, filter: Filter):
 	} catch (f) {
 		if (!(f instanceof PaperlessFehler)) throw f;
 		console.error('[ablage]', f.message);
-		return { zahl: 0, weiter: false, zeilen: [], filter, gewaehlt: {}, auswahl: null, summe: null, fehler: 'Paperless antwortet gerade nicht.' };
+		return { zahl: 0, weiter: false, zeilen: [], filter, gewaehlt: {}, auswahl: null, summe: null, fehler: paperless_weg() };
 	}
 }
 

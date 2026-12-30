@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { ausgaben, type Ausgabenseite } from '#lib/server/ausgabenseite';
 import { live_stand } from '#lib/server/live';
+import { paperless_weg } from '#lib/server/metriken';
 import { PaperlessFehler } from '#lib/server/paperless';
 
 export const load: PageServerLoad = async ({ locals, url, depends }) => {
@@ -13,6 +14,6 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 	} catch (f) {
 		if (!(f instanceof PaperlessFehler)) throw f;
 		console.error('[ausgaben]', f.message);
-		return { seite_stand, fehler: 'Paperless antwortet gerade nicht.', seite: null as Ausgabenseite | null };
+		return { seite_stand, fehler: paperless_weg(), seite: null as Ausgabenseite | null };
 	}
 };

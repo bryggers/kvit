@@ -285,28 +285,99 @@ describe('Die Claude-API ist gestört', () => {
 		await db.update(dokument).set({ versuche: 9 }).where(eq(dokument.id, d.id));
 		await alles();
 		expect(await von(d.id)).toMatchObject({ stand: 'ungelesen', aufgabe: null });
-		expect([an('anna').length, an('bo').length]).toEqual([1, 0]);
+		// Es könnte eine Frist darinstehen. Deshalb erfährt es auch, wer nur Offenes bekommt.
+		expect([an('anna'), an('bo')].map((l) => l.map((p) => p.text))).toEqual([[expect.stringMatching(/ansehen/)], [expect.stringMatching(/ansehen/)]]);
 		w.stoerung = undefined;
 		await alles(nach(0.9 * STUNDE));
 		expect((await von(d.id)).stand).toBe('ungelesen');
 		await alles(nach(1.1 * STUNDE));
 		expect(await offen()).toEqual([d.id]);
-		// Jetzt erfährt es auch, wer nur Offenes bekommt, und bei der anderen ersetzt es die erste Mitteilung.
-		expect(an('bo').map((p) => p.text)).toEqual([expect.stringContaining('überweisen')]);
-		expect(new Set(an('anna').map((p) => p.marke)).size).toBe(1);
+		// Die zweite Mitteilung ersetzt bei beiden die erste.
+		expect(an('bo').at(-1)!.text).toMatch(/überweisen/);
+		for (const wer of ['anna', 'bo']) expect(new Set(an(wer).map((p) => p.marke)).size).toBe(1);
 		const n = postfach.length;
 		await alles(nach(5 * STUNDE));
 		expect(postfach).toHaveLength(n);
 	});
 
-	test('ist das Guthaben leer, wird es immer seltener versucht und nach zwei Wochen gar nicht mehr', async () => {
+	test('ist das Guthaben leer, wird es immer seltener versucht, nach zwei Wochen einmal in der Woche und nach 90 Tagen gar nicht mehr', async () => {
 		const d = rechnung();
 		ki_weg(400);
 		await alles();
 		expect(await von(d.id)).toMatchObject({ stand: 'ungelesen', versuche: 1 });
 		const stand = async (stunden: number) => (await dok.wartende_lesen(nach(stunden * STUNDE)), (await von(d.id)).versuche);
 		expect([await stand(1.1), await stand(2), await stand(3.2), await stand(7), await stand(7.3)]).toEqual([2, 2, 3, 3, 4]);
-		expect(await stand(24 * 15)).toBe(4);
+		expect([await stand(24 * 15), await stand(24 * 16), await stand(24 * 21.9), await stand(24 * 22.1)]).toEqual([5, 5, 5, 6]);
+		expect(await stand(24 * 91)).toBe(6);
+	});
+
+	test('geht die KI erst nach drei Wochen wieder, steht die Rechnung danach doch noch unter „Offen“', async () => {
+		const d = rechnung();
+		ki_weg(400);
+		await alles();
+		await alles(nach(24 * 20 * STUNDE));
+		expect([await offen(), (await von(d.id)).stand]).toEqual([[], 'ungelesen']);
+		w.stoerung = undefined;
+		await alles(nach(24 * 28 * STUNDE));
+		expect([await offen(), (await von(d.id)).stand]).toEqual([[d.id], 'gelesen']);
+	});
+
+	test('liest die KI wieder, ist gleich alles dran, was ihretwegen liegen blieb', async () => {
+		const [alt, auch] = [rechnung(), rechnung()];
+		ki_weg(400);
+		await alles();
+		await alles(nach(24 * 20 * STUNDE));
+		expect([(await von(alt.id)).stand, (await von(auch.id)).stand]).toEqual(['ungelesen', 'ungelesen']);
+		w.stoerung = undefined;
+		// Ohne den neuen Beleg wären beide erst in einer Woche wieder dran.
+		const neu = rechnung();
+		await alles(nach(24 * 20 * STUNDE + STUNDE));
+		expect((await von(neu.id)).stand).toBe('gelesen');
+		await alles(nach(24 * 20 * STUNDE + 1.1 * STUNDE));
+		expect([(await von(alt.id)).stand, (await von(auch.id)).stand]).toEqual(['gelesen', 'gelesen']);
+	});
+
+	test('was sich nie lesen lässt, versucht Kvit nicht nach jedem neuen Beleg wieder', async () => {
+		const unlesbar = () => rechnung({ content: 'unlesbar '.repeat(20) });
+		const [a, b] = [unlesbar(), unlesbar()];
+		w.ki_stoerung = ({ text }) => (text.includes('unlesbar') ? 400 : undefined);
+		await alles();
+		const versuche = async () => [(await von(a.id)).versuche, (await von(b.id)).versuche];
+		expect(await versuche()).toEqual([1, 1]);
+		// Beim ersten neuen könnte es an der KI gelegen haben. Danach steht fest, dass es am Dokument liegt.
+		for (const min of [5, 10, 15, 20, 25]) {
+			const neu = rechnung();
+			await alles(nach(min * 60_000));
+			expect((await von(neu.id)).stand).toBe('gelesen');
+		}
+		expect(await versuche()).toEqual([2, 2]);
+	});
+
+	test('was jemand abgehakt hat, liest Kvit nach zwei Wochen nicht mehr: Von Hand überwiesen, stünde es sonst wieder unter „Offen“', async () => {
+		const [abgehakt, uebersehen] = [rechnung(), rechnung()];
+		ki_weg(400);
+		await alles();
+		await dok.gesehen_setzen([abgehakt.id], true, anna);
+		w.stoerung = undefined;
+		const vorher = postfach.length;
+		await alles(nach(24 * 21 * STUNDE));
+		expect([(await von(abgehakt.id)).stand, (await von(uebersehen.id)).stand]).toEqual(['ungelesen', 'gelesen']);
+		expect(await offen()).toEqual([uebersehen.id]);
+		expect(postfach.length - vorher).toBe(1);
+	});
+
+	test('was schon vor Kvit im Eingang lag, zählt ab dem Tag, an dem Kvit es aufnahm', async () => {
+		await leeren();
+		w = await welt_an();
+		anna = await person('anna');
+		const d = rechnung({ added: tag(-400) + 'T09:00:00Z', created: tag(-400) });
+		ki_weg(400);
+		await alles();
+		expect((await von(d.id)).stand).toBe('ungelesen');
+		w.stoerung = undefined;
+		await alles(nach(24 * 7.1 * STUNDE));
+		expect((await von(d.id)).stand).toBe('gelesen');
+		expect(postfach).toEqual([]);
 	});
 
 	test('was beim ersten Start schon im Eingang lag, meldet sich auch dann nicht', async () => {

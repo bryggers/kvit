@@ -9,19 +9,24 @@
 	 * des englischen „Internal Error“ von SvelteKit.
 	 */
 	import { page } from '$app/state';
+	import AdressHinweis from '#lib/components/AdressHinweis.svelte';
 	import Seite from '#lib/components/Seite.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
 
 	const nicht_da = $derived(page.status === 404);
 	const titel = $derived(nicht_da ? 'Das gibt es nicht mehr' : 'Das hat nicht geklappt');
 	const eigener_text = $derived(page.status < 500 || page.status === 503 || page.status === 502);
+	// So endet ein Formular unter einer anderen Adresse als `ORIGIN`. AdressHinweis sagt, was fehlt.
+	const abgelehnt = $derived(page.status === 403 && Boolean(page.error?.message.startsWith('Cross-site ')));
 	const text = $derived(
 		// Zu einer Adresse, die es nicht gibt, kommt der Satz von SvelteKit, auf Englisch.
 		page.error?.message === 'Not Found'
 			? 'Diese Seite gibt es nicht mehr.'
-			: eigener_text && page.error?.message
-				? page.error.message
-				: 'Kvit kommt gerade nicht an seine Daten. Bitte gleich erneut versuchen.'
+			: abgelehnt
+				? 'Kvit hat das abgelehnt.'
+				: eigener_text && page.error?.message
+					? page.error.message
+					: 'Kvit kommt gerade nicht an seine Daten. Bitte gleich erneut versuchen.'
 	);
 
 	const ziel = { href: '/neu', text: 'Zu den neuen Dokumenten' };
@@ -34,6 +39,7 @@
 		<Symbol name="warnung" gefuellt groesse="2.6em" />
 		<h1>{titel}</h1>
 		<p>{text}</p>
+		{#if abgelehnt}<AdressHinweis />{/if}
 		<div class="wege">
 			{#if !nicht_da}
 				<button type="button" class="haupt" onclick={() => location.reload()}>Neu laden</button>

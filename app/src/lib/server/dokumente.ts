@@ -22,7 +22,7 @@ import { im_papierkorb, papierkorb_nummern } from './papierkorb';
 import * as pl from './paperless';
 import { ist_paperless_konto } from './paperless_konto';
 import { stellen_finden } from './seiten';
-import { zugang_nummer } from './zugang';
+import { paperless_zugang, zugang_nummer } from './zugang';
 
 const MINUTE = 60_000;
 /** Länger wartet Kvit nicht auf die KI von Paperless. */
@@ -330,7 +330,10 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
 	// Mit dem Dokument gingen hier auch Haken und „erledigt“ verloren. Deshalb fragt Kvit nach jedem einzeln nach, ehe es eins vergisst.
 	// Erst jetzt: Klemmt es bei einem, gehört alles andere trotzdem schon der richtigen Person, ehe Mitteilungen hinausgehen.
 	let klemmt: unknown;
-	for (const b of bekannt.filter((b) => !frisch.has(b.id)).slice(0, EINZELN_FRAGEN)) {
+	const fehlt = bekannt.filter((b) => !frisch.has(b.id));
+	const alles_zu_sehen = !fehlt.some((b) => b.besitzer) || (await sieht_alles());
+	if (alles_zu_sehen && bekannt.some((b) => b.besitzer)) sah_alles = true;
+	for (const b of fehlt.filter((b) => alles_zu_sehen || !b.besitzer).slice(0, EINZELN_FRAGEN)) {
 		try {
 			if (await pl.eines(b.id)) continue;
 			await entfernen(b.id);
@@ -403,6 +406,22 @@ const der_reihe_nach = <T>(tun: (tx: Tx) => Promise<T>): Promise<T> =>
 		await tx.execute(sql`select pg_advisory_xact_lock(20261224)`);
 		return tun(tx);
 	});
+
+/** Ob Kvits Konto zuletzt auch sah, was einer Person gehört. */
+let sah_alles = true;
+export const kein_superuser = () => !sah_alles;
+/**
+ * Was einer Person gehört, zeigt Paperless nur ihr und Superusern. Ist Kvits Konto keiner (mehr), antwortet es dafür mit 404 wie für etwas
+ * Gelöschtes, und mit dem Beleg wären hier Offenes und Haken weg. Dann bleibt er lieber stehen. Immer frisch gefragt: Eben kann es ihm jemand
+ * genommen haben. Nicht so bei einem, der hier niemandem gehört: Vielleicht gehört er dort inzwischen einer Person, und alle anderen sähen ihn
+ * hier weiter.
+ */
+async function sieht_alles(): Promise<boolean> {
+	const befund = await pl.pruefen(await paperless_zugang());
+	const ja = 'konto' in befund && befund.konto.superuser;
+	if (!ja && sah_alles) console.warn('[paperless] Kvits Konto ist dort kein Superuser. Belege, die einer Person gehören, sieht es nicht, und was hier davon steht, bleibt.');
+	return (sah_alles = ja);
+}
 
 /** In Paperless gelöscht: Dann gibt es dazu auch nichts mehr zu tun. */
 export async function entfernen(id: number) {
@@ -480,21 +499,33 @@ const felder_von = (d: Dokument): Felder => ({
 
 /** Aufgegeben heißt nicht vergessen: War die Claude-API gestört oder das Guthaben leer, versucht Kvit es so viele Stunden später wieder. */
 const NACHLESEN_STUNDEN = [1, 2, 4, 8, 24];
-const NACHLESEN_TAGE = 14;
-const nachlesen = new Map<number, { mal: number; ab: number }>();
+/** Danach nur noch einmal in der Woche: Was sich nie lesen lässt, kostet sonst jeden Tag eine Anfrage. */
+const NACHLESEN_SELTENER_TAGE = 14;
+const NACHLESEN_TAGE = 90;
+const nachlesen = new Map<number, { mal: number; ab: number; vorgezogen?: boolean }>();
+/** Was seit dem letzten Erfolg der KI scheiterte. Sind es mehrere, lag es wohl an ihr: Liest sie wieder, ist alles dran, was wartet. Jedes nur einmal, sonst kostet, was sich nie lesen lässt, nach jedem neuen Beleg eine Anfrage. */
+const gescheitert = new Set<number>();
 /** Danach ist erst einmal das Melden dran, der Rest kommt mit dem nächsten Lauf. */
 const LESEN_HOECHSTENS_MS = 2 * MINUTE;
 
 export async function wartende_lesen(jetzt = new Date()): Promise<number> {
 	const aufgegeben = sql<boolean>`${dokument.stand} = 'ungelesen'`;
+	const [selten, zuletzt] = [NACHLESEN_SELTENER_TAGE, NACHLESEN_TAGE].map((tage) => new Date(jetzt.getTime() - tage * TAG));
+	// Nach zwei Wochen nur noch, was niemand abgehakt hat: Was jemand längst von Hand überwiesen hat, stünde sonst wieder unter „Offen“.
+	const unbeachtet = notExists(db.select({ eins: sql`1` }).from(gesehen).where(eq(gesehen.dokumentId, dokument.id)));
+	// Was noch ruht, bleibt draußen, sonst belegt es die vierzig Plätze.
+	const ruht = [...nachlesen].filter(([, n]) => n.ab > jetzt.getTime()).map(([id]) => id);
 	const wartend = await db
 		.select()
 		.from(dokument)
-		.where(or(eq(dokument.stand, 'wartet'), and(aufgegeben, gte(dokument.hinzugefuegtAm, new Date(jetzt.getTime() - NACHLESEN_TAGE * TAG)))))
-		// Was klemmt, hält die anderen nicht auf.
-		.orderBy(aufgegeben, asc(dokument.versuche), asc(dokument.id))
+		// Was schon vor Kvit im Eingang lag, zählt ab dem Tag, an dem Kvit es aufnahm (`gemeldetAm`).
+		.where(or(eq(dokument.stand, 'wartet'), and(aufgegeben, or(gte(dokument.hinzugefuegtAm, zuletzt), gte(dokument.gemeldetAm, zuletzt)), or(gte(dokument.hinzugefuegtAm, selten), unbeachtet), ruht.length ? notInArray(dokument.id, ruht) : undefined)))
+		// Was schon vor Kvit im Eingang lag, hält den Brief von heute nicht auf, auch wenn der einen zweiten Versuch braucht. Und was klemmt, die anderen nicht.
+		.orderBy(aufgegeben, sql`${dokument.gemeldetAm} is not null`, asc(dokument.versuche), asc(dokument.id))
 		.limit(40);
-	const dran = wartend.filter((w) => w.stand === 'wartet' || (nachlesen.get(w.id)?.ab ?? 0) <= jetzt.getTime());
+	// Scheitert gerade alles, genügt von dem Aufgegebenen eins als Probe. Liest die KI es, ist gleich das Übrige dran.
+	const probe = wartend.find((w) => w.stand !== 'wartet');
+	const dran = gescheitert.size > 1 ? wartend.filter((w) => w.stand === 'wartet' || w === probe) : wartend;
 	if (dran.length === 0) return 0;
 	const ki = await pl.ki_arbeitet_an();
 	const beginn = Date.now();
@@ -536,6 +567,8 @@ async function lesen_und_sichern(w: Dokument, jetzt: Date): Promise<Ausgang> {
 	try {
 		const d = await pl.eines(w.id);
 		if (!d) {
+			// Bis Kvits Konto es wieder sieht, zählt das als Versuch wie jeder andere.
+			if (w.besitzer && !(await sieht_alles())) throw new Error('Paperless zeigt es Kvits Konto nicht.');
 			await entfernen(w.id);
 			return 'gelesen';
 		}
@@ -552,6 +585,10 @@ async function lesen_und_sichern(w: Dokument, jetzt: Date): Promise<Ausgang> {
 		});
 		const e = await sichern(w, frisch, g, vergleich, stellen, erstes);
 		nachlesen.delete(w.id);
+		if (g.gelesenMit === 'ki') {
+			if (gescheitert.size > 1) for (const n of nachlesen.values()) if (!n.vorgezogen) Object.assign(n, { ab: 0, vorgezogen: true });
+			gescheitert.clear();
+		}
 		if (!e) return 'gelesen';
 		// Was nach dem vorigen Lesen dort stand und nicht mehr gilt, kommt wieder weg.
 		await vermerken(w.id, { ...(w.betrag !== null ? { betrag: null } : {}), ...(w.faellig !== null ? { faellig: null } : {}), ...felder_von(e) }).catch((f) => console.error(`[lesen] ${w.id}: Zusatzfelder nicht gesetzt:`, (f as Error).message));
@@ -559,14 +596,17 @@ async function lesen_und_sichern(w: Dokument, jetzt: Date): Promise<Ausgang> {
 	} catch (f) {
 		// Antwortet Paperless gar nicht, liegt es nicht an diesem Dokument: kein Versuch, der nächste Lauf macht weiter.
 		if (f instanceof pl.PaperlessFehler && !(await pl.erreichbar())) throw f;
+		if (f instanceof KiFehler) gescheitert.add(w.id);
 		const aufgeben = w.versuche + 1 >= VERSUCHE || (f instanceof KiFehler && !f.spaeter);
 		// Was beim vorigen Lesen herauskam, gilt weiter.
 		const schon_gelesen = w.gelesenMit !== null;
 		let dann = '';
 		if (aufgeben && !schon_gelesen) {
-			const mal = nachlesen.get(w.id)?.mal ?? 0;
-			const stunden = NACHLESEN_STUNDEN[Math.min(mal, NACHLESEN_STUNDEN.length - 1)];
-			nachlesen.set(w.id, { mal: mal + 1, ab: jetzt.getTime() + stunden * 60 * MINUTE });
+			const bisher = nachlesen.get(w.id);
+			const mal = bisher?.mal ?? 0;
+			const lange_her = jetzt.getTime() - Math.max(w.hinzugefuegtAm.getTime(), w.gemeldetAm?.getTime() ?? 0) > NACHLESEN_SELTENER_TAGE * TAG;
+			const stunden = lange_her ? 7 * 24 : NACHLESEN_STUNDEN[Math.min(mal, NACHLESEN_STUNDEN.length - 1)];
+			nachlesen.set(w.id, { ...bisher, mal: mal + 1, ab: jetzt.getTime() + stunden * 60 * MINUTE });
 			dann = `, noch einmal in ${stunden} Std.`;
 		}
 		console.error(`[lesen] ${w.id} gescheitert${dann}:`, (f as Error).message);
@@ -763,11 +803,17 @@ export const vorname = (p: Pick<Person, 'anzeigename'>) => p.anzeigename.trim().
  * andere Person es schon erledigt, steht es trotzdem noch da. Umschalten
  * zwischen beidem hakt nichts ab (umfang.ts).
  */
+/** Bitte ansehen (lib/dokument.ts), und noch niemand hat es getan. Was noch wartet, zählt nicht. */
+const liegt_da = and(
+	isNull(dokument.doppeltVon),
+	or(eq(dokument.stand, 'ungelesen'), and(eq(dokument.stand, 'gelesen'), eq(dokument.zahlweise, 'unklar'))),
+	sql`not exists (select 1 from ${gesehen} where ${gesehen.dokumentId} = ${dokument.id})`
+)!;
 const ist_neu = (p: Person): SQL =>
 	and(
 		sichtbar(p),
 		gte(dokument.hinzugefuegtAm, p.neuAb),
-		p.umfang !== 'alles' ? isNotNull(dokument.aufgabe) : p.allesAb ? or(isNotNull(dokument.aufgabe), gte(dokument.hinzugefuegtAm, p.allesAb)) : undefined,
+		p.umfang !== 'alles' ? or(isNotNull(dokument.aufgabe), liegt_da) : p.allesAb ? or(isNotNull(dokument.aufgabe), liegt_da, gte(dokument.hinzugefuegtAm, p.allesAb)) : undefined,
 		sql`not exists (select 1 from ${gesehen} where ${gesehen.dokumentId} = ${dokument.id} and ${gesehen.benutzerId} = ${p.id})`
 	)!;
 

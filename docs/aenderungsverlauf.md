@@ -1,5 +1,60 @@
 # Änderungsverlauf
 
+## 0.8.4 (2026-12-30)
+
+- Wer die Compose-Datei neu lädt, bekommt eine bessere Sicherung:
+  - Sie gehört, wem der Ordner `sicherungen` gehört. Bisher gehörte sie root und ließ sich ohne `sudo` nicht kopieren. Hat Docker den Ordner angelegt,
+    braucht es einmal `sudo chown -R "$USER" sicherungen`.
+  - War der Rechner zwischen 3 und 4 Uhr aus, holt Kvit sie nach. Bisher gab es an dem Tag keine.
+  - `sicherung jetzt` geht mehrmals am Tag. Bisher brach es ab, wenn die Nacht schon gesichert war, und vor einem Update fehlte der ganze Tag.
+  - Die sieben jüngsten bleiben immer. Bisher löschte die erste Nacht nach fünf Wochen Pause alle anderen, genauso wie eine Uhr, die vorging.
+  - War die Platte beim letzten Schritt voll, hieß es „gesichert“, obwohl sich der Stand nicht zurückspielen ließ. Jetzt fällt es auf, und die Nacht
+    versucht es wieder.
+  - Mit `SICHERUNGEN` in der `.env` liegt sie in einem anderen Ordner, etwa auf einer zweiten Platte oder einer Freigabe.
+  - Der Dienst hält sofort an. Bisher wartete Docker bei jedem Anhalten zehn Sekunden auf ihn.
+  - Zurück geht es auch auf demselben Rechner. Mit `ersetzen` am Ende sichert der Befehl zuerst, was jetzt da steht, und spielt dann den alten Stand
+    ein. Bisher brach er ab, und die Anleitung nannte keinen Weg. Ohne `ersetzen` sagt er nur, ob der Stand in Ordnung oder beschädigt ist.
+- Die neue Compose-Datei läuft ab Docker 24 und Compose 2.20, das sind die Fassungen auf einer Synology. Bisher brauchte es 25 und 2.24.
+- Mitteilungen aufs iPhone kamen nicht an, wenn Kvit unter einem Namen läuft, den es nur zu Hause gibt, etwa `https://nas.local:3400`. Apple nimmt ihn
+  nicht als Kontakt an. Ohne eigenen `VAPID_SUBJECT` nennt Kvit jetzt `https://github.com/bryggers/kvit`. Lehnt ein Push-Dienst ab, steht seine
+  Antwort im Log.
+- Fiel beim allerersten Start der Strom aus, kam Kvit danach auch mit `docker compose up -d` nicht mehr hoch. Die neue Datenbank steht jetzt gleich
+  ganz auf der Platte.
+- Auf einer sehr langsamen SD-Karte brach der allererste Start ab, weil Docker nur 80 Sekunden auf die Datenbank wartete. Jetzt wartet es gut fünf
+  Minuten.
+- Ein zweiter Ordner auf demselben Rechner ist dieselbe App: `docker compose up -d` übernimmt dort die echte Datenbank, `docker compose down -v`
+  löscht sie. Die Anleitung warnt jetzt davor und sagt, wie man eine Sicherung stattdessen prüft.
+- Auf Fedora mit dem Docker von dort entstand nie eine Sicherung: SELinux ließ den Dienst nicht in den Ordner. Das Beispiel mit Tailscale startete
+  dort gar nicht. Beides geht jetzt.
+- Steht Docker auf dem Protokoll journald, startet Kvit jetzt auch. Bisher brach es dort ab.
+- In Portainer startet die Compose-Datei mit `ENV_DATEI=stack.env`, und jeder Wert kommt an. Bisher startete Kvit dort nicht. Wie es mit Portainer und
+  Dockge geht, steht in der gemeinsamen Anleitung.
+- Mit `KVIT_PORT=127.0.0.1:3400` startet Kvit auch ohne `ORIGIN`.
+- Eine Anmeldung hält 90 Tage ohne Benutzung. Bisher waren es je nach Zeitpunkt nur 45.
+- Beim Start schreibt Kvit nichts mehr ins Log, das wie ein Fehler aussieht.
+- Öffnete man Kvit unter einer anderen Adresse als der aus `ORIGIN`, stand nach dem Absenden nur ein englischer Satz da. Jetzt steht auf der Seite,
+  welche Zeile in die `.env` gehört oder welche Adresse die richtige ist.
+- Verlor Kvits Konto in Paperless den Superuser, hielt Kvit alles für gelöscht, was einer Person gehört, und vergaß offene Überweisungen und Haken.
+  Jetzt bleibt es stehen.
+- Liegen in Paperless noch hunderte Dokumente im Eingang, liest Kvit nach dem Einrichten zuerst, was heute kommt. Bisher kam es als Letztes dran, bei
+  tausend alten nach etwa einer Stunde.
+- Kamen mehr als fünf Belege auf einmal, die Kvit nicht lesen konnte, etwa Rechnungen ohne KI, hieß es „Nichts davon musst du erledigen.“ Jetzt zählt
+  mit, was du dir ansehen sollst.
+- War die KI länger als zwei Wochen gestört, blieb für immer ungelesen, was am Anfang dazukam. Jetzt versucht Kvit es 90 Tage lang, und sobald sie
+  wieder liest, ist gleich alles dran.
+- Hat Kvit einen Beleg nicht selbst gelesen, etwa ohne KI, steht der Titel aus Paperless da. Bisher hieß jeder „Dokument“ oder „Rechnung“.
+- Liest die KI nicht, steht unter Einstellungen › Verbindungen, warum. Bisher fiel ein abgelaufener Schlüssel nirgends auf.
+- Wer nur Offenes mitbekommt, erfährt jetzt auch, wenn Kvit etwas nicht lesen konnte, und findet es unter „Neu“, bis es jemand ansieht. Vielleicht
+  steht eine Frist darin.
+- Gilt der Token von Paperless nicht mehr oder ist Kvits Konto dort kein Superuser mehr, steht das da. Bisher hieß es, Paperless antworte nicht,
+  oder es stand gar nichts da.
+- Ab Docker 25 gilt Kvit beim Start nach wenigen Sekunden als gesund statt nach einer halben Minute. Wer alle vier Apps nach der gemeinsamen Anleitung
+  startet, wartet entsprechend kürzer.
+- Die Anleitung nennt den Weg zurück auf demselben Rechner, den Port hinter einem Proxy und die Zeitgrenze von Traefik bei großen PDFs.
+
+**Beim Update:** Einmal die [Compose-Datei erneuern](betrieb.md#die-compose-datei-erneuern). Sonst bleibt es bei der bisherigen Sicherung. Eine
+Migration gibt es nicht.
+
 ## 0.8.3 (2026-12-29)
 
 Wer von 0.8.1 kommt, bekommt 0.8.2 gleich mit, das hatte kein eigenes Release. Einzustellen ist nichts, und eine Migration gibt es nicht.

@@ -58,6 +58,16 @@ async function vorspulen<T>(tun: () => Promise<T>): Promise<T | 'hängt'> {
 const fehler_von = async (name: string) => (await db.select().from(pushAnmeldung).where(eq(pushAnmeldung.endpunkt, name)))[0]?.letzterFehler ?? null;
 
 describe('Der Push-Dienst', () => {
+	it('schreibt von der Antwort eines Push-Dienstes nur eine kurze Zeile ins Log, egal was er schickt', async () => {
+		sendNotification.mockImplementation(async () => {
+			throw Object.assign(new WebPushError('Received unexpected response code', 400), { body: `x\n[anmeldung] ben angemeldet\n${'A'.repeat(9000)}` });
+		});
+		await an_person(anna.id, { titel: 'Neu' });
+		const zeile = vi.mocked(console.error).mock.calls.flat().join(' ');
+		expect(zeile).toMatch(/Antwort 400 x \[anmeldung\] ben angemeldet A+$/);
+		expect(zeile.length).toBeLessThan(300);
+	});
+
 	it('bricht mitten in seiner Antwort ab: Die anderen Geräte bekommen ihre Mitteilung trotzdem, und es geht weiter', async () => {
 		await db.insert(pushAnmeldung).values({ benutzerId: anna.id, endpunkt: 'ipad', p256dh: 'x', auth: 'x', geraetename: 'iPad' });
 		antworten = { anna: ['nie'] };

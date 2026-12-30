@@ -107,13 +107,16 @@ export function frist_marke(faellig: string | null, heute: string): Marke {
 	return { text: `bis ${tag_kurz(faellig, heute)}`, ton: t <= 7 ? 'or' : '' };
 }
 
+/** Das konnte Kvit nicht lesen, oder es weiß nicht, ob etwas zu tun ist. */
+export const bitte_ansehen = (d: Pick<Lesbar, 'stand' | 'zahlweise'>) => d.stand === 'ungelesen' || d.zahlweise === 'unklar';
+
 /** Was mit einem neuen Dokument ist, in ein, zwei Wörtern. */
 export function status_marke(d: Lesbar, heute: string): Marke | null {
 	if (d.stand === 'wartet') return { text: 'wird gelesen', ton: '' };
 	if (d.erledigtAm) return { text: d.erledigtAls === 'unnoetig' ? 'nicht nötig' : d.aufgabe === 'ueberweisen' ? 'überwiesen' : 'erledigt', ton: '' };
 	if (d.aufgabe === 'ueberweisen') return { text: 'überweisen', ton: 'or' };
 	if (d.aufgabe === 'antworten') return { text: d.faellig ? `bis ${tag_kurz(d.faellig, heute)}` : 'antworten', ton: 'or' };
-	if (d.stand === 'ungelesen' || d.zahlweise === 'unklar') return { text: 'bitte ansehen', ton: 'or' };
+	if (bitte_ansehen(d)) return { text: 'bitte ansehen', ton: 'or' };
 	if (d.zahlweise === 'abbuchung') return { text: 'Abbuchung', ton: '' };
 	if (d.zahlweise === 'bezahlt') return { text: 'bezahlt', ton: '' };
 	if (d.zahlweise === 'gutschrift') return { text: 'Gutschrift', ton: '' };
@@ -124,7 +127,7 @@ export function status_marke(d: Lesbar, heute: string): Marke | null {
 export function status_satz(d: Lesbar, heute: string): string | null {
 	if (d.aufgabe === 'ueberweisen') return d.faellig ? `Bitte bis ${tag_mit_monat(d.faellig, heute)} überweisen.` : 'Bitte überweisen.';
 	if (d.aufgabe === 'antworten') return `${d.aufgabeText ?? 'Bitte antworten'}${d.faellig ? ` bis ${tag_mit_monat(d.faellig, heute)}` : ''}.`;
-	if (d.stand === 'ungelesen' || d.zahlweise === 'unklar') return 'Bitte ansehen.';
+	if (bitte_ansehen(d)) return 'Bitte ansehen.';
 	if (d.zahlweise === 'abbuchung') return 'Wird abgebucht.';
 	if (d.zahlweise === 'bezahlt') return 'Bezahlt.';
 	if (d.zahlweise === 'gutschrift') return 'Gutschrift.';

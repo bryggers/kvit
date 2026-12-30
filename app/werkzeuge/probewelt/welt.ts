@@ -379,7 +379,8 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 	else wer = w.konten.find((k) => wert === `konto-${k.id}`);
 	if (weise === 'Token' && !wer && w.token !== undefined && wert !== w.token) return { status: 401, inhalt: { detail: 'Invalid token.' } };
 	/** Was anderen gehört, sieht nur ein Superuser. */
-	const zu_sehen = wer && !wer.is_superuser ? w.dokumente.filter((d) => d.owner === null || d.owner === wer.id) : w.dokumente;
+	// Auch Kvits eigenes Konto (`wer` fehlt) sieht ohne Superuser nur, was niemandem gehört.
+	const zu_sehen = (wer ? !wer.is_superuser : w.rechte) ? w.dokumente.filter((d) => d.owner === null || d.owner === (wer?.id ?? 1)) : w.dokumente;
 	if (pfad === '/api/ui_settings/') {
 		if (!wer) return { inhalt: { user: { id: 1, username: 'kvit', is_superuser: !w.rechte }, permissions: w.rechte ?? RECHTE } };
 		const { id, username, first_name, last_name, is_superuser = false, user_permissions = RECHTE } = wer;
@@ -464,7 +465,7 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 	}
 	const m = pfad.match(/^\/api\/documents\/(\d+)\/(preview\/|download\/|thumb\/)?$/);
 	if (m) {
-		const d = w.dokumente.find((x) => x.id === Number(m[1]));
+		const d = zu_sehen.find((x) => x.id === Number(m[1]));
 		if (!d) return nicht_da;
 		if (m[2] === 'preview/' || (m[2] === 'download/' && p.get('original') === 'true')) return d.datei ?? { art: 'application/pdf', inhalt: blatt(d) };
 		if (m[2] === 'thumb/') return { art: 'image/webp', inhalt: await miniatur(d) };

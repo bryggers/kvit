@@ -27,9 +27,11 @@ Versuch, und die übrigen kommen dran. Ist Paperless ganz weg, zählt nichts, un
 macht dort weiter.
 
 Nach zehn Versuchen kommt die Mitteilung ohne Einzelheiten. Aufgegeben ist das Dokument damit
-nicht: War die KI gestört oder das Guthaben leer, versucht Kvit es nach 1, 2, 4 und
-8 Stunden und dann täglich wieder, zwei Wochen lang. Stellt sich dabei heraus, dass etwas zu
-tun ist, kommt eine neue Mitteilung.
+nicht: War die KI gestört oder das Guthaben leer, versucht Kvit es nach 1, 2, 4 und 8 Stunden
+und dann täglich wieder, zwei Wochen lang, danach einmal in der Woche, solange es niemand
+abgehakt hat, 90 Tage lang. Nach einem Neustart gleich, und auch, sobald die KI nach einer
+Störung wieder liest. Stellt sich dabei heraus, dass etwas zu tun ist, kommt eine neue
+Mitteilung.
 
 **Warum nachfragen statt Webhook?** Ein Webhook geht verloren, wenn Kvit gerade neu
 startet. Die Nachfrage kostet eine kleine Anfrage je Minute und verliert nichts.
@@ -337,7 +339,7 @@ und Vink dieselbe Datei, ebenso `lib/nachbar.ts`, `lib/server/kurz.ts` und ihre 
 
 | Anlass | An wen |
 |---|---|
-| neues Dokument | wer „Alles“ hat; ist etwas zu tun, alle, die es sehen dürfen. Ist es schon abgehakt, niemand mehr |
+| neues Dokument | wer „Alles“ hat; ist etwas zu tun oder konnte Kvit es nicht lesen, alle, die es sehen dürfen. Ist es schon abgehakt, niemand mehr |
 | Mahnung zu etwas, das noch offen ist | alle, die es sehen dürfen |
 | mehr als fünf auf einmal | eine für alle |
 | Stapel im Scanner | erst, wenn vier Minuten nichts mehr kam |

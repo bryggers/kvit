@@ -5,19 +5,44 @@ Paperless-ngx ab 3.1, das schon läuft. Das Abbild `ghcr.io/bryggers/kvit` gibt 
 
 ## Einrichten
 
-Voraussetzung ist Docker Engine ab 25 mit Compose ab 2.24.
+Du brauchst ein Linux mit 64 Bit, Docker Engine ab 24 und Compose ab 2.20.
+`docker version` und `docker compose version` zeigen beide. Fehlt ein Befehl oder
+ist eine Fassung zu alt, nimm Docker aus dem
+[Paketverzeichnis von Docker](https://docs.docker.com/engine/install/). Das Snap-Paket, das Ubuntu
+beim Installieren anbietet, findet die Dateien nur im eigenen Home-Ordner. Woanders
+heißt es „no configuration file provided: not found“. Statt der
+Befehlszeile gehen auch [Portainer oder Dockge](https://github.com/bryggers/.github/blob/main/ZUSAMMEN.md#mit-portainer-oder-dockge).
+Für große PDFs braucht Kvit kurz bis zu 500 MB Arbeitsspeicher, zusätzlich zu Paperless.
 
 ```sh
-mkdir kvit && cd kvit
+mkdir -p kvit/sicherungen && cd kvit
 curl -LO https://raw.githubusercontent.com/bryggers/kvit/main/docker/docker-compose.yml
 curl -L -o .env https://raw.githubusercontent.com/bryggers/kvit/main/app/.env.example && chmod 600 .env
-docker compose up -d --wait    # erst ORIGIN in .env setzen
+sed -i 's|^ORIGIN=.*|ORIGIN=http://192.168.1.20:3400|' .env   # Adresse dieses Rechners
+docker compose up -d --wait
 ```
 
+**Der Eingang.** Was schon in Paperless liegt, meldet Kvit nicht nach. Nur was dort noch das Eingangs-Tag hat, liest es gleich
+nach dem Verbinden und stellt es still unter „Neu“. Trägt dort fast alles noch das Tag, weil es nie jemand wegnimmt, entferne
+es vorher: in der Liste von Paperless alle auswählen und unter „Tags“ das Eingangs-Tag abwählen. Lass es an allem, was
+noch offen ist: Was das Tag nicht hat, liest Kvit nicht. Bleibt es überall, liest Kvit jedes
+einzelne, tausend in etwa einer Stunde, und alle stehen unter „Neu“.
+
 Lass bei der ersten Einrichtung `PAPERLESS_URL` und `PAPERLESS_TOKEN` leer. Öffne den Link aus
-`docker compose exec kvit cat /tmp/kvit-einrichten` selbst über HTTPS. Wer den Link hat, kann das Archiv festlegen.
-Gib die Adresse aus Sicht des Containers ein und den API-Token aus dem Paperless-Profil. Der Link gilt bis zur
-ersten erfolgreichen Prüfung oder bis zum Neustart. Dann gibt es auf einer leeren Installation einen neuen.
+`docker compose exec kvit cat /tmp/kvit-einrichten` nur selbst. Wer den Link hat, kann das Archiv festlegen.
+Unter `http://` gehen der Token und später dein Paperless-Passwort unverschlüsselt durchs Heimnetz. Sind dort auch fremde
+Geräte, richte zuerst [HTTPS](#https) ein.
+Der Link gilt bis zur ersten erfolgreichen Prüfung oder bis zum Neustart. Dann gibt es auf einer leeren Installation
+einen neuen.
+
+**Das Konto für Kvit.** Lege in Paperless unter „Benutzer & Gruppen“ ein eigenes Konto „kvit“ an und schalte „Superuser“
+ein, sonst sieht Kvit nicht, was einer Person gehört. Melde dich damit an und öffne oben rechts unter dem Namen „Mein
+Profil“. Der runde Pfeil neben „API-Authentifizierungstoken“ erzeugt den Token, vorher ist das Feld leer.
+
+**Die Adresse** gibst du aus Sicht des Containers ein. Ist das `http://host.docker.internal:8000`, trägst du danach unter
+Einstellungen › Verbindungen › Paperless bei „Im Browser“ die Adresse ein, unter der du Paperless selbst öffnest. Sonst
+führt der Knopf „Paperless“ an einem Beleg ins Leere.
+
 Kvit speichert den Zugang und die Wahl „Nur lesen“ in der Datenbank. Schütze deshalb auch die Sicherungen.
 
 „Nur lesen“ ist anfangs eingeschaltet. Kvit lässt das Archiv unverändert. Du kannst weiterhin
@@ -26,6 +51,7 @@ Fälligkeit in Kvit berichtigen. Bei älteren Archivbelegen bleibt der Betrag sc
 
 Zum späteren Freigeben in `.env` ausdrücklich
 `PAPERLESS_NUR_LESEN=aus` setzen und `docker compose up -d` ausführen. Die Einstellung in der Datei hat Vorrang.
+Was Kvit bis dahin gelesen oder abgehakt hat, trägt es in Paperless nicht nach.
 
 Wer den Zugang in `.env` einträgt, lässt die Einrichtung in der App aus. Dabei gelten diese Angaben:
 
@@ -39,9 +65,13 @@ Mit `PAPERLESS_NUR_LESEN=an` ändert Kvit dort nichts, zum Ausprobieren.
 
 Hat das Konto weniger Rechte, sagt Kvit beim Einrichten, wenn etwas Nötiges fehlt. Ohne `add_document`, `delete_document`, `add_tag` und
 `add_correspondent` läuft es, nur lässt sich dann nichts hinzufügen, wegwerfen oder neu anlegen. Ohne `add_customfield` müssen die Felder
-„Betrag“, „Fällig am“ und „Erledigt am“ schon da sein, sonst stehen diese Angaben nur in Kvit.
+„Betrag“, „Fällig am“ und „Erledigt am“ schon da sein, sonst stehen diese Angaben nur in Kvit. Ist es kein Superuser, bleibt in Kvit
+stehen, was einer Person gehört und in Paperless gelöscht wurde: Beides sieht für Kvit dann gleich aus.
 
-Passwort der Datenbank und VAPID-Schlüssel entstehen beim ersten Start im Volume `kvit_geheim`.
+Passwort der Datenbank und VAPID-Schlüssel entstehen beim ersten Start im Volume `kvit_geheim`. Geht dabei der Rechner aus und
+Kvit kommt danach nicht hoch, führst du `docker compose up -d` noch einmal aus. Hilft das nicht, startest du den Rechner
+neu und versuchst es wieder. Bringt auch das nichts, fängst du mit `docker compose down -v` von vorn an. Das löscht alles,
+was schon in Kvit steht.
 Mit eigener Datenbank `DATABASE_URL` setzen und die Dienste `db` und `sicherung` samt `depends_on` aus der
 Compose-Datei nehmen; getestet ist PostgreSQL 18.
 
@@ -75,8 +105,17 @@ Im Tailscale-Beispiel heißt der Dienst `kvit-db`.
 Browser erlauben Mitteilungen und Apps auf dem Home-Bildschirm nur über HTTPS. Kvit selbst
 spricht HTTP und gehört deshalb hinter einen Proxy, etwa Caddy oder Traefik. `ORIGIN` ist dann die
 Adresse mit `https://`. Damit die Bremse beim Anmelden das richtige Gerät zählt, dazu
-`ADDRESS_HEADER=X-Forwarded-For`. Mit Tailscale geht es ohne Proxy:
+`ADDRESS_HEADER=X-Forwarded-For`. Läuft der Proxy auf demselben Rechner, auch `KVIT_PORT=127.0.0.1:3400`: Sonst käme man
+im Heimnetz an ihm vorbei und könnte sich jede Adresse ausdenken. Läuft er in einem Container, hängst du ihn und Kvit in
+ein gemeinsames Docker-Netz und leitest an `http://kvit:3000` weiter. Die Zeile mit `KVIT_PORT` bleibt auch dann stehen,
+sonst ist der Port im ganzen Heimnetz offen. Mit Tailscale geht es ohne Proxy:
 [docker/beispiele/tailscale](../docker/beispiele/tailscale/LIESMICH.md).
+
+**Nur im Heimnetz:** Zeigt der Name auf eine Adresse wie `192.168.1.20`, bekommt der Proxy das Zertifikat nur über die
+[DNS-Challenge](https://caddyserver.com/docs/automatic-https#dns-challenge), denn von außen ist der Rechner nicht zu
+erreichen. Eine FRITZ!Box verwirft solche Namen ab Werk, und im WLAN findet kein Gerät Kvit. Trag den ganzen Namen dort
+unter **Heimnetz › Netzwerk › Netzwerkeinstellungen** beim DNS-Rebind-Schutz als Ausnahme ein. Je nach FRITZ!OS steckt
+der hinter „weitere Einstellungen“ oder „Erweiterte Netzwerkeinstellungen ändern“.
 
 Auf dem iPhone muss Kvit auf dem Home-Bildschirm liegen, das will Apple so.
 
@@ -86,7 +125,9 @@ mit `/dunkel/farbe.html` am Ende. Prüfe das farbige Symbol und tippe auf
 Dein bisheriger Eintrag bleibt erhalten. Prüfe Anmeldung und Mitteilungen im neuen Eintrag.
 
 Beim Hinzufügen nimmt Kvit bis zu 64 MB auf einmal an (`BODY_SIZE_LIMIT`). Ein Proxy davor muss das auch durchlassen, bei nginx
-mit `client_max_body_size 64m`.
+mit `client_max_body_size 64m`. Traefik bricht nach 60 Sekunden ab, das trifft große PDFs über eine langsame Leitung.
+Mehr Zeit gibt `--entrypoints.websecure.transport.respondingtimeouts.readtimeout=10m`, mit dem Namen deines Entrypoints
+statt `websecure`.
 
 ## Anmeldung
 
@@ -111,14 +152,17 @@ Beim Wechsel von einem Weg zum anderen bleiben die Haken erhalten, solange der B
 ist. Alle melden sich neu an und schalten die Mitteilungen auf ihren Geräten wieder ein.
 
 **Wer was sieht:** alles, was in Paperless niemandem gehört, dazu das Eigene. Dass jemand ein
-einzelnes Dokument dort für andere freigegeben hat, beachtet Kvit nicht.
+einzelnes Dokument dort für andere freigegeben hat, beachtet Kvit nicht. Was jemand in Paperless
+hochlädt, gehört dort dieser Person. Soll es die andere auch sehen, leerst du am Dokument unter
+„Berechtigungen“ den „Eigentümer“ oder fügst es gleich in Kvit hinzu.
 
 ## Dokumenttypen und Zusatzfelder
 
 Kvit kommt mit den Typen aus, die es in Paperless vorfindet. Rechnungen, Belege, Briefe, Verträge und
 Lohn erkennt es an den üblichen Namen, auch in der Mehrzahl und auf Englisch
 ([arten.ts](../app/src/lib/server/arten.ts)). Unter „Ausgaben“ zählen nur Rechnungen und Belege. Wer keine Typen
-vergibt, sieht dort nichts.
+vergibt, sieht dort nichts. Ein neues Paperless hat noch keine: Leg dort unter „Dokumenttypen“ mindestens
+„Rechnung“, „Beleg“ und „Brief“ an und gib sie den Belegen.
 
 **Vertrauliches:** Steckt im Namen des Typs Lohn, Gehalt, Bezüge, Payslip oder Ähnliches, geht das
 Dokument nicht an die KI und steht nie mit Betrag in einer Zeile oder Mitteilung. Dasselbe gilt für
@@ -201,42 +245,157 @@ wenn er trennt und neu anklopft.
 
 ## Aktualisieren
 
+Hast du mit 0.8.3 oder früher angefangen, erneuerst du zuerst einmal die
+[Compose-Datei](#die-compose-datei-erneuern). Danach jedes Mal, im Ordner mit der `docker-compose.yml`:
+
 ```sh
+docker compose run --rm sicherung jetzt &&
 docker compose pull && docker compose up -d
 ```
 
-Migrationen laufen beim Start. Vorher sichern. Wer bei einer bestimmten Fassung bleiben will, trägt sie in `.env`
-ein, etwa `KVIT_IMAGE=ghcr.io/bryggers/kvit:0.7`. Selbst gebaut geht auch: im geklonten Repo
-`docker build -t kvit:lokal app`, dann `KVIT_IMAGE=kvit:lokal`.
+Scheitert die Sicherung, bleibt es bei der alten Fassung. Mit eigener Datenbank
+sicherst du dort und lässt die erste Zeile weg.
+
+Migrationen laufen beim Start. Wer bei einer bestimmten Fassung bleiben will, trägt sie in `.env`
+ein, etwa `KVIT_IMAGE=ghcr.io/bryggers/kvit:0.8.3`. Zurück auf eine ältere geht es nur mit der Sicherung von
+vorher: erst die alte Nummer eintragen, dann [zurückspielen](#eine-sicherung-zurückspielen). Solange die Zeile dasteht, bleibt es bei dieser Fassung, auch beim Aktualisieren. Willst du wieder die neueste, nimmst du sie vorher heraus.
+
+Selbst gebaut geht auch: im geklonten Repo `docker build -t kvit:lokal app`, dann `KVIT_IMAGE=kvit:lokal`.
+
+Das alte Abbild bleibt liegen, etwa 65 MB. `docker image prune -f` löscht es, zusammen mit solchen Resten
+anderer Dienste auf dem Rechner. Mit einer festen Nummer in der `.env` löschst du das alte mit
+`docker image rm ghcr.io/bryggers/kvit:0.8.3`.
+
+### Die Compose-Datei erneuern
+
+In ihr steckt die nächtliche Sicherung, und das Aktualisieren ändert sie nicht. Eigene Änderungen daran
+kommen vorher in die `.env` oder in eine `docker-compose.override.yml`.
+
+**Nur für die Standarddatei.** Hast du das [Beispiel mit
+Tailscale](../docker/beispiele/tailscale/LIESMICH.md) genommen, bleibst du bei dessen Datei und
+aktualisierst, wie es dort steht. Sonst im Ordner mit der `docker-compose.yml`:
+
+```sh
+{ test -e docker-compose.yml.vorher || cp docker-compose.yml docker-compose.yml.vorher; } &&
+mkdir -p sicherungen && touch .env &&
+curl -fsSLO https://raw.githubusercontent.com/bryggers/kvit/main/docker/docker-compose.yml &&
+docker compose up -d
+sudo chown -R "$USER" sicherungen && chmod -R u+w sicherungen
+```
+
+Die alte Datei liegt danach als `docker-compose.yml.vorher` daneben. Fehlt dir etwas
+Eigenes, steht es dort.
 
 ## Sicherung
 
-Mit der Standarddatei läuft ein dritter Dienst. Er sichert zwischen 3 und 4 Uhr
-die mitgelieferte Datenbank und das Volume `geheim`. Er prüft den Dump und
-löscht erst nach einer erfolgreichen Sicherung Stände ab 30 Tagen.
-Pro Tag gibt es einen Stand. Vorzeitig sichern geht mit
+Hast du mit 0.8.3 oder früher angefangen, gilt dieser Abschnitt erst, wenn du die
+[Compose-Datei erneuert](#die-compose-datei-erneuern) hast.
+
+Mit der Standarddatei läuft ein dritter Dienst. Er sichert jede Nacht nach 3 Uhr
+die mitgelieferte Datenbank und das Volume `geheim` in den Ordner `sicherungen`.
+War der Rechner da aus, holt er es kurz nach dem Einschalten nach. Er prüft jede
+Sicherung und löscht danach, was 30 Tage alt ist. Die sieben jüngsten bleiben immer.
+Von Hand, etwa vor einem Update, geht es mit
 `docker compose run --rm sicherung jetzt`. Die Meldungen stehen in
-`docker compose logs sicherung`.
+`docker compose logs sicherung`. Ist die Platte voll, steht auch dort nichts.
+Sieh deshalb ab und zu mit `ls sicherungen` nach, ob es einen Stand von heute gibt.
+
+Ein anderer, eigener Ordner, etwa auf einer zweiten Platte, steht in der `.env`: `SICHERUNGEN=/mnt/platte/kvit`. Leg ihn vorher
+selbst an, sonst gehört er root. Er ist dann überall gemeint, wo hier `sicherungen` steht. Die Platte muss eingehängt
+sein, bevor Docker startet, sonst landet alles ohne Meldung auf der Systemplatte. `findmnt -T /mnt/platte/kvit` zeigt,
+wo es wirklich liegt. Auf einer Freigabe mit Samba geht es genauso, mit NFS nur, wenn root dort schreiben darf
+(`no_root_squash`). Probier es gleich mit `docker compose run --rm sicherung jetzt`.
+
+Fällt mitten im Sichern der Strom aus, bleibt ein Ordner `.teil-…` liegen, den nur
+`ls -A sicherungen` zeigt. Läuft gerade keine Sicherung, löscht ihn
+`rm -rf sicherungen/.teil-*`.
 
 Kopiere `sicherungen/`, deine `.env` und die Compose-Dateien, auch eine
 `docker-compose.override.yml`, regelmäßig verschlüsselt auf einen anderen
-Rechner. Die Dateien enthalten Schlüssel.
+Rechner. Auf eine zweite Platte geht es im Ordner der App mit
+`cp -rf sicherungen .env docker-compose*.yml /mnt/kopie/kvit/`, auch jedes weitere Mal. Den
+Zielordner legst du vorher an.
+
+Die Dateien enthalten Schlüssel. Lesen darf sie nur, wem der Ordner
+`sicherungen` gehört. Hat Docker ihn angelegt, ist das root. Dann führst du hier
+einmal `sudo chown -R "$USER" sicherungen` aus, das gilt auch für die nächsten.
+Auf FAT, exFAT, NTFS und Netzfreigaben hilft das nicht: Dort liest sie, wer die Platte
+oder Freigabe öffnen darf.
 Für eine externe Datenbank brauchst du eine eigene Sicherung.
 
-Auf einem leeren Rechner vor dem ersten Start die Dateien zurückkopieren.
-Steht in der `docker-compose.override.yml` ein gemeinsames Netz, legst du es
-zuerst an, etwa mit `docker network create bryggers`.
-Das Datum aus `sicherungen/kvit-JJJJ-MM-TT` einsetzen.
+### Eine Sicherung zurückspielen
+
+`ls sicherungen` zeigt, was es gibt. Hinter `zurueck` kommt, was hinter `kvit-`
+steht. Die zweite Sicherung eines Tages, etwa die vor einem Update, trägt auch die
+Uhrzeit. Auf **demselben Rechner**:
 
 ```sh
-docker compose run --rm sicherung zurueck 2026-12-28 &&
-docker compose up -d
+docker compose run --rm sicherung zurueck 2026-12-28-0915 ersetzen &&
+docker compose up -d --force-recreate
 ```
 
-Der erste Befehl startet die Datenbank, prüft die Prüfsummen und spielt den
-Stand in einer Transaktion ein. Die Datenbank behält ihr neues Passwort.
-Die Schlüssel für Mitteilungen kommen aus der Sicherung. Bei vorhandenen
-Tabellen bricht der Befehl ab.
+Mit `ersetzen` sichert der erste Befehl zuerst, was jetzt da steht. Der alte Stand
+kommt erst an dessen Stelle, wenn er ganz eingespielt ist. Was jemand in diesen Sekunden
+einträgt, geht verloren. Es braucht Platz für eine weitere Sicherung und für die
+Datenbank ein zweites Mal. Fällt dabei der Strom aus, führst du beide Befehle noch
+einmal aus.
+
+Passt alles, sicherst du gleich noch einmal mit `docker compose run --rm sicherung jetzt`.
+Sonst ist der jüngste Stand bis zur Nacht der, den du gerade verworfen hast.
+
+**Startet die Datenbank nicht mehr, oder scheitert schon das Sichern,** gib ihr nach einem
+Stromausfall zuerst ein paar Minuten, und sieh mit `df -h` nach, ob die Platte voll ist.
+Dann machst du Platz, etwa mit `docker image prune -f`, und versuchst es noch einmal.
+Hilft beides nicht, prüfst du die Sicherung, die du haben willst:
+
+```sh
+(cd sicherungen/kvit-2026-12-28-0915 && sha256sum -c SHA256SUMS)
+```
+
+Steht hinter jeder Datei `OK`, löschst du die Datenbank mit `docker compose down -v` und
+führst die beiden Befehle noch einmal aus. Alles, was seit dieser Sicherung dazukam, ist
+dann weg. Der Ordner `sicherungen` bleibt liegen.
+
+### Eine Sicherung prüfen
+
+Ohne `ersetzen` liest `docker compose run --rm sicherung zurueck 2026-12-28-0915` den ganzen Stand und meldet, ob er in
+Ordnung oder beschädigt ist. Solange hier Daten stehen, ändert der Befehl nichts.
+
+**Probier sie nicht in einem zweiten Ordner auf demselben Rechner aus.** Der Name `kvit` steht fest in der
+Compose-Datei, deshalb gehört auch der zweite Ordner zu deinem laufenden Kvit: `docker compose up -d` übernimmt dort die
+echte Datenbank, `docker compose down -v` löscht sie. Ein zweites, eigenes Kvit braucht vor dem ersten Start in seiner
+`.env` `COMPOSE_PROJECT_NAME=kvit-zwei`, einen anderen Port, etwa `KVIT_PORT=3499`, und das passende `ORIGIN`. Steht
+dort `SICHERUNGEN`, nimmt es einen anderen Ordner, sonst sichert nachts nur eins von beiden. Steht in einer mitkopierten
+`docker-compose.override.yml` das Netz `bryggers`, nimmst du es dort heraus. Sonst heißen für die anderen Apps beide
+`kvit`.
+
+### Auf einen neuen Rechner umziehen
+
+Läuft der alte noch, führst du dort zuerst
+`docker compose run --rm sicherung jetzt && docker compose down` aus. Sonst fehlt, was seit
+der Nacht dazukam, und beide schicken Mitteilungen.
+
+Dann kopierst du die Dateien vor dem ersten Start auf den neuen. Steht in der
+`docker-compose.override.yml` ein gemeinsames Netz, legst du es zuerst an, etwa mit
+`docker network create bryggers`. Heißt der Rechner jetzt anders, änderst du `ORIGIN` in
+der `.env`, ebenso einen Pfad in `SICHERUNGEN`.
+Erreicht Kvit Paperless von dort nicht mehr unter der alten Adresse, etwa
+`http://host.docker.internal:8000`, trägst du auch `PAPERLESS_URL` und `PAPERLESS_TOKEN` ein.
+Sonst steht bei der Anmeldung nur „Paperless antwortet gerade nicht“. Dann spielst du den jüngsten Stand ein:
+
+```sh
+docker compose run --rm sicherung zurueck 2026-12-28-0915 &&
+docker compose up -d --force-recreate
+```
+
+**Hast du nur den Ordner `sicherungen`,** folgst du der
+[Einrichtung](#einrichten) bis vor `docker compose up -d` und legst ihn dann in
+den Ordner der App. Was sonst in der `.env` stand, trägst du neu ein.
+Dann kommen die beiden Befehle darüber.
+
+Die Geräte behalten ihre Mitteilungen, die Schlüssel dafür stecken in der Sicherung.
+Bei einer neuen Adresse legst du Kvit auf jedem Telefon neu auf den Home-Bildschirm und
+schaltest die Mitteilungen dort wieder ein.
 
 ## Alternative mit eigener Sicherung
 
@@ -244,7 +403,7 @@ Tabellen bricht der Befehl ab.
 `.env` ab, 30 Tage lang. Einmal neben die Compose-Datei legen, hier unter `/opt/kvit`, dann per Cron:
 
 ```
-10 3 * * * root KVIT_DIR=/opt/kvit KVIT_BACKUP_ZIEL=/backup/kvit /opt/kvit/backup_run.sh
+10 3 * * * root KVIT_DIR=/opt/kvit KVIT_BACKUP_ZIEL=/backup/kvit bash /opt/kvit/backup_run.sh
 ```
 
 Die Dokumente selbst liegen in Paperless. In Kvit steht, was gelesen, abgehakt und überwiesen ist, und

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { bon_lesen } from '#lib/server/lesen/bon';
-import { KiFehler, ki_bereit, mit_ki, verbrauch } from '#lib/server/lesen/ki';
+import { KiFehler, ki_bereit, ki_stoerung, mit_ki, verbrauch } from '#lib/server/lesen/ki';
 import { ki_bilden } from '#lib/server/lesen/ki_konfig';
 import { pruefen } from '#lib/server/lesen/pruefen';
 import { LEER } from '../werkzeuge/probewelt/welt';
@@ -55,6 +55,46 @@ function abfangen(...antworten: Response[]) {
 	});
 	return anfragen;
 }
+
+describe('Warum die KI nicht liest, steht in den Einstellungen', () => {
+	test.each([[401, /Schlüssel/], [403, /Schlüssel/], [404, /Modell/], [429, /Guthaben/], [503, /HTTP 503/]])('HTTP %i', async (status, satz) => {
+		ki_setzen('openai', undefined, 'probe', 'test-openai');
+		abfangen(new Response('', { status }), openai(fund));
+		await expect(mit_ki(text, o)).rejects.toBeInstanceOf(KiFehler);
+		expect(ki_stoerung.grund).toMatch(satz);
+		await mit_ki(text, o);
+		expect(ki_stoerung.grund).toBeNull();
+	});
+	test('niemand da, und eine unbrauchbare Antwort ist keine Störung', async () => {
+		ki_setzen('openai', undefined, 'probe', 'test-openai');
+		vi.stubGlobal('fetch', async () => { throw new TypeError('fetch failed'); });
+		await expect(mit_ki(text, o)).rejects.toBeInstanceOf(KiFehler);
+		expect(ki_stoerung.grund).toBe('Dort antwortet niemand.');
+		abfangen(openai({ quatsch: true }));
+		await expect(mit_ki(text, o)).rejects.toBeInstanceOf(KiFehler);
+		expect(ki_stoerung.grund).toBeNull();
+	});
+});
+
+describe('Was keine Störung ist', () => {
+	test('ein Kassenbon an ein Modell ohne Bilder, und ein eigener Server hat kein Guthaben', async () => {
+		ki_setzen('kompatibel', 'http://ki.example.net/v1', 'probe');
+		abfangen(new Response('', { status: 400 }), new Response('', { status: 400 }));
+		await expect(bon_lesen([new Uint8Array([255, 216, 255])] as never, 'Bon', [])).rejects.toBeInstanceOf(KiFehler);
+		expect(ki_stoerung.grund).toBeNull();
+		await expect(mit_ki(text, o)).rejects.toBeInstanceOf(KiFehler);
+		expect(ki_stoerung.grund).toBe('Dein KI-Server lehnt die Anfrage ab.');
+	});
+	test('eine leere Antwort nach einem Ausfall: Da ist wieder jemand', async () => {
+		ki_setzen('kompatibel', 'http://ki.example.net/v1', 'probe');
+		vi.stubGlobal('fetch', async () => { throw new TypeError('fetch failed'); });
+		await expect(mit_ki(text, o)).rejects.toBeInstanceOf(KiFehler);
+		expect(ki_stoerung.grund).toBe('Dort antwortet niemand.');
+		abfangen(Response.json({ choices: [] }));
+		await expect(mit_ki(text, o)).rejects.toBeInstanceOf(KiFehler);
+		expect(ki_stoerung.grund).toBeNull();
+	});
+});
 
 describe('Anfragen ohne Netz', () => {
 	test('OpenAI Responses mit Schema und ohne Speicherung, ein erfundener Betrag kommt nicht durch', async () => {

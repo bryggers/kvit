@@ -1,5 +1,5 @@
 /** Anmelden, hereinkommen, draußen bleiben: OpenID Connect von Anfang bis Ende gegen einen kleinen Anbieter (anbieter.ts). */
-import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { abgleichen, sitzungen_aufraeumen } from '#lib/server/abgleich';
 import { konfig_setzen } from '#lib/server/anmeldung_konfig';
@@ -105,6 +105,13 @@ describe('Sitzung', () => {
 		const setzen = (tage: number) => db.update(sitzung).set({ laeuftAbAm: new Date(Date.now() + tage * 86_400_000) });
 		expect(await sitzung_pruefen(id)).toMatchObject({ benutzer: { id: anna.id } });
 		await setzen(20);
+		expect((await sitzung_pruefen(id))!.verlaengert_bis!.getTime()).toBeGreaterThan(Date.now() + SITZUNGSDAUER_MS - 60_000);
+		// Am selben Tag nicht noch einmal, am übernächsten schon: Die 90 Tage zählen ab dem letzten Öffnen.
+		expect((await sitzung_pruefen(id))!.verlaengert_bis).toBeUndefined();
+		await setzen(88);
+		// Lässt sich das gerade nicht eintragen, gilt die Anmeldung trotzdem.
+		vi.spyOn(db, 'update').mockImplementationOnce(() => ({ set: () => ({ where: () => Promise.reject(new Error('No space left on device')) }) }) as never);
+		expect(await sitzung_pruefen(id)).toEqual({ benutzer: expect.objectContaining({ id: anna.id }) });
 		expect((await sitzung_pruefen(id))!.verlaengert_bis!.getTime()).toBeGreaterThan(Date.now() + SITZUNGSDAUER_MS - 60_000);
 		await setzen(-1);
 		expect(await sitzungen_aufraeumen()).toBe(1);

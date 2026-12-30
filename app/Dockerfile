@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Kvit – Abbild für amd64 und arm64. Fertig gebaut unter
 # ghcr.io/bryggers/kvit, Start mit docker/docker-compose.yml.
 FROM node:26-alpine AS quellen
@@ -54,7 +55,7 @@ COPY --chown=kvit:kvit --chmod=755 start.sh ./
 USER kvit
 EXPOSE 3000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \
     CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-3000}/gesundheit" || exit 1
 
 CMD ["./start.sh"]

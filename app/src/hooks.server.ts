@@ -92,7 +92,9 @@ function schuetzen(antwort: Response): Response {
 	return antwort;
 }
 
-export const handle: Handle = async ({ event, resolve }) => {
+export const handle: Handle = async ({ event, resolve: weiter }) => {
+	// Unter welcher Adresse Kvit sich kennt; AdressHinweis.svelte vergleicht sie mit der im Browser.
+	const resolve: typeof weiter = (e) => weiter(e, { transformPageChunk: ({ html }) => html.replace('%kvit.adresse%', e.url.origin) });
 	const pfad = event.url.pathname;
 	if (einmalig() && pfad !== '/gesundheit') {
 		if (event.route?.id === '/einrichten') return schuetzen(await resolve(event));

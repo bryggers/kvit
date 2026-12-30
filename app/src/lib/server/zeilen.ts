@@ -5,14 +5,14 @@ import { tag_name, tag_schluessel } from '#lib/zeit';
 import { filter_aus, zeit_name } from '#lib/ablage';
 import { gruppiert } from '#lib/seitenweise';
 import { absender_von } from '#lib/woher';
-import { absender_name, betrag_zeigen, gefunden, umgebung, zweite_zeile } from './ablage';
+import { absender_name, betrag_zeigen, gefunden, umgebung, worum } from './ablage';
 import { filter_lesen } from './arten';
 import { bon_marken, einzuraeumen, type Bonmarke } from './bons';
 import type { Dokument } from './db/schema';
 import { andere_dran, erledigte, neue, offene, vorname, type Person } from './dokumente';
 import { betrag_hier } from './register';
 
-const kopf = (d: Dokument) => ({ id: d.id, name: d.absender ?? 'Ohne Absender', betrag: betrag_zeigen(d) });
+const kopf = (d: Dokument) => ({ id: d.id, name: d.absender ?? d.empfaenger ?? 'Ohne Absender', betrag: betrag_zeigen(d) });
 
 const bon_marke = (b: Bonmarke): Marke | null => (b.doppelt ? { text: 'liegt schon vor', ton: '' } : b.eingeraeumt ? { text: 'eingeräumt', ton: '' } : einzuraeumen(b) ? { text: 'einräumen', ton: 'or' } : null);
 
@@ -21,7 +21,7 @@ export function zeile_neu(d: Dokument, von: string | null, p: Person, heute = ta
 	// Ist noch zu überweisen, geht das vor.
 	const m = d.doppeltVon ? { text: 'liegt schon vor', ton: '' as const } : ((b && (d.aufgabe === null || d.erledigtAm) ? bon_marke(b) : null) ?? status_marke(d, heute));
 	const fremd = d.erledigtAm && von && d.erledigtVon !== p.id;
-	return { ...kopf(d), name: d.absender ?? b?.laden ?? 'Ohne Absender', unter: d.kurz ?? zweite_zeile(d.titel, d.absender, d.art), marke: fremd && m ? { ...m, text: `${m.text} von ${vorname({ anzeigename: von })}` } : m };
+	return { ...kopf(d), name: d.absender ?? b?.laden ?? d.empfaenger ?? 'Ohne Absender', unter: worum(d), marke: fremd && m ? { ...m, text: `${m.text} von ${vorname({ anzeigename: von })}` } : m };
 }
 
 export const was_zu_tun = (d: Pick<Dokument, 'aufgabe' | 'aufgabeText'>) => (d.aufgabe === 'ueberweisen' ? 'Überweisen' : (d.aufgabeText ?? 'Antworten'));

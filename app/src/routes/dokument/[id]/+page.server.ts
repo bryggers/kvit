@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { geld, status_marke, status_satz, tag_mit_jahr, tag_mit_monat, titel_kuerzen } from '#lib/dokument';
-import { verwandtes } from '#lib/server/ablage';
+import { verwandtes, worum } from '#lib/server/ablage';
 import { berichtigen } from '#lib/server/bearbeiten';
 import { ausraeumen, bon_marken, bon_neu_lesen, eingeraeumt_satz, einkauf, einraeumen, koennte_bon_sein, noch_ungelesen, vergessen, zuordnen } from '#lib/server/bons';
 import { abgehakt_von, andere_dran, dran, eines, gesehen_setzen, ist_gesehen, neu_lesen } from '#lib/server/dokumente';
@@ -82,8 +82,8 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 		...gemeinsam,
 		seite_stand,
 		titel: d.titel,
-		name: d.absender ?? bon?.laden ?? 'Ohne Absender',
-		unter: d.kurz ?? titel_kuerzen(d.titel, d.absender),
+		name: d.absender ?? bon?.laden ?? d.empfaenger ?? 'Ohne Absender',
+		unter: worum(d),
 		marke: d.erledigtAm || d.doppeltVon ? null : offen && d.faellig ? null : status_marke(d, heute),
 		satz: d.erledigtAm || d.doppeltVon ? null : status_satz(d, heute),
 		angaben: {

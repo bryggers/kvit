@@ -50,14 +50,11 @@ if [ -z "${VAPID_PUBLIC_KEY:-}" ] || [ -z "${VAPID_PRIVATE_KEY:-}" ]; then
 	fi
 fi
 
-# Der Push-Dienst verlangt eine Kontaktadresse. Ohne eigene nimmt Kvit
-# seine Adresse, wenn sie https ist, sonst die Projektseite.
+# Der Push-Dienst verlangt eine Kontaktadresse. Ohne eigene nennt Kvit die
+# Projektseite. Mit ORIGIN nähme Apple keine Mitteilung an, wenn es den Namen
+# nur zu Hause gibt (haus.lan, nas.local), und es verriete, wo Kvit läuft.
 if [ -n "${VAPID_PUBLIC_KEY:-}" ] && [ -z "${VAPID_SUBJECT:-}" ]; then
-	case "${ORIGIN:-}" in
-		https://*) VAPID_SUBJECT=$ORIGIN ;;
-		*) VAPID_SUBJECT=https://github.com/bryggers/kvit ;;
-	esac
-	export VAPID_SUBJECT
+	export VAPID_SUBJECT=https://github.com/bryggers/kvit
 fi
 
 # Fotos und PDFs, die jemand in die Ablage gibt. Ohne Angabe nähme der Server

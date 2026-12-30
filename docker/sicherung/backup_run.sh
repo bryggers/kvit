@@ -2,7 +2,7 @@
 # Täglicher Dump der Kvit-Datenbank samt Geheimnissen, per Cron zum
 # Beispiel um 03:10:
 #
-#   10 3 * * * root KVIT_DIR=/opt/kvit/docker KVIT_BACKUP_ZIEL=/backup/kvit /opt/kvit/docker/sicherung/backup_run.sh
+#   10 3 * * * root KVIT_DIR=/opt/kvit/docker KVIT_BACKUP_ZIEL=/backup/kvit bash /opt/kvit/docker/sicherung/backup_run.sh
 #
 # Funktioniert mit allen Compose-Dateien aus diesem Repo. Kvit und die
 # Datenbank müssen dafür laufen.

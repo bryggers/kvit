@@ -6,13 +6,27 @@ import type { Bild } from './bon';
 import { ki_konfig, type Lesekonfig } from './ki_konfig';
 
 export class KiFehler extends Error {
-	constructor(message: string, readonly spaeter: boolean) {
+	constructor(message: string, readonly spaeter: boolean, readonly status?: number) {
 		super(message);
 		this.name = 'KiFehler';
 	}
 }
 
 export const verbrauch = { anfragen: 0, hinein: 0, heraus: 0 };
+
+/** Warum die letzte Anfrage nicht durchkam, für die Einstellungen. `null`, solange es geht. Eine unbrauchbare Antwort zählt nicht: Die liegt am Dokument. */
+export const ki_stoerung = { grund: null as string | null };
+function stoerung_merken(f: unknown, eigener: boolean) {
+	const status = f instanceof KiFehler ? f.status : f instanceof Anthropic.APIError ? f.status : undefined;
+	if (status === 401 || status === 403) ki_stoerung.grund = 'Der Schlüssel wird nicht angenommen.';
+	else if (status === 404) ki_stoerung.grund = 'Das Modell oder die Adresse gibt es dort nicht.';
+	else if (status === 400 || status === 402 || status === 429) ki_stoerung.grund = eigener ? 'Dein KI-Server lehnt die Anfrage ab.' : 'Die Anfrage wurde abgelehnt. Vielleicht ist das Guthaben leer.';
+	else if (status) ki_stoerung.grund = `Der Anbieter meldet einen Fehler (HTTP ${status}).`;
+	else if (f instanceof Anthropic.APIConnectionTimeoutError || (f as Error).name === 'TimeoutError') ki_stoerung.grund = 'Die Antwort dauert zu lange.';
+	else if (f instanceof Anthropic.APIConnectionError || f instanceof TypeError) ki_stoerung.grund = 'Dort antwortet niemand.';
+	// Es kam eine Antwort, nur keine brauchbare.
+	else ki_stoerung.grund = null;
+}
 
 type Frage = {
 	name: 'dokument' | 'bon';
@@ -28,8 +42,8 @@ const daten_url = (b: Bild) => `data:${b.art};base64,${base64(b)}`;
 
 /** Keine Antworten, Fehlermeldungen des Anbieters oder Teile des Dokuments ins Log. */
 function fehler(status?: number) {
-	if (status === 401 || status === 403) return new KiFehler('Der Schlüssel für die KI wird nicht angenommen.', true);
-	if (status) return new KiFehler(`Der KI-Anbieter meldet HTTP ${status}.`, status !== 400);
+	if (status === 401 || status === 403) return new KiFehler('Der Schlüssel für die KI wird nicht angenommen.', true, status);
+	if (status) return new KiFehler(`Der KI-Anbieter meldet HTTP ${status}.`, status !== 400, status);
 	return new KiFehler('Die KI hat keine brauchbare Antwort geliefert.', true);
 }
 
@@ -40,7 +54,7 @@ const antwort_openai = z.object({
 	usage: z.object({ input_tokens: tokens, output_tokens: tokens }).optional()
 });
 const antwort_kompatibel = z.object({
-	choices: z.array(z.object({ finish_reason: z.literal('stop'), message: z.object({ content: z.string(), refusal: z.null().optional() }) })),
+	choices: z.array(z.object({ finish_reason: z.literal('stop'), message: z.object({ content: z.string(), refusal: z.null().optional() }) })).min(1),
 	usage: z.object({ prompt_tokens: tokens, completion_tokens: tokens }).optional()
 });
 
@@ -117,7 +131,11 @@ export async function anfragen<T extends z.ZodObject>(fund: T, f: Frage): Promis
 	if (!k) throw new KiFehler('Es ist keine KI eingerichtet.', false);
 	try {
 		const format = zodOutputFormat(fund);
-		if (k.anbieter !== 'claude') return fund.parse(await fragen(k, f, format.schema));
+		if (k.anbieter !== 'claude') {
+			const roh = await fragen(k, f, format.schema);
+			ki_stoerung.grund = null;
+			return fund.parse(roh);
+		}
 		// authToken: null verhindert, dass das SDK einen fremden Token aus der Umgebung nimmt.
 		client ??= new Anthropic({ apiKey: k.schluessel, authToken: null, baseURL: k.adresse, timeout: 60_000 });
 		const inhalt: Anthropic.ContentBlockParam[] = (f.bilder ?? []).map((b) => ({ type: 'image', source: { type: 'base64', media_type: b.art, data: base64(b) } }));
@@ -132,10 +150,13 @@ export async function anfragen<T extends z.ZodObject>(fund: T, f: Frage): Promis
 		verbrauch.anfragen++;
 		verbrauch.hinein += a.usage.input_tokens;
 		verbrauch.heraus += a.usage.output_tokens;
+		ki_stoerung.grund = null;
 		if (a.stop_reason !== 'end_turn' || !a.parsed_output) throw new KiFehler('Die KI hat nichts Brauchbares geliefert.', a.stop_reason !== 'refusal');
 		return a.parsed_output;
-	} catch (f) {
-		if (f instanceof KiFehler) throw f;
-		throw fehler(f instanceof Anthropic.APIError ? f.status : undefined);
+	} catch (g) {
+		// Ein Kassenbon ist ein Bild. Versteht die KI keine Bilder, liest sie Dokumente trotzdem.
+		if (f.name === 'dokument') stoerung_merken(g, k.anbieter === 'kompatibel');
+		if (g instanceof KiFehler) throw g;
+		throw fehler(g instanceof Anthropic.APIError ? g.status : undefined);
 	}
 }

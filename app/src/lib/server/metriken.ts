@@ -18,11 +18,15 @@ const stand = { am: null as Date | null, fehler: null as string | null, /** Pape
 export function paperless_stand(gut?: boolean, fehler: string | null = null, status = 0) {
 	const vorher = stand.fehler !== null;
 	if (gut === true) Object.assign(stand, { am: new Date(), fehler: null, abgewiesen: false });
-	if (gut === false) Object.assign(stand, { fehler, abgewiesen: status === 401 });
+	// Ohne `detail` weist nicht Paperless ab, sondern etwas davor (paperless.ts › befund_deuten).
+	if (gut === false) Object.assign(stand, { fehler, abgewiesen: status === 401 && /"detail"/.test(fehler ?? '') });
 	// „Paperless antwortet nicht“ steht auf den offenen Seiten, und dort soll es auch wieder verschwinden.
 	if ((stand.fehler !== null) !== vorher) melden();
 	return { ...stand };
 }
+
+/** Warum eine Seite gerade leer bleibt. Mit einem widerrufenen Token hilft Warten nicht. */
+export const paperless_weg = () => (stand.abgewiesen ? 'Paperless kennt den Token von Kvit nicht mehr.' : 'Paperless antwortet gerade nicht.');
 
 export async function metriken_text(jetzt = new Date()): Promise<string> {
 	const heute = tag_schluessel(jetzt);

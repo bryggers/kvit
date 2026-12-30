@@ -124,7 +124,7 @@ export const variables = defineEnvVars({
 		schema: freiwillig
 	},
 	VAPID_PRIVATE_KEY: { description: 'Privater VAPID-Schlüssel. Leer = keine Mitteilungen.', schema: freiwillig },
-	VAPID_SUBJECT: { description: 'Kontakt für den Push-Dienst, z. B. mailto:admin@example.org', schema: freiwillig },
+	VAPID_SUBJECT: { description: 'Kontakt für den Push-Dienst, z. B. mailto:admin@example.org. Das Abbild nimmt sonst die Projektseite, ohne Docker gibt es ohne ihn keine Mitteilungen.', schema: freiwillig },
 
 	/* --- Paperless ------------------------------------------------------
 	 * Damit fängt Kvit an. Was in den Einstellungen steht, geht vor, bis sich

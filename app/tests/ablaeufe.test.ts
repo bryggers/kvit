@@ -22,6 +22,7 @@ import { tage_dazu, tage_zwischen } from '#lib/server/lesen/text';
 import { erinnern, erledigte_melden, neue_melden, wieder_offen_melden } from '#lib/server/melden';
 import { PaperlessFehler, stammdaten } from '#lib/server/paperless';
 import { umfang_setzen } from '#lib/server/umfang';
+import { bitte_ansehen } from '#lib/dokument';
 import { tag_schluessel } from '#lib/zeit';
 import { IBANS, LEER, welt_bauen, welt_starten, type Dok, type Fund, type Welt } from '../werkzeuge/probewelt/welt';
 import { leeren, person, postfach, type Post } from './hilfe';
@@ -435,7 +436,9 @@ async function ausfuehren(s: Schritt): Promise<unknown> {
 
 const darf = (p: dok.Person, z: Dokument) => z.besitzer === null || z.besitzer === p.benutzername;
 /** Steht bei dieser Person unter „Neu“: was sie bekommt und noch nicht abgehakt hat. */
-const ist_neu = (p: dok.Person, z: Dokument) => darf(p, z) && !beleg(z.id).haken.has(p.id) && (z.aufgabe !== null || (p.umfang === 'alles' && z.hinzugefuegtAm.getTime() >= alles_seit[personen.indexOf(p)]));
+/** „Bitte ansehen“ bekommt auch, wer nur Offenes bekommt, solange es niemand getan hat: Vielleicht steht eine Frist darin. */
+const anzusehen = (z: Dokument) => z.doppeltVon === null && z.stand !== 'wartet' && bitte_ansehen(z) && beleg(z.id).haken.size === 0;
+const ist_neu = (p: dok.Person, z: Dokument) => darf(p, z) && !beleg(z.id).haken.has(p.id) && (z.aufgabe !== null || anzusehen(z) || (p.umfang === 'alles' && z.hinzugefuegtAm.getTime() >= alles_seit[personen.indexOf(p)]));
 const FORDERT = /bitte(?: bis .*| heute noch)? überweisen|(?:Tage Zeit|noch offen|ist die Frist|letzte Tag|Tagen offen): /i;
 const ERINNERT = /^(?:Seit \d+ Tagen offen|Die Frist ist vorbei|Heute ist der letzte Tag|Morgen ist die Frist|Noch \d+ Tage Zeit|Bitte .+ überweisen, danach ist )/;
 const aus_marke = (m: Post) => Number(m.marke.match(/^dokument-(\d+)$/)?.[1]);

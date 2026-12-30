@@ -109,7 +109,7 @@
 	{:else if t}
 		{#if t.zahl || Object.keys(grenzen.gewaehlt).length}<Merkmale {grenzen} auswahl={t.auswahl} />{/if}
 		<div class="ergebnis" aria-busy={grenzen.unterwegs}>
-			{#if t.ohne_text}<p class="zusammenfassung">Paperless antwortet gerade nicht. Gesucht ist nur in Absender, Titel und Angaben.</p>{/if}
+			{#if t.ohne_text}<p class="zusammenfassung">{data.weg} Gesucht ist nur in Absender, Titel und Angaben.</p>{/if}
 
 			{#if t.absender.length}
 				<section class="gruppe">

@@ -84,6 +84,29 @@ describe('In Paperless geändert', () => {
 		expect((await von(spaet.id)).gemeldetAm).toBeNull();
 	});
 
+	test('verliert Kvits Konto den Superuser, vergisst es nichts, was einer Person gehört', async () => {
+		const [ihrer, von_allen] = [brief({ owner: 3 }), brief()];
+		await alles();
+		await db.insert(gesehen).values({ dokumentId: ihrer.id, benutzerId: anna.id });
+		w.rechte = ['view_uisettings', 'view_document'];
+		await dok.nachziehen(true);
+		expect([(await von(ihrer.id))?.id, (await von(von_allen.id))?.id]).toEqual([ihrer.id, von_allen.id]);
+		expect(await db.select().from(gesehen)).toHaveLength(1);
+		// Auch nicht, während Kvit es noch einmal lesen will.
+		await db.update(dokument).set({ stand: 'wartet' }).where(eq(dokument.id, ihrer.id));
+		await dok.wartende_lesen(new Date(Date.now() + 3_600_000));
+		expect((await von(ihrer.id))?.versuche).toBe(1);
+		// Was niemandem gehörte und weg ist, ist auch dann weg.
+		w.dokumente = w.dokumente.filter((d) => d.id !== von_allen.id);
+		await dok.nachziehen(true);
+		expect([(await von(ihrer.id))?.id, (await von(von_allen.id))?.id]).toEqual([ihrer.id, undefined]);
+		// Mit Superuser weiß es Kvit wieder sicher.
+		w.rechte = undefined;
+		w.dokumente = w.dokumente.filter((d) => d.id !== ihrer.id);
+		await dok.nachziehen(true);
+		expect(await von(ihrer.id)).toBeUndefined();
+	});
+
 	test('ein Beleg von vor Kvit, zurück im Eingang, kommt still dazu', async () => {
 		w.dokumente[0].tags = [2];
 		expect(await gemeldet(dok.nachziehen)).toBe(1);

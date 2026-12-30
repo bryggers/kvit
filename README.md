@@ -116,17 +116,17 @@ Eigene Dokumenttypen und Felder sind kein Problem: Kvit nimmt, was es in Paperle
 ## Installieren
 
 ```sh
-mkdir kvit && cd kvit
+mkdir -p kvit/sicherungen && cd kvit
 curl -LO https://raw.githubusercontent.com/bryggers/kvit/main/docker/docker-compose.yml
 curl -L -o .env https://raw.githubusercontent.com/bryggers/kvit/main/app/.env.example && chmod 600 .env
-# In .env ORIGIN auf die eigene Adresse setzen, dann:
+sed -i 's|^ORIGIN=.*|ORIGIN=http://192.168.1.20:3400|' .env   # Adresse dieses Rechners
 docker compose up -d --wait
 docker compose exec kvit cat /tmp/kvit-einrichten
 ```
 
-Das Abbild gibt es für amd64 und arm64. Öffne den einmaligen Link nur selbst. Trage die Adresse von Paperless und den API-Token aus dem Profil eines eigenen Kontos für Kvit ein. „Nur lesen“ ist anfangs an. Nach der Prüfung meldest du dich mit deinem persönlichen Paperless-Konto an. Wer schon `PAPERLESS_URL` und `PAPERLESS_TOKEN` gesetzt hat, kommt direkt zur Anmeldung und braucht den letzten Befehl nicht. Zu sehen ist alles, was dort niemandem gehört, dazu das Eigene.
+Das braucht Docker ab 24 mit Compose ab 2.20, auf amd64 oder arm64. Öffne den einmaligen Link nur selbst. Trage die Adresse von Paperless und den API-Token aus dem Profil eines eigenen Kontos für Kvit ein. „Nur lesen“ ist anfangs an. Nach der Prüfung meldest du dich mit deinem persönlichen Paperless-Konto an. Wer schon `PAPERLESS_URL` und `PAPERLESS_TOKEN` gesetzt hat, kommt direkt zur Anmeldung und braucht den letzten Befehl nicht. Zu sehen ist alles, was dort niemandem gehört, dazu das Eigene.
 
-Was schon in Paperless liegt, meldet Kvit nicht nach. Nur was dort noch das Eingangs-Tag hat, liest es beim ersten Start und stellt es still unter **Neu**. Zum Ausprobieren gibt es `PAPERLESS_NUR_LESEN=an`, dann liest Kvit nur mit und ändert dort nichts.
+Was schon in Paperless liegt, meldet Kvit nicht nach. Nur was dort noch das Eingangs-Tag hat, liest es gleich nach dem Verbinden und stellt es still unter **Neu**. Trägt dort fast alles noch das Tag, [nimm es vorher weg](docs/betrieb.md#einrichten). Zum Ausprobieren gibt es `PAPERLESS_NUR_LESEN=an`, dann liest Kvit nur mit und ändert dort nichts.
 
 Für Mitteilungen muss Kvit auf dem iPhone auf dem Home-Bildschirm liegen, das will Apple so. Ins offene Internet gehört es nicht.
 

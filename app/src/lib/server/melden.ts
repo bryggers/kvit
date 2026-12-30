@@ -16,10 +16,10 @@
  * dem Schirm.
  */
 import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or } from 'drizzle-orm';
-import { status_satz } from '#lib/dokument';
+import { bitte_ansehen, status_satz } from '#lib/dokument';
 import { sachen } from '#lib/styr';
 import { stunde_jetzt, tag_schluessel } from '#lib/zeit';
-import { betrag_zeigen, zweite_zeile } from './ablage';
+import { betrag_zeigen, worum } from './ablage';
 import { am_wochenende, bankarbeitstag_davor, feiertag_davor } from './bankarbeitstag';
 import { bon_marken, einzuraeumen, type Bonmarke } from './bons';
 import { db } from './db';
@@ -46,7 +46,7 @@ export const OHNE_FRIST_TAGE = 10;
 export const marke = (id: number) => `dokument-${id}`;
 
 const kopf = (d: Dokument, laden?: string | null) => {
-	const name = d.absender ?? laden ?? 'Neues Dokument';
+	const name = d.absender ?? laden ?? d.empfaenger ?? 'Neues Dokument';
 	const b = betrag_zeigen(d);
 	return b ? `${name}: ${b}` : name;
 };
@@ -59,9 +59,9 @@ const bon_satz = (b: Bonmarke) => (b.doppelt ? 'Liegt schon vor.' : b.eingeraeum
  * auch sie. `b`: was an einem Kassenbon einzuräumen ist.
  */
 export function mitteilung_neu(d: Dokument, gemahnt = false, heute = tag_schluessel(new Date()), b?: Bonmarke): Mitteilung {
-	const worum = d.kurz ?? zweite_zeile(d.titel, d.absender, d.art);
+	const was = worum(d);
 	const satz = gemahnt ? 'Ist noch offen, bitte überweisen.' : d.doppeltVon ? 'Liegt schon vor.' : ((b && d.aufgabe === null ? bon_satz(b) : null) ?? d.zweifel.find((z) => z.startsWith(SCHON_ABGEHAKT)) ?? status_satz(d, heute));
-	return { titel: kopf(d, b?.laden), text: [/[.!?…]$/.test(worum) ? worum : `${worum}.`, satz].filter(Boolean).join(' '), pfad: `/dokument/${d.id}`, marke: marke(gemahnt ? d.doppeltVon! : d.id) };
+	return { titel: kopf(d, b?.laden), text: [/[.!?…]$/.test(was) ? was : `${was}.`, satz].filter(Boolean).join(' '), pfad: `/dokument/${d.id}`, marke: marke(gemahnt ? d.doppeltVon! : d.id) };
 }
 
 export function mitteilung_erledigt(d: Dokument, von: string): Mitteilung {
@@ -184,6 +184,8 @@ export async function neue_melden(jetzt = new Date()): Promise<number> {
 	const noch_offen = mahnungen.length ? new Set((await db.select({ id: dokument.id }).from(dokument).where(and(inArray(dokument.id, mahnungen.map((d) => d.doppeltVon!)), ist_offen))).map((x) => x.id)) : new Set<number>();
 	const gemahnt = (d: Dokument) => mahnungen.includes(d) && noch_offen.has(d.doppeltVon!);
 	const zu_tun_bei = (d: Dokument) => d.aufgabe !== null || gemahnt(d);
+	/** Vielleicht steht eine Frist darin. */
+	const ansehen = (d: Dokument) => !d.doppeltVon && bitte_ansehen(d);
 	// „Anna hat überwiesen“ ist schon hinaus. Ein „Bitte überweisen“ danach lüde zum Doppeltzahlen ein.
 	const offen = faellig.filter((d) => !d.erledigtAm);
 	const bons = await bon_marken(offen.map((d) => d.id));
@@ -192,13 +194,13 @@ export async function neue_melden(jetzt = new Date()): Promise<number> {
 	/** Jede Mitteilung dauert einen Moment, und so lange kann jemand etwas weglegen. */
 	const noch_da = (d: Dokument) => !im_papierkorb(d.id) || (weggelegt.add(d.id), false);
 	for (const p of await personen()) {
-		const fuer_p = offen.filter((d) => noch_da(d) && darf_sehen(p, d.besitzer) && (p.umfang === 'alles' || zu_tun_bei(d)));
+		const fuer_p = offen.filter((d) => noch_da(d) && darf_sehen(p, d.besitzer) && (p.umfang === 'alles' || zu_tun_bei(d) || ansehen(d)));
 		if (fuer_p.length > EINZELN) {
-			const zu_tun = fuer_p.filter((d) => zu_tun_bei(d) || einzuraeumen(bons.get(d.id))).length;
+			const zu_tun = fuer_p.filter((d) => zu_tun_bei(d) || ansehen(d) || einzuraeumen(bons.get(d.id))).length;
 			await schicken(p, {
 				titel: `${fuer_p.length} neue Dokumente`,
 				text: zu_tun === 0 ? 'Nichts davon musst du erledigen.' : zu_tun === 1 ? 'Bei einem ist etwas zu tun.' : `Bei ${zu_tun} ist etwas zu tun.`,
-				pfad: zu_tun && p.umfang !== 'alles' ? '/offen' : '/neu',
+				pfad: zu_tun && p.umfang !== 'alles' && !fuer_p.some(ansehen) ? '/offen' : '/neu',
 				marke: 'stapel'
 			});
 			for (const d of fuer_p) hinaus.add(d.id);

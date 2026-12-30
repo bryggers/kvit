@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db';
 import { dokument, gesehen, zugang } from '#lib/server/db/schema';
 import { gesehen_setzen, nachziehen, neue, type Person } from '#lib/server/dokumente';
-import { paperless_stand } from '#lib/server/metriken';
+import { paperless_stand, paperless_weg } from '#lib/server/metriken';
 import { befund_deuten, link } from '#lib/server/paperless';
 import { lauf } from '#lib/server/takt';
 import { paperless_zugang, zugang_vergessen } from '#lib/server/zugang';
@@ -350,8 +350,12 @@ test('wer eine Person löscht, behält die Verbindung, die sie eingerichtet hat'
 });
 
 test('der Stand der Verbindung: ein ungültiger Token ist etwas anderes als keine Antwort', () => {
-	paperless_stand(false, 'Paperless meldet 401', 401);
+	paperless_stand(false, 'Paperless meldet 401 für /api/documents/: {"detail":"Invalid token."}', 401);
 	expect(paperless_stand().abgewiesen).toBe(true);
+	expect(paperless_weg()).toBe('Paperless kennt den Token von Kvit nicht mehr.');
+	// Ohne `detail` verlangt etwas davor eine Anmeldung. Ein neuer Token hülfe da nicht.
+	paperless_stand(false, 'Paperless meldet 401 für /api/documents/: {}', 401);
+	expect([paperless_stand().abgewiesen, paperless_weg()]).toEqual([false, 'Paperless antwortet gerade nicht.']);
 	paperless_stand(false, 'Paperless antwortet nicht', 0);
 	expect(paperless_stand().abgewiesen).toBe(false);
 	paperless_stand(true);

@@ -4,7 +4,7 @@ import { TZ } from '$app/env/public';
 import { anfragen } from './ki_anfrage';
 import type { Rohfund } from './typen';
 
-export { KiFehler, verbrauch } from './ki_anfrage';
+export { KiFehler, ki_stoerung, verbrauch } from './ki_anfrage';
 export { ki_bereit } from './ki_konfig';
 
 const Fund = z.object({

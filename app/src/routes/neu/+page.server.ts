@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { bitte_ansehen } from '#lib/dokument';
 import { einzuraeumen } from '#lib/server/bons';
 import { gesehen_setzen } from '#lib/server/dokumente';
 import { live_nummer, live_stand } from '#lib/server/live';
@@ -16,8 +17,10 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 	const liste = await neue_mit_bon(p);
 	return {
 		seite_stand,
-		dokumente: liste.map(({ d, von, b }) => ({ ...zeile_neu(d, von, p, undefined, b), tag: tag_schluessel(d.hinzugefuegtAm), zu_tun: (d.aufgabe !== null && !d.erledigtAm) || einzuraeumen(b) })),
+		dokumente: liste.map(({ d, von, b }) => ({ ...zeile_neu(d, von, p, undefined, b), tag: tag_schluessel(d.hinzugefuegtAm), zu_tun: (!d.erledigtAm && (d.aufgabe !== null || (!d.doppeltVon && bitte_ansehen(d)))) || einzuraeumen(b) })),
 		stoerung: stand.fehler ? (stand.am?.toISOString() ?? '') : null,
+		/** Paperless ist da, nimmt aber den Token nicht mehr. Warten hilft dann nicht. */
+		abgewiesen: stand.abgewiesen,
 		ohne_geraet: push_bereit() && (await geraete_zahl()) === 0,
 		jetzt: new Date().toISOString()
 	};

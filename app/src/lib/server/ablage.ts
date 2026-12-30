@@ -4,6 +4,7 @@ import { geld, tag_im_monat, tag_kurz, titel_kuerzen, type Zeile } from '#lib/do
 import { tag_schluessel } from '#lib/zeit';
 import { gruppe_name, vertraulich } from './arten';
 import { empfaenger, summe } from './ausgaben';
+import type { Dokument } from './db/schema';
 import type { Person } from './dokumente';
 import * as pl from './paperless';
 import { auswahl, betrag_hier, gefiltert, sichtbare, themen_aus, type Eintrag } from './register';
@@ -25,9 +26,15 @@ const SUMME = /[([]?\s*(?:€|EUR|CHF|USD|\$|£)?\s?(?<![\d.,])(?!\d{1,2}\.\d{1,
 
 /** Der Titel als zweite Zeile (titel_kuerzen). Bei Vertraulichem auch ohne eine Summe, die jemand hineingeschrieben hat. */
 export function zweite_zeile(titel: string, absender: string | null, art: string | null): string {
-	const t = titel_kuerzen(titel, absender);
+	const kurz = titel_kuerzen(titel, absender).trim();
+	// Kein Titel, oder er sagt nur noch einmal, von wem es kommt.
+	const t = !kurz || kurz.toLowerCase() === absender?.toLowerCase() ? (art ?? 'Dokument') : kurz;
 	return vertraulich(art) ? t.replace(SUMME, ' ').replace(/\s+/g, ' ').replace(/[\s:–-]+$/, '').trim() || (art ?? '') : t;
 }
+
+/** Worum es geht. Hat Kvit es nicht selbst gelesen, sagt der Titel aus Paperless mehr als „Rechnung“ oder „Dokument“. Ein Kassenbon heißt „Einkauf“, den liest Kvit vom Bild. */
+export const worum = (d: Pick<Dokument, 'kurz' | 'gelesenMit' | 'titel' | 'absender' | 'art'>) =>
+	d.kurz && d.kurz !== 'Dokument' && (d.kurz === 'Einkauf' || !/^regel:(ohne-text|keine-ki)$/.test(d.gelesenMit ?? '')) ? d.kurz : zweite_zeile(d.titel, d.absender, d.art);
 
 const namen = (e: Eintrag, s: pl.Stammdaten) => ({ absender: (e.absender && s.absender.get(e.absender)) || null, art: e.art === null ? null : (s.arten.get(e.art) ?? pl.UNBEKANNTER_TYP) });
 function zeile(e: Eintrag, s: pl.Stammdaten, wann: (tag: string) => string): Zeile {

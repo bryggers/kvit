@@ -36,7 +36,7 @@
 	$effect.pre(() => gezeigt(dokumente.map((d) => d.id)));
 	const zu_tun = $derived(dokumente.filter((d) => d.zu_tun).length);
 	const n = $derived(dokumente.length);
-	neues_ansagen(() => data.stoerung !== null && 'Paperless antwortet nicht.');
+	neues_ansagen(() => data.stoerung !== null && (data.abgewiesen ? 'Paperless kennt den Token von Kvit nicht mehr.' : 'Paperless antwortet nicht.'));
 
 	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	// Ohne animate:flip: Das nimmt die gehende Zeile sofort aus dem Fluss, und alles darunter springt.
@@ -51,7 +51,11 @@
 	{#if data.stoerung !== null}
 		<div class="band warnung">
 			<Symbol name="warnung" gefuellt groesse="1.3em" />
+			{#if data.abgewiesen}
+			<p>Paperless kennt den Token von Kvit nicht mehr. Einen neuen trägt in den <a href="/einstellungen">Einstellungen</a> unter Paperless ein, wer dort Superuser ist.</p>
+			{:else}
 			<p>Paperless antwortet nicht.{data.stoerung ? ` Stand von ${zeitpunkt(data.stoerung, new Date(data.jetzt))}.` : ''} Kvit holt alles nach, sobald es wieder da ist.</p>
+			{/if}
 		</div>
 	{/if}
 	{#if data.ohne_geraet}

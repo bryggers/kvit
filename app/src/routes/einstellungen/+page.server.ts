@@ -7,9 +7,10 @@ import type { Partner } from '#lib/klopfen';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { db } from '#lib/server/db';
 import { benutzer, pushAnmeldung } from '#lib/server/db/schema';
-import { vorname, type Person } from '#lib/server/dokumente';
+import { kein_superuser, vorname, type Person } from '#lib/server/dokumente';
 import { darf_einrichten, darf_jetzt, verbinden } from '#lib/server/einrichten';
 import { EingabeFehler } from '#lib/server/fehler';
+import { ki_stoerung } from '#lib/server/lesen/ki';
 import { paperless_stand } from '#lib/server/metriken';
 import { push_bereit } from '#lib/server/push';
 import { ablehnen, erlauben, ist_partner, klopfen, zuruecknehmen, type Lage } from '#lib/server/klopfen';
@@ -44,6 +45,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		andere: alle.filter((x) => x.id !== b.id).map(vorname),
 		paperless: stand.abgewiesen ? 'Token gilt nicht mehr' : stand.fehler ? 'antwortet nicht' : stand.am ? `verbunden, ${zeitpunkt(stand.am)}` : 'noch nicht gefragt',
 		paperless_fehler: stand.fehler !== null,
+		/** Warum die KI zuletzt nichts gelesen hat. */
+		ki_stoerung: ki_stoerung.grund,
+		/** Es sieht dann nicht, was einer Person gehört. */
+		kein_superuser: kein_superuser(),
 		/** Nur für den, der es ändern darf, und ohne den Token. */
 		zugang: z && { url: z.url, link: z.link },
 		/** Für alle, `null`: nicht verbunden. */
