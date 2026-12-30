@@ -6,7 +6,7 @@ import type { Bild } from './bon';
 import { ki_konfig, type Lesekonfig } from './ki_konfig';
 
 export class KiFehler extends Error {
-	constructor(message: string, readonly spaeter: boolean, readonly status?: number) {
+	constructor(message: string, readonly spaeter: boolean, readonly status?: number, /** Fertiger Satz für die Einstellungen. */ readonly grund?: string) {
 		super(message);
 		this.name = 'KiFehler';
 	}
@@ -18,7 +18,8 @@ export const verbrauch = { anfragen: 0, hinein: 0, heraus: 0 };
 export const ki_stoerung = { grund: null as string | null };
 function stoerung_merken(f: unknown, eigener: boolean) {
 	const status = f instanceof KiFehler ? f.status : f instanceof Anthropic.APIError ? f.status : undefined;
-	if (status === 401 || status === 403) ki_stoerung.grund = 'Der Schlüssel wird nicht angenommen.';
+	if (f instanceof KiFehler && f.grund) ki_stoerung.grund = f.grund;
+	else if (status === 401 || status === 403) ki_stoerung.grund = 'Der Schlüssel wird nicht angenommen.';
 	else if (status === 404) ki_stoerung.grund = 'Das Modell oder die Adresse gibt es dort nicht.';
 	else if (status === 400 || status === 402 || status === 429) ki_stoerung.grund = eigener ? 'Dein KI-Server lehnt die Anfrage ab.' : 'Die Anfrage wurde abgelehnt. Vielleicht ist das Guthaben leer.';
 	else if (status) ki_stoerung.grund = `Der Anbieter meldet einen Fehler (HTTP ${status}).`;
@@ -70,12 +71,29 @@ async function antwort_lesen(r: Response): Promise<unknown> {
 	return JSON.parse(Buffer.concat(teile).toString('utf8'));
 }
 
+/**
+ * Was Kvit einem eigenen Server außer der Frage mitgibt. Nicht jeder versteht alles, und manche lehnen dann ab. Dann geht es mit weniger noch
+ * einmal, und wobei es bleibt, merkt sich Kvit. Das Schema steht auch in der Anweisung.
+ *
+ * `reasoning_effort`: Modelle wie qwen3-vl denken sonst erst minutenlang nach, und ohne Grafikkarte wird eine Rechnung nie fertig.
+ */
+const zugaben = (format: object) => [{ response_format: { type: 'json_schema', json_schema: format }, reasoning_effort: 'none' }, { response_format: { type: 'json_schema', json_schema: format } }, {}];
+let versteht = { wer: '', ab: 0 };
+
+/**
+ * Ist der Text länger als der Kontext, wirft Ollama den Anfang weg und antwortet trotzdem, als wäre nichts: Aus einer Rechnung wird ein Brief ohne
+ * Betrag. Zu merken ist es nur daran, dass es viel weniger Token zählt. Auf eins kommen sonst höchstens fünf Zeichen. `daneben`: Anweisung und
+ * Schema, die zählen mit.
+ */
+export const abgeschnitten = (text: string, token: number | undefined, daneben = 0): boolean => token !== undefined && token > 0 && text.length > 6000 && (text.length + daneben) / token > 6.5;
+
 async function fragen(k: Lesekonfig, f: Frage, schema: object) {
 	const openai = k.anbieter === 'openai';
 	const bilder = f.bilder ?? [];
 	const format = { name: f.name, strict: true, schema };
+	const anweisung = `${f.anweisung}\n\nAntworte nur mit JSON nach diesem Schema:\n${JSON.stringify(schema)}`;
 	const signal = AbortSignal.timeout(openai ? 150_000 : 290_000);
-	const anfrage = (mit_schema: boolean) => fetch(k.adresse + (openai ? '/responses' : '/chat/completions'), {
+	const anfrage = (zugabe: object) => fetch(k.adresse + (openai ? '/responses' : '/chat/completions'), {
 		method: 'POST',
 		redirect: 'error',
 		headers: { 'content-type': 'application/json', ...(k.schluessel ? { authorization: `Bearer ${k.schluessel}` } : {}) },
@@ -92,18 +110,22 @@ async function fragen(k: Lesekonfig, f: Frage, schema: object) {
 			stream: false,
 			temperature: 0,
 			messages: [
-				{ role: 'system', content: `${f.anweisung}\n\nAntworte nur mit JSON nach diesem Schema:\n${JSON.stringify(schema)}` },
+				{ role: 'system', content: anweisung },
 				{ role: 'user', content: bilder.length ? [...bilder.map((b) => ({ type: 'image_url', image_url: { url: daten_url(b) } })), { type: 'text', text: f.text }] : f.text }
 			],
-			...(mit_schema ? { response_format: { type: 'json_schema', json_schema: format } } : {})
+			...zugabe
 		})
 	});
-	let r = await anfrage(true);
-	// Manche eigenen Server verstehen response_format nicht. Das Schema steht auch in der Anweisung.
-	if (!openai && [400, 422].includes(r.status)) {
+	const wer = `${k.adresse} ${k.modell}`;
+	const stufen = openai ? [{}] : zugaben(format);
+	let stufe = openai || versteht.wer !== wer ? 0 : versteht.ab;
+	let r = await anfrage(stufen[stufe]);
+	while ([400, 422].includes(r.status) && stufe + 1 < stufen.length) {
 		await r.body?.cancel();
-		r = await anfrage(false);
+		r = await anfrage(stufen[++stufe]);
 	}
+	// Scheitert es auch so, lag es nicht daran, sondern etwa an einem Bild, das er nicht lesen kann.
+	if (r.ok && !openai) versteht = { wer, ab: stufe };
 	if (!r.ok) {
 		await r.body?.cancel();
 		throw fehler(r.status);
@@ -120,6 +142,9 @@ async function fragen(k: Lesekonfig, f: Frage, schema: object) {
 	}
 	const a = antwort_kompatibel.parse(daten);
 	verbrauch.hinein += a.usage?.prompt_tokens ?? 0;
+	if (!bilder.length && abgeschnitten(f.text, a.usage?.prompt_tokens, anweisung.length)) {
+		throw new KiFehler('Der KI-Server hat nur einen Teil des Dokuments gelesen.', false, undefined, 'Dein KI-Server liest lange Dokumente nur zum Teil. Bei Ollama hilft OLLAMA_CONTEXT_LENGTH, siehe Anleitung.');
+	}
 	verbrauch.heraus += a.usage?.completion_tokens ?? 0;
 	return JSON.parse(a.choices[0].message.content);
 }

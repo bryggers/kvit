@@ -11,6 +11,7 @@
  */
 import { FELD_BETRAG, FELD_ERLEDIGT, FELD_FAELLIG } from '$app/env/private';
 import { nur_lesen } from './lesemodus';
+import { keine_antwort, woran } from './woran';
 import { paperless_zugang, zugang_nummer, type Zugang } from './zugang';
 
 export class PaperlessFehler extends Error {
@@ -59,7 +60,7 @@ async function ruf(pfad: string, init: RequestInit = {}, ms = 15_000, an?: Zugan
 			signal: AbortSignal.timeout(ms)
 		});
 	} catch (f) {
-		throw new PaperlessFehler(`Paperless antwortet nicht: ${(f as Error).message}`, 0);
+		throw new PaperlessFehler(`Paperless antwortet nicht: ${woran(f)}`, 0);
 	}
 	// Die Schnittstelle in Fassung 10 kennt erst Paperless 3.
 	if (antwort.status === 406) throw new PaperlessFehler(ZU_ALT, 406);
@@ -216,19 +217,23 @@ export const absender_anlegen = (name: string) => anlegen('/api/correspondents/'
 /** Was das Konto von Kvit mindestens dürfen muss. Ein Superuser darf alles. */
 const noetig = (lesen: boolean) => ['view_document', 'view_correspondent', 'view_documenttype', 'view_tag', 'view_customfield', 'view_user', 'view_paperlesstask', ...(lesen ? [] : ['change_document'])];
 
-/** `kein_paperless`: Dort antwortet etwas anderes. */
-export type Befund = { konto: { username: string; superuser: boolean } } | { fehler: string; kein_paperless?: true };
+/** `kein_paperless`: Dort antwortet etwas anderes. `gestoert`: gerade niemand. */
+export type Befund = { konto: { username: string; superuser: boolean } } | { fehler: string; kein_paperless?: true; gestoert?: true };
 
 const zu_wenig = (wer: string): Befund => ({ fehler: `${wer} darf in Paperless nicht alles, was Kvit braucht. Am einfachsten ist der Token eines Superusers.` });
 
-/** Was eine Antwort auf /api/ui_settings/ heißt. `ziel`: wohin sie weiterleitet. */
+/** Was eine Antwort auf /api/ui_settings/ heißt, `daten` als Objekt oder, wenn es keins ist, als Text. `ziel`: wohin sie weiterleitet. */
 export function befund_deuten(status: number, daten: unknown, url: string, ziel: string | null = null, lesen = nur_lesen()): Befund {
 	const d = (daten && typeof daten === 'object' ? daten : {}) as { detail?: unknown; user?: { username?: string; is_superuser?: boolean }; permissions?: string[] };
 	if (status === 406) return { fehler: ZU_ALT };
 	// Ohne `detail` weist nicht Paperless ab, sondern etwas davor.
 	if (status === 401 && d.detail) return { fehler: 'Paperless kennt diesen Token nicht.' };
 	if (status === 403 && d.detail) return zu_wenig('Dieses Konto');
-	if (status >= 500) return { fehler: `Unter dieser Adresse kommt nur ein Fehler (${status}).` };
+	// So lehnt Django einen Namen ab, den es nicht kennt. Mit PAPERLESS_URL gilt nur noch deren Name, und Kvit fragt meist unter einem anderen.
+	if (status === 400 && typeof daten === 'string' && daten.includes('Bad Request (400)')) {
+		return { fehler: `Paperless antwortet, aber nicht unter dem Namen „${new URL(url).hostname}“. Trag ihn dort unter PAPERLESS_ALLOWED_HOSTS ein.` };
+	}
+	if (status >= 500) return { fehler: `Unter dieser Adresse kommt nur ein Fehler (${status}).`, gestoert: true };
 	if (status >= 300 && status < 400 && ziel && URL.canParse(ziel, url)) {
 		const { origin } = new URL(ziel, url);
 		if (origin !== new URL(url).origin) return { fehler: `Diese Adresse leitet weiter nach ${origin}. Kvit braucht die Adresse von Paperless selbst.` };
@@ -239,6 +244,14 @@ export function befund_deuten(status: number, daten: unknown, url: string, ziel:
 	return { konto: { username, superuser } };
 }
 
+const als_json = (text: string): unknown => {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return null;
+	}
+};
+
 /** Antwortet dort ein Paperless, und genügt der Token? Umleitungen folgt es nicht, der Token bleibt beim Ziel. */
 export async function pruefen(z: Zugang, lesen = nur_lesen()): Promise<Befund> {
 	try {
@@ -247,9 +260,11 @@ export async function pruefen(z: Zugang, lesen = nur_lesen()): Promise<Befund> {
 			redirect: 'manual',
 			signal: AbortSignal.timeout(8000)
 		});
-		return befund_deuten(r.status, await r.json().catch(() => null), z.url, r.headers.get('location'), lesen);
-	} catch {
-		return { fehler: 'Unter dieser Adresse antwortet niemand.' };
+		const text = await r.text().catch(() => '');
+		return befund_deuten(r.status, als_json(text) ?? text, z.url, r.headers.get('location'), lesen);
+	} catch (f) {
+		console.warn(`[paperless] ${z.url} nicht erreichbar:`, woran(f));
+		return { fehler: keine_antwort(f), gestoert: true };
 	}
 }
 
@@ -308,14 +323,14 @@ export async function eines(id: number): Promise<PlDokument | null> {
 	}
 }
 
-/** Frühere Belege desselben Absenders mit Text, die jüngsten zuerst. */
+/** Frühere Belege desselben Absenders mit Text, die jüngsten zuerst, auch die von anderen. Was davon jemand sehen darf, entscheidet, wer es zeigt. */
 export async function vom_selben_absender(d: PlDokument, zahl = 15): Promise<PlDokument[]> {
 	if (!d.correspondent) return [];
 	const s = await holen<Seite<PlDokument>>('/api/documents/', {
 		correspondent__id: d.correspondent,
 		ordering: '-created',
 		page_size: zahl,
-		fields: 'id,title,created,content'
+		fields: 'id,title,created,added,owner,content'
 	});
 	return s.results.filter((x) => x.id !== d.id);
 }
@@ -517,6 +532,13 @@ export function feld_nummer(s: Pick<Stammdaten, 'felder'>, feld: Feld): number |
 	return f?.art === FELD_ART[feld] ? f.id : undefined;
 }
 
+/** Steht an diesem Dokument schon „Erledigt am“? Das trägt Kvit ein, und es bleibt dort, auch wenn das Dokument in Paperless im Papierkorb war und zurückkommt. */
+export async function schon_erledigt(d: Pick<PlDokument, 'custom_fields'>): Promise<string | null> {
+	const nummer = feld_nummer(await stammdaten(), 'erledigt');
+	const wert = nummer === undefined ? null : d.custom_fields.find((f) => f.field === nummer)?.value;
+	return typeof wert === 'string' && /^\d{4}-\d\d-\d\d$/.test(wert) ? wert : null;
+}
+
 /** Schon gemeldet, dass ein Feld nicht passt. Sonst stünde es bei jedem Beleg wieder im Log. */
 const unpassend = new Set<string>();
 
@@ -657,7 +679,7 @@ export async function aufgabe(nummer: string): Promise<Aufgabe> {
 }
 
 /** `darf`: ob es dort dieses Recht hat, etwa `delete_document`. */
-export type EigenesKonto = { id: number; darf: (recht: string) => boolean };
+export type EigenesKonto = { id: number; name: string; darf: (recht: string) => boolean };
 let eigenes: { nummer: number; am: number; konto: EigenesKonto } | undefined;
 /** Rechte kann jemand dort ändern, während Kvit läuft. */
 const EIGENES_MS = 60_000;
@@ -665,9 +687,9 @@ const EIGENES_MS = 60_000;
 export async function eigenes_konto(): Promise<EigenesKonto> {
 	const nummer = zugang_nummer();
 	if (eigenes?.nummer !== nummer || Date.now() - eigenes.am >= EIGENES_MS) {
-		const { user, permissions } = await holen<{ user: { id: number; is_superuser?: boolean }; permissions: string[] }>('/api/ui_settings/');
+		const { user, permissions } = await holen<{ user: { id: number; username: string; is_superuser?: boolean }; permissions: string[] }>('/api/ui_settings/');
 		const rechte = new Set(permissions);
-		eigenes = { nummer, am: Date.now(), konto: { id: user.id, darf: (r) => (user.is_superuser === true || rechte.has(r)) && !(nur_lesen() && !r.startsWith('view_')) } };
+		eigenes = { nummer, am: Date.now(), konto: { id: user.id, name: user.username, darf: (r) => (user.is_superuser === true || rechte.has(r)) && !(nur_lesen() && !r.startsWith('view_')) } };
 	}
 	return eigenes.konto;
 }

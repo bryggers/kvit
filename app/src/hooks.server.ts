@@ -15,6 +15,7 @@ import { push_bereit } from '#lib/server/push';
 import { starten, stoppen } from '#lib/server/takt';
 import { einmalig, vorbereiten } from '#lib/server/erster_start';
 import { nur_lesen } from '#lib/server/lesemodus';
+import { zu_gross } from '#lib/server/zu_gross';
 import { paperless_zugang } from '#lib/server/zugang';
 
 let beenden_registriert = false;
@@ -26,6 +27,7 @@ export const init: ServerInit = async () => {
 	const { oidc } = anmeldung_konfig();
 	const anmeldung = dev && SCHEIN_BENUTZER ? 'ohne Anmeldung' : oidc ? `Anmeldung über ${oidc.name} (${oidc.issuer})` : 'Anmeldung mit dem Konto aus Paperless';
 	console.log(`Kvit: ${anmeldung}.`);
+	if (oidc && !oidc.gruppen.length) console.warn(`Kvit: OIDC_GRUPPEN ist leer. Wer bei ${oidc.name} ein Konto hat, sieht alle Belege, die in Paperless niemandem gehören.`);
 	const ki = ki_konfig();
 	console.log(ki ? `Kvit: Belege liest ${ki.anbieter}.` : 'Kvit: Belege werden ohne KI gelesen.');
 	if (!push_bereit()) console.warn('Kvit: Keine Mitteilungen, es fehlt VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY oder VAPID_SUBJECT.');
@@ -97,12 +99,12 @@ export const handle: Handle = async ({ event, resolve: weiter }) => {
 	const resolve: typeof weiter = (e) => weiter(e, { transformPageChunk: ({ html }) => html.replace('%kvit.adresse%', e.url.origin) });
 	const pfad = event.url.pathname;
 	if (einmalig() && pfad !== '/gesundheit') {
-		if (event.route?.id === '/einrichten') return schuetzen(await resolve(event));
+		if (event.route?.id === '/einrichten') return schuetzen((await zu_gross(event)) ?? (await resolve(event)));
 		redirect(303, '/einrichten');
 	}
 	if (event.route?.id === '/einrichten') redirect(303, '/anmelden');
 	// Auch wenn jemand den Pfad verschlüsselt schreibt (`/%61pi`): SvelteKit findet den Weg trotzdem.
-	if (unter(pfad, '/api') || event.route?.id?.startsWith('/api/')) return schuetzen(abweisen(event) ?? (await resolve(event)));
+	if (unter(pfad, '/api') || event.route?.id?.startsWith('/api/')) return schuetzen(abweisen(event) ?? (await zu_gross(event)) ?? (await resolve(event)));
 	const sitzungs_id = event.cookies.get(SITZUNGS_COOKIE);
 	if (dev && SCHEIN_BENUTZER) {
 		// Nur in `npm run dev`: angemeldet ohne Anmeldung. Im gebauten Server ist `dev` falsch, dort greift das nie.
@@ -138,5 +140,5 @@ export const handle: Handle = async ({ event, resolve: weiter }) => {
 		redirect(303, `/anmelden?weiter=${encodeURIComponent(pfad + event.url.search)}`);
 	}
 
-	return schuetzen(await resolve(event));
+	return schuetzen((event.locals.benutzer ? null : await zu_gross(event)) ?? (await resolve(event)));
 };

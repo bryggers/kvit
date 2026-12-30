@@ -153,6 +153,8 @@ describe('Der Beleg', () => {
 		for (const seite of ['0', '2', 'abc', '1.5', '-1']) expect(await holen(bild, { seite }), seite).toBe(404);
 		expect(await holen(bild, { seite: '1' })).toBe(200);
 		expect(await holen(datei)).toBe(200);
+		// Am gemeinsamen Computer: Wer sich danach anmeldet, bekommt nichts davon aus dem Speicher des Browsers.
+		for (const weg of [bild, mini]) expect(((await weg(ereignis({ params: { id: String(d.id), seite: '1' } }) as never)) as Response).headers.get('vary')).toBe('Cookie');
 		w.gestoert = true;
 		for (const weg of [datei, mini]) expect(await holen(weg)).toBe(502);
 	});
@@ -171,6 +173,15 @@ describe('Listen', () => {
 		await db.delete(dokument).where(eq(dokument.waehrung, 'USD'));
 		await db.update(dokument).set({ betrag: null });
 		expect(await offen_laden(ereignis({}))).toMatchObject({ summe: null, ohne_betrag: 2 });
+	});
+
+	test('ist nichts offen, zählt mit, was Kvit nicht lesen konnte: „Nichts offen“ wäre sonst nur geraten', async () => {
+		const [unklar, bezahlt] = [rechnung(), rechnung()];
+		await alles();
+		await db.update(dokument).set({ aufgabe: null, zahlweise: 'unklar' }).where(eq(dokument.id, unklar.id));
+		expect(await offen_laden(ereignis({}))).toMatchObject({ unklar: 0 });
+		await db.update(dokument).set({ aufgabe: null, zahlweise: 'bezahlt' }).where(eq(dokument.id, bezahlt.id));
+		expect(await offen_laden(ereignis({}))).toMatchObject({ gruppen: [], unklar: 1 });
 	});
 
 	test('jede Antwort nennt, ab wann Daten sie kennen: Was davor geladen wurde, gilt danach nicht als frisch', async () => {
@@ -349,7 +360,7 @@ describe('Mitteilungen auf dem Gerät', () => {
 	const abo = (endpoint: unknown) => JSON.stringify({ anmeldung: { endpoint, keys: { p256dh: 'x', auth: 'y' } }, geraetename: 'iPhone' });
 
 	test('nur an einen Push-Dienst über https, nie an eine Adresse im Haus', async () => {
-		const falsch = ['http://192.168.1.1/admin', 'https://192.168.1.1/', 'https://3232235777/', 'https://[::1]/', 'https://localhost:8006/', 'https://paperless/', 'https://drucker.local/', 'https://kvit.beispiel.ts.net/', 'https://a:b@example.net/', 'https://example.net:8443/', 'file:///etc/passwd', 'unsinn', '', 7];
+		const falsch = ['http://192.168.1.1/admin', 'https://192.168.1.1/', 'https://3232235777/', 'https://[::1]/', 'https://localhost:8006/', 'https://paperless/', 'https://drucker.local/', 'https://nas.fritz.box/', 'https://nas.localhost/', 'https://kvit.beispiel.ts.net/', 'https://a:b@example.net/', 'https://example.net:8443/', 'file:///etc/passwd', 'unsinn', '', 7];
 		for (const e of falsch) expect(await schicken(push_anmelden, abo(e)), String(e)).toBe(400);
 		for (const e of ['https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-db5p.notify.windows.com/w/?token=x']) expect(await schicken(push_anmelden, abo(e)), e).toBe(200);
 		for (const k of ['null', '', '[]', '"x"']) expect(await schicken(push_anmelden, k), k).toBe(400);

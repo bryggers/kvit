@@ -476,9 +476,9 @@
 				{@render zeile('Zweck', u.zweck, u.zweck)}
 			</ul>
 			{#if u.vergleich === 'gleich'}
-				<p class="fuss pruefung gleich"><Symbol name="sicher" gefuellt groesse="1.25em" /><span>Dieselbe IBAN wie auf dem Beleg vom {u.zuletzt}</span></p>
+				<p class="fuss pruefung gleich"><Symbol name="sicher" gefuellt groesse="1.25em" /><span>Dieselbe IBAN wie {u.zuletzt ? `auf dem Beleg vom ${u.zuletzt}` : 'früher bei diesem Absender'}</span></p>
 			{:else if u.vergleich === 'anders'}
-				<p class="fuss pruefung anders"><Symbol name="warnung" gefuellt groesse="1.25em" /><span>Andere IBAN als auf dem Beleg vom {u.zuletzt}. Vor dem Überweisen prüfen.</span></p>
+				<p class="fuss pruefung anders"><Symbol name="warnung" gefuellt groesse="1.25em" /><span>Andere IBAN als {u.zuletzt ? `auf dem Beleg vom ${u.zuletzt}` : 'früher bei diesem Absender'}. Vor dem Überweisen prüfen.</span></p>
 			{:else if u.vergleich === 'erste'}
 				<p class="fuss pruefung"><Symbol name="info" groesse="1.25em" /><span>Erste Rechnung mit IBAN von diesem Absender</span></p>
 			{/if}

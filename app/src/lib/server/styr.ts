@@ -28,6 +28,7 @@ import { EingabeFehler } from './fehler';
 import type { Einlass, Welche } from './klopfen';
 import { kurz_lesen, kurzer_satz } from './kurz';
 import { melden } from './live';
+import { keine_antwort, woran } from './woran';
 
 export class StyrFehler extends Error {
 	constructor(
@@ -92,8 +93,8 @@ async function ruf<T>(z: Zugang, methode: 'GET' | 'POST' | 'DELETE', pfad: strin
 			signal: AbortSignal.timeout(ms)
 		});
 	} catch (f) {
-		console.warn('[styr] nicht erreichbar:', (f as Error).message);
-		throw new StyrFehler(NICHT_DA, 0);
+		console.warn('[styr] nicht erreichbar:', woran(f));
+		throw Object.assign(new StyrFehler(NICHT_DA, 0), { cause: f });
 	}
 	const d = await kurz_lesen(r).catch(() => null);
 	if (r.ok && d) return d as T;
@@ -209,7 +210,7 @@ export const styr_verbinden = (e: { url: string; schluessel: string }, o: { von:
 			await vorstellen(z, o.eigene);
 		} catch (f) {
 			if (!(f instanceof StyrFehler)) throw f;
-			throw new EingabeFehler(f.status === 401 ? 'Styr kennt diesen Schlüssel nicht.' : f.status === 0 && f.message === NICHT_DA ? 'Unter dieser Adresse antwortet niemand.' : f.message, 422);
+			throw new EingabeFehler(f.status === 401 ? 'Styr kennt diesen Schlüssel nicht.' : f.status === 0 && f.message === NICHT_DA ? keine_antwort(f) : f.message, 422);
 		}
 		await sichern(z, o.von);
 	});

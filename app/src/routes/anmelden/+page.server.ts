@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { adresse_von } from '#lib/server/absender';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { person_aufnehmen, sitzung_anlegen, sitzungs_cookie_setzen, weiter_lesen } from '#lib/server/auth';
 import { wartezeit_text } from '#lib/server/bremse';
@@ -13,15 +14,6 @@ export const load: PageServerLoad = ({ url, locals }) => {
 	return { weiter };
 };
 
-/** Die Adresse für die Bremse; hinter seltsamen Proxys gibt es manchmal keine. */
-function adresse_von(getClientAddress: () => string): string {
-	try {
-		return getClientAddress();
-	} catch {
-		return 'unbekannt';
-	}
-}
-
 const TEXT = {
 	falsch: 'Benutzername oder Passwort stimmt nicht.',
 	code: null,
@@ -31,7 +23,7 @@ const TEXT = {
 };
 
 export const actions: Actions = {
-	default: async ({ request, cookies, url, getClientAddress }) => {
+	default: async ({ request, cookies, url, getClientAddress, platform }) => {
 		if (!anmeldung_konfig().paperless) return fail(404, { name: '', code: false, fehler: 'Angemeldet wird hier über den Anbieter.' });
 		const d = await request.formData();
 		const text = (n: string) => String(d.get(n) ?? '');
@@ -41,7 +33,7 @@ export const actions: Actions = {
 		if (!name || !text('passwort')) return fail(400, { name, code: mit_code, fehler: 'Bitte Benutzername und Passwort eingeben.' });
 		if (mit_code && !text('code').trim()) return fail(400, { name, code: true, fehler: 'Bitte den Code eingeben.' });
 
-		const r = await mit_paperless_anmelden(name, text('passwort'), text('code'), adresse_von(getClientAddress)).catch((f) => {
+		const r = await mit_paperless_anmelden(name, text('passwort'), text('code'), adresse_von({ getClientAddress, platform })).catch((f) => {
 			console.error('[anmeldung] Paperless konnte nicht gefragt werden:', (f as Error).message);
 			return null;
 		});

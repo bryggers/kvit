@@ -19,9 +19,17 @@ export const ZU_ALT = 'Der Beleg ist schon älter, deshalb steht er nicht unter 
 
 /** Sätze, die eine Überweisung ausschließen, auch wenn der Fund etwas anderes sagt. Ein Punkt im Datum beendet keinen Satz. */
 const ABBUCHUNG = /(?:ziehen|buchen|wird|werden|erfolgt)(?:[^.]|\.(?=\d)){0,90}(?:per|mittels|im|durch)?\s?(?:SEPA-)?Lastschrift[^.]{0,60}(?:ein|ab|abgebucht|eingezogen|zum Mandat|von (?:ihrem|deinem) Konto)|per SEPA-Lastschrift wird der (?:Rechnungs)?betrag/i;
-const BEZAHLT = /bereits bezahlt|bereits beglichen|dankend erhalten|betrag erhalten|zahlung \((?:paypal|ebay|klarna|kreditkarte)[^)]*\)|nicht überweisen|amount paid|wurde(?:n)? mit (?:paypal|kreditkarte|klarna) bezahlt/i;
+const BEZAHLT = /bereits bezahlt|bereits beglichen|dankend erhalten|betrag erhalten|zahlung \((?:paypal|ebay|klarna|kreditkarte)[^)]{0,80}\)|nicht überweisen|amount paid|wurde(?:n)? mit (?:paypal|kreditkarte|klarna) bezahlt/i;
 /** „Sollten Sie bereits bezahlt haben, betrachten Sie dieses Schreiben als gegenstandslos“ steht in fast jeder Mahnung. Bezahlt ist damit nichts. */
 const FALLS_BEZAHLT = /(?:\b(?:sollten?|falls|sofern|wenn|haben sie)\b[^.!?]{0,120}\b|\bbei )(?:bereits|schon) (?:be|ge)(?:zahlt|glichen)/gi;
+
+/** Das Dokument bittet selbst darum, dass jemand zahlt. */
+const BITTET = /überweis|zahlungsziel|zahlbar (?:bis|innerhalb|innert|sofort|ohne|nach)|bitte (?:zahlen|begleichen)|(?:zu )?zahlen (?:sie )?bis/i;
+/** Woran es im Text zu sehen wäre, dass es von selbst abgeht oder schon bezahlt ist. Weit gefasst: Hier geht es nur darum, ob überhaupt etwas dafür spricht. */
+const SPRICHT_DAFUER: Partial<Record<Zahlweise, RegExp>> = {
+	abbuchung: /lastschrift|mandat|ab(?:ge)?buch|buchen(?:[^.]|\.(?=\d)){0,80}konto\b[^.]{0,20} ab\b|einzug|einzieh|eingezogen|ziehen(?:[^.]|\.(?=\d)){0,80} ein\b|belast|dauerauftrag|direct debit|charged|betalingsservice/i,
+	bezahlt: /bezahlt|beglichen|erhalten|erfolgt|verrechnet|ausgeglichen|vorkasse|sofortüberweisung|quittung|paypal|klarna|karte|girocard|maestro|visa|mastercard|apple pay|google pay|guthaben|\bbar\b|gegeben|paid|betalt/i
+};
 
 /**
  * Der Zweck darf zusammengesetzt sein („Kd-Nr 20817 Beleg-Nr 26-304“),
@@ -73,6 +81,8 @@ export function zahlung_pruefen(z: Zahlung, text: string, o: Beleg): Gelesen {
 		zahlweise = 'unklar';
 		zweifel.push('Die Zahlungsdaten passen nicht zum Dokument.');
 	}
+	// Über einen GiroCode lässt sich ein anderer kleben.
+	if (zahlweise === 'ueberweisen' && !konten.length) zweifel.push(`Die IBAN stammt aus ${o.gelesenMit.endsWith('girocode') ? 'dem GiroCode' : 'der E-Rechnung'}, im Text steht keine. Bitte vergleichen.`);
 	const faellig = z.faellig && danach(o, z.faellig) ? z.faellig : null;
 	const zweck = z.zweck && z.zweck.length <= 140 ? z.zweck : null;
 	const fund: Rohfund = { ...z, kurz: 'Rechnung', zahlweise, wortlaut: { frist: faellig?.split('-').reverse().join('.') } };
@@ -132,6 +142,11 @@ function abschliessen(fund: Rohfund, text: string, o: Beleg, geprueft: Geprueft)
 	}
 	if (zahlweise === 'ueberweisen' && BEZAHLT.test(text.replace(FALLS_BEZAHLT, ''))) {
 		zweifel.push('Im Dokument steht auch, dass schon bezahlt ist.');
+		zahlweise = 'unklar';
+	}
+	// Umgekehrt genauso: Was Kvit für erledigt hält, sieht unter „Offen“ niemand mehr. Kleine Modelle behaupten es, ohne dass ein Wort davon dasteht.
+	if (BITTET.test(text) && SPRICHT_DAFUER[zahlweise]?.test(text) === false) {
+		zweifel.push(zahlweise === 'abbuchung' ? 'Von einer Abbuchung steht nichts im Dokument.' : 'Dass schon bezahlt ist, steht nicht im Dokument.');
 		zahlweise = 'unklar';
 	}
 	if (zahlweise === 'ueberweisen' && betrag === null) zahlweise = 'unklar';

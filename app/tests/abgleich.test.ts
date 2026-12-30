@@ -107,6 +107,50 @@ describe('In Paperless geändert', () => {
 		expect(await von(ihrer.id)).toBeUndefined();
 	});
 
+	test('ohne Superuser kommt nicht an, was jemand hochlädt: Beim vollen Lauf merkt Kvit es, auch wenn nichts fehlt', async () => {
+		brief();
+		await alles();
+		await dok.nachziehen(true);
+		expect(dok.kein_superuser()).toBe(false);
+		w.rechte = ['view_uisettings', 'view_document'];
+		// Dazwischen fragt es nicht jede Minute danach.
+		await dok.nachziehen();
+		expect(dok.kein_superuser()).toBe(false);
+		await dok.nachziehen(true);
+		expect(dok.kein_superuser()).toBe(true);
+		w.rechte = undefined;
+		await dok.nachziehen(true);
+		expect(dok.kein_superuser()).toBe(false);
+		// Ein Aussetzer sagt nichts über das Konto.
+		w.stoerung = (weg) => (weg.includes('/api/ui_settings/') ? 503 : undefined);
+		await dok.nachziehen(true);
+		w.stoerung = undefined;
+		expect(dok.kein_superuser()).toBe(false);
+	});
+
+	test('steht in Paperless schon „Erledigt am“, ist es hier auch nicht mehr offen, etwa nach dem Zurückspielen einer Sicherung', async () => {
+		const [bezahlt, wieder] = [1, 2].map((n) =>
+			w.ablegen({
+				absender: 'Lüders', art: 'Rechnung', title: `Rechnung ${n}`, added: vorhin(5), content: `Lüders\nRechnung ${n}\nEndbetrag 5${n},00 EUR\nIBAN ${IBANS.feger}`,
+				fund: { ...LEER, kurz: 'Rechnung', zahlweise: 'ueberweisen', betrag: 50 + n, waehrung: 'EUR', zahlung_wortlaut: 'überweisen', iban: IBANS.feger, zweck: `R${n}` }
+			})
+		);
+		await alles();
+		expect(await gemeldet(dok.nachziehen)).toBe(0);
+		for (const d of [bezahlt, wieder]) await dok.erledigen(d.id, 'getan', anna);
+		// Der Stand von vorher, wie ihn eine Sicherung zurückbringt.
+		await db.update(dokument).set({ erledigtAm: null, erledigtVon: null, erledigtAls: null, erledigtGemeldet: false, dranVon: anna.id, dranSeit: new Date() });
+		expect(await gemeldet(dok.nachziehen)).toBe(1);
+		expect(await von(bezahlt.id)).toMatchObject({ erledigtAls: 'getan', erledigtVon: null, erledigtGemeldet: true, dranVon: null });
+		expect(tag_schluessel((await von(bezahlt.id)).erledigtAm!)).toBe(tag(0));
+		// Wer es wieder öffnet, meint es so, auch wenn Paperless gerade nicht zuhört und Kvit danach neu startet.
+		w.stoerung = (weg) => (weg.includes('bulk_edit') ? 400 : undefined);
+		await dok.wieder_oeffnen(wieder.id, anna);
+		await dok.nachziehen();
+		expect((await von(wieder.id)).erledigtAm).toBeNull();
+		w.stoerung = undefined;
+	});
+
 	test('ein Beleg von vor Kvit, zurück im Eingang, kommt still dazu', async () => {
 		w.dokumente[0].tags = [2];
 		expect(await gemeldet(dok.nachziehen)).toBe(1);

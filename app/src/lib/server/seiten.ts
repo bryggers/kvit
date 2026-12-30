@@ -87,7 +87,9 @@ async function pdf_lesen(daten: Uint8Array): Promise<PDFDocumentProxy> {
 		iccUrl: `${paket}/iccs/`,
 		verbosity: VerbosityLevel.ERRORS,
 		// Dokumente kommen auch per Mail von Fremden: keine Formulare mit eigenem Verhalten.
-		enableXfa: false
+		enableXfa: false,
+		// Ein PDF von 1 kB kann ein Bild mit 30 000 × 30 000 Punkten nennen, und beim Zeichnen wären das zehn Gigabyte. Ein A3-Blatt mit 600 dpi hat 70 Millionen, ein Foto vom Handy 50.
+		maxImageSize: 75_000_000
 	}).promise;
 }
 

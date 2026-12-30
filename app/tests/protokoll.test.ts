@@ -1,6 +1,7 @@
 /** Was nicht ins Log darf (lib/server/protokoll.ts), und ob die Vorlage alle Einstellungen kennt. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { metrik_ziel } from '#lib/server/metriken';
 import { sql } from 'drizzle-orm';
 import { db } from '#lib/server/db';
 import { log_schuetzen, ohne_werte } from '#lib/server/protokoll';
@@ -33,6 +34,12 @@ describe('Log', () => {
 		expect(String(ohne_werte(aussen))).not.toContain(GEHEIM);
 	});
 
+	it('auch keinen Schlüssel und kein Passwort aus einer Meldung von fetch', () => {
+		expect(ohne_werte(`Headers.append: "Token ${GEHEIM}\nx" is an invalid header value.`)).not.toContain(GEHEIM);
+		expect(String(ohne_werte(new TypeError(`Headers.append: "Token ${GEHEIM}\nx" is an invalid header value.`)))).not.toContain(GEHEIM);
+		expect(ohne_werte(`credentials: http://name:${GEHEIM}@paper:8000/api/`)).toBe('credentials: http://…@paper:8000/api/');
+	});
+
 	it('lässt alles andere, wie es ist', () => {
 		const f = new Error('Connection refused');
 		expect(ohne_werte(f)).toBe(f);
@@ -62,4 +69,9 @@ describe('Einstellungen', () => {
 		const hier = [...Object.keys(variables).filter((n) => n !== 'SCHEIN_BENUTZER'), 'ORIGIN', 'ADDRESS_HEADER'];
 		expect([...dort].sort()).toEqual(hier.sort());
 	});
+});
+
+it('METRIK_URL mit Zugangsdaten: Sie gehen als Kopfzeile mit und stehen in keiner Adresse', () => {
+	expect(metrik_ziel('http://schreiber:ge%20heim@vm:8428/api/v1/import/prometheus')).toEqual({ url: 'http://vm:8428/api/v1/import/prometheus', kopf: { authorization: `Basic ${Buffer.from('schreiber:ge heim').toString('base64')}` } });
+	expect(metrik_ziel('http://vm:8428/x')).toEqual({ url: 'http://vm:8428/x', kopf: {} });
 });

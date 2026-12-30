@@ -186,6 +186,7 @@ describe('Noch einmal lesen', () => {
 	test('ist die erste doch eine Abbuchung oder lautet anders, steht die zweite wieder für sich', async () => {
 		const { erste, zweite } = await paar();
 		erste.fund = { ...erste.fund!, zahlweise: 'abbuchung' };
+		erste.content += ' Das ziehen wir von Ihrem Konto ein.';
 		await dok.neu_lesen(erste.id);
 		expect(await offen()).toEqual([zweite.id]);
 		expect((await von(zweite.id)).doppeltVon).toBeNull();

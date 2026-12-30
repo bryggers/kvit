@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { zusammen } from '#lib/dokument';
-import { abgehakt_von, eines, erledigen, offene, wieder_oeffnen, type Erledigt } from '#lib/server/dokumente';
+import { bitte_ansehen, zusammen } from '#lib/dokument';
+import { abgehakt_von, eines, erledigen, neue, offene, wieder_oeffnen, type Erledigt } from '#lib/server/dokumente';
 import { live_nummer, live_stand } from '#lib/server/live';
 import { bald_melden, wieder_offen_melden } from '#lib/server/melden';
 import { erledigt_stueck, offen_gruppen } from '#lib/server/zeilen';
@@ -13,11 +13,13 @@ export const load: PageServerLoad = async ({ locals, depends, url }) => {
 	const p = locals.benutzer!;
 	if (url.searchParams.get('ansicht') === 'erledigt') {
 		const { zeilen, weiter } = await erledigt_stueck(p);
-		return { seite_stand, ansicht: 'erledigt' as const, erledigt: zeilen, weiter, gruppen: [], summe: null, ohne_betrag: 0, antworten: 0 };
+		return { seite_stand, ansicht: 'erledigt' as const, erledigt: zeilen, weiter, gruppen: [], unklar: 0, summe: null, ohne_betrag: 0, antworten: 0 };
 	}
 	const gruppen = await offen_gruppen(await offene(p), p);
 	// Die Seite zählt inzwischen selbst zusammen. Bis 0.2.0 las sie es hier, und beim Update sind solche noch offen.
-	return { seite_stand, ansicht: 'offen' as const, erledigt: [], weiter: null, gruppen, ...zusammen(gruppen.flatMap((g) => g.zeilen)) };
+	// Ohne Aufgabe heißt nicht, dass nichts zu tun ist: Manches konnte Kvit nicht lesen.
+	const unklar = gruppen.length ? 0 : (await neue(p)).filter(({ d }) => !d.erledigtAm && bitte_ansehen(d)).length;
+	return { seite_stand, ansicht: 'offen' as const, erledigt: [], weiter: null, gruppen, unklar, ...zusammen(gruppen.flatMap((g) => g.zeilen)) };
 };
 
 /** Jede Antwort nennt mit `live_nummer()`, ab wann Daten sie kennen: Sonst hielte die Liste eine von davor für frisch (lib/abhaken.ts). */

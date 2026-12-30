@@ -93,7 +93,7 @@ describe('Anmelden', () => {
 	});
 
 	test('nach der Anmeldung geht es nie auf eine fremde Seite', () => {
-		for (const w of ['//boese.test', '/\\boese.test', '/\t/boese.test', 'https://boese.test', 'javascript:alert(1)', '', null, undefined]) expect(weiter_lesen(w), String(w)).toBe('/');
+		for (const w of ['//boese.test', '/.//boese.test', '/a/..//boese.test', '/\\boese.test', '/\t/boese.test', 'https://boese.test', 'javascript:alert(1)', '', null, undefined]) expect(weiter_lesen(w), String(w)).toBe('/');
 		expect(weiter_lesen('/dokument/3?von=/offen#x')).toBe('/dokument/3?von=/offen#x');
 	});
 });
@@ -131,6 +131,24 @@ describe('Sitzung', () => {
 		expect(sso.widerrufen).toEqual([s.refreshToken]);
 	});
 
+	test('nicht mehr in der Gruppe: am nächsten Tag abgemeldet und keine Mitteilungen mehr', async () => {
+		vi.spyOn(console, 'log').mockImplementation(() => {});
+		const { b } = await hinein();
+		const [anna] = await db.select().from(benutzer);
+		await db.insert(pushAnmeldung).values({ benutzerId: anna.id, endpunkt: 'anna', p256dh: 'x', auth: 'x' });
+		const gilt = async () => (await sitzung_pruefen(b.dose.get('kvit_sitzung')!)) !== null;
+		// Nennt der Anbieter dabei gar keine Gruppen, heißt das nichts.
+		for (const groups of [['haushalt', 'andere'], undefined]) {
+			sso.stand.person = { ...ANNA, groups };
+			expect(await abgleichen(anna)).toBe(true);
+			expect(await gilt(), String(groups)).toBe(true);
+		}
+		sso.stand.person = { ...ANNA, groups: ['andere'] };
+		await abgleichen(anna);
+		expect(await gilt()).toBe(false);
+		expect(await db.$count(pushAnmeldung)).toBe(0);
+	});
+
 	test('Abmelden nimmt auch die Mitteilungen dieses Geräts mit, aber nur die eigenen', async () => {
 		const [anna, bo] = [await person('anna'), await person('bo')];
 		const { id } = await sitzung_anlegen(anna.id);
@@ -147,9 +165,9 @@ describe('Sitzung', () => {
 });
 
 describe('Einlass', () => {
-	async function anfrage(pfad: string, o: { cookie?: string; methode?: string; kopf?: Record<string, string> } = {}) {
+	async function anfrage(pfad: string, o: { cookie?: string; methode?: string; kopf?: Record<string, string>; body?: BodyInit } = {}) {
 		const url = new URL(pfad, 'https://kvit.test');
-		const event = { url, request: new Request(url, { method: o.methode ?? 'GET', headers: o.kopf }), cookies: { get: () => o.cookie, set: () => {}, delete: () => {} }, locals: {} };
+		const event = { url, request: new Request(url, { method: o.methode ?? 'GET', headers: o.kopf, body: o.body }), cookies: { get: () => o.cookie, set: () => {}, delete: () => {} }, locals: {} };
 		const { wert, wurf } = await fangen(async () => handle({ event, resolve: async () => new Response('seite') } as never));
 		return wurf ? { status: wurf.status, ziel: wurf.location } : { status: (wert as Response).status, kopf: (wert as Response).headers };
 	}
@@ -162,6 +180,14 @@ describe('Einlass', () => {
 	test('offen ist nur, was offen sein muss, und nichts, was ähnlich heißt', async () => {
 		for (const p of ['/anmelden', '/anmelden/oidc', '/abgemeldet', '/gesundheit', '/service-worker.js', '/manifest.webmanifest']) expect((await anfrage(p)).status, p).toBe(200);
 		for (const p of ['/', '/neu', '/dokument/3', '/dokument/3/datei', '/ablage/mehr', '/benutzerbild/1', '/anmeldenx', '/gesundheit2']) expect(await anfrage(p), p).toEqual({ status: 303, ziel: `/anmelden?weiter=${encodeURIComponent(p)}` });
+	});
+
+	test('ohne Anmeldung nur kurze Anfragen, mit Sitzung auch Dateien', async () => {
+		const anna = await person('anna');
+		const { id } = await sitzung_anlegen(anna.id);
+		const status = async (pfad: string, bytes: number, cookie?: string) => (await anfrage(pfad, { methode: 'POST', body: 'x'.repeat(bytes), cookie })).status;
+		for (const p of ['/anmelden', '/abmelden', '/api/v1/anklopfen']) expect([await status(p, 200), await status(p, 200_000)], p).toEqual([200, 413]);
+		expect(await status('/ablage', 200_000, id)).toBe(200);
 	});
 
 	test('Datenwege antworten ohne Sitzung mit 401 statt mit einer Umleitung', async () => {

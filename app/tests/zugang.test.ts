@@ -379,6 +379,9 @@ describe('Lesen und Deuten', () => {
 		const text = (status: number, daten: unknown, ziel?: string) => (befund_deuten(status, daten, url, ziel) as { fehler?: string }).fehler;
 		const gut = { user: { username: 'kvit', is_superuser: true }, permissions: [] };
 		expect(befund_deuten(200, gut, url)).toEqual({ konto: { username: 'kvit', superuser: true } });
+		// Django kennt den Namen nicht, unter dem Kvit fragt. Ein anderer Server mit 400 ist trotzdem kein Paperless.
+		expect(befund_deuten(400, '<!doctype html>\n<html lang="en">\n<head>\n  <title>Bad Request (400)</title>\n</head>', 'http://host.docker.internal:8000')).toEqual({ fehler: 'Paperless antwortet, aber nicht unter dem Namen „host.docker.internal“. Trag ihn dort unter PAPERLESS_ALLOWED_HOSTS ein.' });
+		expect(text(400, '<center>The plain HTTP request was sent to HTTPS port</center>')).toBe('Unter dieser Adresse antwortet kein Paperless.');
 		expect(text(401, { detail: 'Invalid token.' })).toBe('Paperless kennt diesen Token nicht.');
 		expect(text(403, { detail: 'You do not have permission' })).toMatch(/^Dieses Konto darf/);
 		expect(text(406, { detail: 'Invalid version' })).toContain('3.1 oder neuer');

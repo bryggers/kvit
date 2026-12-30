@@ -6,7 +6,7 @@ Seitenleiste. Rahmen, Blätter und Wischzeile kommen aus Vink.
 | Ansicht | Inhalt |
 |---|---|
 | **Neu** | was man selbst noch nicht abgehakt hat, nach Tagen, neunzig Tage lang. Kreis rechts oder Wischen: gesehen, mit Rückgängig |
-| **Offen** | nach Frist: Überfällig, Diese Woche, Später. Daneben „Erledigt“ mit Name und Tag |
+| **Offen** | nach Frist: Überfällig, Diese Woche, Später. Daneben „Erledigt“ mit Name und Tag. Ist nichts offen, konnte Kvit aber Neues nicht lesen: „Bitte ansehen“ |
 | **Ablage** | alles aus Paperless nach Monat, einzugrenzen nach Absender, Art, Jahr und Thema. Darüber, was auf den Rechnungen darin zusammenkommt. „Auswählen“ für mehrere zugleich: Themen, teilen, Papierkorb |
 | **Ausgaben** | ein Jahr oder ein Monat, was regelmäßig abgeht und wohin das meiste ging |
 | **Suche** | jedes Wort, auch Wortteile, in Angaben und Text, mit der Stelle, an der es steht. Auf dem Papier ist sie dann gelb |

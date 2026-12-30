@@ -125,7 +125,7 @@ describe('Prüfung', () => {
 		// Eine BIC, die nicht dasteht, wiese die Bank im GiroCode ab.
 		expect(pruefen(fund(alles), TEXT, o).bic).toBeNull();
 		for (const zahlweise of ['abbuchung', 'bezahlt', 'gutschrift', 'keine', 'unklar'] as const) {
-			expect(pruefen(fund({ ...alles, zahlweise }), TEXT, o), zahlweise).toMatchObject({ zahlweise, aufgabe: null, faellig: null, iban: null, bic: null, zweck: null, empfaenger: null });
+			expect(pruefen(fund({ ...alles, zahlweise }), `${TEXT} Mandat, Quittung`, o), zahlweise).toMatchObject({ zahlweise, aufgabe: null, faellig: null, iban: null, bic: null, zweck: null, empfaenger: null });
 		}
 		expect(pruefen(fund({ ...alles, bic: 'unsinn' }), TEXT, o).bic).toBeNull();
 	});
@@ -155,7 +155,7 @@ describe('Prüfung', () => {
 		expect(brief('2027-01-05', '05.01.2027')).toBeNull();
 	});
 	test('Anmelden mit Kostenbeitrag: Die offene Zahlung steht nicht im Weg, eine Abbuchung bleibt eine', () => {
-		const brief = (zahlweise: Rohfund['zahlweise']) => pruefen(fund({ zahlweise, antwort: 'Zum Ausflug anmelden', faellig: '2027-01-02' }), TEXT, o);
+		const brief = (zahlweise: Rohfund['zahlweise']) => pruefen(fund({ zahlweise, antwort: 'Zum Ausflug anmelden', faellig: '2027-01-02' }), `${TEXT} Wer ein Mandat erteilt hat, braucht nichts zu tun.`, o);
 		expect(brief('unklar')).toMatchObject({ aufgabe: 'antworten', zahlweise: 'keine' });
 		expect(brief('abbuchung')).toMatchObject({ aufgabe: 'antworten', zahlweise: 'abbuchung' });
 	});
@@ -165,6 +165,27 @@ describe('Prüfung', () => {
 	test('Frist in Tagen zählt ab dem Belegdatum, „sofort“ ab dem Ankommen', () => {
 		expect(pruefen(fund({ frist_tage: 14 }), TEXT, o).faellig).toBe('2026-12-31');
 		expect(pruefen(fund({ frist_tage: 0 }), TEXT, o).faellig).toBe('2026-12-20');
+	});
+	test('Behauptet die KI, es werde abgebucht oder sei bezahlt, muss etwas davon dastehen. Sonst verschwände eine offene Rechnung', () => {
+		const lesen = (zahlweise: Rohfund['zahlweise'], text: string) => pruefen(fund({ zahlweise }), text, o);
+		const offen = ['Zahlbar bis 08.01.2027 ohne Abzug. 53,13 EUR', 'Bitte überweisen Sie 53,13 EUR auf unser Konto', 'Zahlungsziel 14 Tage, 53,13 EUR',
+			'Bitte überweisen Sie 53,13 EUR bis 10.01.2027. Neue Kurse buchen Sie bei uns ab Januar.', 'Auf unserem Konto ist noch nichts eingegangen. Bitte überweisen Sie 53,13 EUR.'];
+		for (const text of offen) {
+			expect(lesen('abbuchung', text), text).toMatchObject({ zahlweise: 'unklar', aufgabe: null, zweifel: ['Von einer Abbuchung steht nichts im Dokument.'] });
+			expect(lesen('bezahlt', text), text).toMatchObject({ zahlweise: 'unklar', aufgabe: null, zweifel: ['Dass schon bezahlt ist, steht nicht im Dokument.'] });
+			expect(lesen('keine', text).zahlweise, text).toBe('keine');
+		}
+		// Spricht etwas dafür, oder bittet das Dokument um gar nichts, gilt, was die KI sagt.
+		for (const text of [
+			'Zahlbar bis 08.01.2027. Den Betrag von 53,13 EUR ziehen wir von Ihrem Konto ein.',
+			'Zahlungsziel 14 Tage, wird im Rahmen Ihres SEPA-Mandats eingezogen. 53,13 EUR',
+			'Keine Überweisung nötig, wir belasten Ihr Konto mit 53,13 EUR.',
+			'Wir ziehen den Betrag von 53,13 EUR am 05.01.2027 von Ihrem Konto ein. Bitte nicht selbst überweisen.',
+			'53,13 EUR. Den Betrag buchen wir in den nächsten Tagen von Ihrem Konto ab. Eine Überweisung ist nicht nötig.',
+			'Beløbet 53,13 EUR trækkes via Betalingsservice'
+		]) expect(lesen('abbuchung', text), text).toMatchObject({ zahlweise: 'abbuchung', zweifel: [] });
+		for (const text of ['Zahlungsziel sofort. Vielen Dank für Ihre Zahlung mit PayPal, 53,13 EUR', 'Zahlbar bis 08.01.2027. Betrag 53,13 EUR dankend erhalten.', 'EC-Karte 53,13 EUR, zahlbar sofort', 'Zahlungsart: Sofortüberweisung, 53,13 EUR', 'Summe 53,13 EUR'])
+			expect(lesen('bezahlt', text), text).toMatchObject({ zahlweise: 'bezahlt', zweifel: [] });
 	});
 	test('widerspricht der Text, sieht ein Mensch nach', () => {
 		expect(pruefen(fund({}), `${TEXT} Den Betrag buchen wir per SEPA-Lastschrift ab.`, o)).toMatchObject({ zahlweise: 'unklar', aufgabe: null });

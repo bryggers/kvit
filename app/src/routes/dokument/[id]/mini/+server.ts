@@ -7,5 +7,5 @@ import { aus_paperless, zugriff } from '#lib/server/zugriff';
 export const GET: RequestHandler = async ({ params, locals }) => {
 	const id = await zugriff(params.id, locals.benutzer!);
 	const { daten, art } = await aus_paperless(() => miniatur(id));
-	return new Response(daten as BodyInit, { headers: { ...bild_koepfe(art, daten.byteLength), 'cache-control': 'private, max-age=604800' } });
+	return new Response(daten as BodyInit, { headers: { ...bild_koepfe(art, daten.byteLength), 'cache-control': 'private, max-age=604800', vary: 'Cookie' } });
 };

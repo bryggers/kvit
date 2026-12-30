@@ -155,6 +155,21 @@ describe('Neues', () => {
 		expect((await von(anders.id)).ibanVergleich).toBe('anders');
 	});
 
+	test('IBAN: Was nur jemand anderem gehört, zählt mit, aber wann es kam, bleibt ungenannt', async () => {
+		const vom_feger = (owner: number | null, nr: number) => {
+			const d = rechnung({ owner, content: `Endbetrag 41,00 EUR RE-${nr} IBAN ${IBANS.feger}`, fund: { ...LEER, zahlweise: 'ueberweisen', betrag: 41, zweck: `RE-${nr}` } });
+			d.title = `Rechnung ${nr}`;
+			return d;
+		};
+		const [annas, bos] = [vom_feger(3, 201), vom_feger(4, 202)];
+		await alles();
+		for (const d of [annas, bos]) expect(await von(d.id), d.title).toMatchObject({ ibanVergleich: 'gleich', ibanZuletzt: null });
+		const [noch_einer, fuer_alle] = [vom_feger(4, 203), vom_feger(null, 204)];
+		await alles();
+		expect((await von(noch_einer.id)).ibanZuletzt).not.toBeNull();
+		expect(await von(fuer_alle.id)).toMatchObject({ ibanVergleich: 'gleich', ibanZuletzt: null });
+	});
+
 	test('die Zusatzfelder in Paperless', async () => {
 		const d = rechnung();
 		await alles();

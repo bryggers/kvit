@@ -15,7 +15,7 @@ import { db } from './db';
 import { benutzer, bon, dokument, gesehen, merker, type Benutzer, type Dokument } from './db/schema';
 import { iban_vergleichen, KiFehler, lesen, type Gelesen, type IbanVergleich } from './lesen';
 import { ZU_ALT } from './lesen/pruefen';
-import { kennung, tage_zwischen } from './lesen/text';
+import { ibans_finden, kennung, tage_zwischen } from './lesen/text';
 import { noch_nicht_frei } from './hinzufuegen';
 import { melden } from './live';
 import { im_papierkorb, papierkorb_nummern } from './papierkorb';
@@ -264,7 +264,7 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
 	const hat_eingang = (await pl.stammdaten()).eingang !== null;
 	const drin = new Set(eingang.map((d) => d.id));
 	const bekannt = await db
-		.select({ id: dokument.id, eingang: dokument.eingang, titel: dokument.titel, absender: dokument.absender, art: dokument.art, datum: dokument.datum, besitzer: dokument.besitzer })
+		.select({ id: dokument.id, eingang: dokument.eingang, titel: dokument.titel, absender: dokument.absender, art: dokument.art, datum: dokument.datum, besitzer: dokument.besitzer, offen: sql<boolean>`(${von_selbst_offen})` })
 		.from(dokument)
 		.where(
 			alles
@@ -308,6 +308,12 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
 			else await umziehen(b.id, a);
 			anders = true;
 		}
+		// Hier noch offen, dort schon erledigt: Aus einer Sicherung kam ein älterer Stand zurück, oder jemand hat es dort eingetragen. Sonst zahlte es jemand zweimal.
+		const erledigt = b.offen && !einzutragen.has(b.id) ? await pl.schon_erledigt(d) : null;
+		if (erledigt) {
+			await db.update(dokument).set({ ...war_getan(erledigt), dranVon: null, dranSeit: null }).where(and(eq(dokument.id, b.id), von_selbst_offen));
+			anders = true;
+		}
 		const selbst = selbst_gesetzt.get(b.id);
 		// Tippt gerade jemand auf „Gesehen“, ist die Antwort von eben schon alt.
 		if (!hat_eingang || (selbst?.am ?? 0) >= beginn) continue;
@@ -331,8 +337,9 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
 	// Erst jetzt: Klemmt es bei einem, gehört alles andere trotzdem schon der richtigen Person, ehe Mitteilungen hinausgehen.
 	let klemmt: unknown;
 	const fehlt = bekannt.filter((b) => !frisch.has(b.id));
-	const alles_zu_sehen = !fehlt.some((b) => b.besitzer) || (await sieht_alles());
-	if (alles_zu_sehen && bekannt.some((b) => b.besitzer)) sah_alles = true;
+	// Beim vollen Lauf auch, wenn nichts fehlt: Was eine Person hochlädt, käme sonst nie an, und niemand erführe es.
+	const sicher = alles || fehlt.some((b) => b.besitzer) ? await sieht_alles() : true;
+	const alles_zu_sehen = sicher || !fehlt.some((b) => b.besitzer);
 	for (const b of fehlt.filter((b) => alles_zu_sehen || !b.besitzer).slice(0, EINZELN_FRAGEN)) {
 		try {
 			if (await pl.eines(b.id)) continue;
@@ -418,8 +425,10 @@ export const kein_superuser = () => !sah_alles;
  */
 async function sieht_alles(): Promise<boolean> {
 	const befund = await pl.pruefen(await paperless_zugang());
+	// Nur ein Aussetzer sagt nichts über das Konto.
+	if ('gestoert' in befund) return false;
 	const ja = 'konto' in befund && befund.konto.superuser;
-	if (!ja && sah_alles) console.warn('[paperless] Kvits Konto ist dort kein Superuser. Belege, die einer Person gehören, sieht es nicht, und was hier davon steht, bleibt.');
+	if (!ja && sah_alles) console.warn('[paperless] Kvits Konto ist dort kein Superuser. Belege, die einer Person gehören, sieht es nicht, neue kommen nicht an, und was hier davon steht, bleibt.');
 	return (sah_alles = ja);
 }
 
@@ -441,10 +450,28 @@ async function umziehen(id: number, a: Angaben) {
 		if (!war) return [];
 		// Wer es erst jetzt sehen darf, für den ist es neu.
 		const [jetzt] = await tx.update(dokument).set({ ...a, neuSeit: new Date() }).where(eq(dokument.id, id)).returning();
+		if (jetzt.besitzer === null) await kopien_finden(tx, jetzt);
 		const [original] = jetzt.doppeltVon ? await tx.select().from(dokument).where(eq(dokument.id, jetzt.doppeltVon)) : [];
 		return [...(await nachruecken(tx, war, jetzt)), ...(original ? await nachruecken(tx, original, original) : [])];
 	});
 	await erben_vermerken(erben);
+}
+
+/** Sehen es jetzt alle, hat vielleicht schon jemand dieselbe Rechnung nur für sich. Bei ihm stünde sie sonst zweimal unter „Offen“. */
+async function kopien_finden(tx: Tx, o: Dokument) {
+	if (o.aufgabe !== 'ueberweisen' || o.betrag === null || o.doppeltVon) return;
+	const eigene = await tx
+		.select()
+		.from(dokument)
+		.where(and(isNotNull(dokument.besitzer), eq(dokument.betrag, o.betrag), eq(dokument.aufgabe, 'ueberweisen'), isNull(dokument.erledigtAm), isNull(dokument.doppeltVon), eq(dokument.vonHand, false)));
+	for (const k of eigene) {
+		const original = await original_suchen(tx, k.id, k, k as Pick<Gelesen, 'kurz' | 'betrag' | 'zweck' | 'iban'>);
+		if (original?.id !== o.id || (o.iban && k.iban && o.iban !== k.iban)) continue;
+		// Eine Mahnung zu etwas Abgehaktem bleibt offen, wie beim Lesen. Und „muss nicht überwiesen werden“ sagte jemand nur über seine eigene.
+		if (o.erledigtAm && (ist_mahnung(k) || o.erledigtAls === 'unnoetig')) continue;
+		await tx.update(dokument).set({ aufgabe: null, doppeltVon: o.id }).where(eq(dokument.id, k.id));
+		await tx.update(dokument).set({ doppeltVon: o.id }).where(eq(dokument.doppeltVon, k.id));
+	}
 }
 
 /** Gehört die Kopie noch zu diesem Original? Dann ist es selbst zu überweisen, wer sie sieht, sieht auch das Original, und solange es offen ist, geht es um denselben Betrag. Eine Rechnung gehört nie zu einer Mahnung. */
@@ -552,8 +579,33 @@ function einlesen(w: Dokument, jetzt = new Date()): Promise<Ausgang> {
 	// Was in den Papierkorb kommt, ruht (papierkorb.ts). Erst hier gefragt: Fände es jetzt noch eine Überweisung, ginge die mit dem Dokument unter.
 	if (im_papierkorb(w.id)) return Promise.resolve('spaeter');
 	let p = liest.get(w.id);
-	if (!p) liest.set(w.id, (p = lesen_und_sichern(w, jetzt).finally(() => liest.delete(w.id))));
+	if (!p) liest.set(w.id, (p = bewacht(w, jetzt).finally(() => liest.delete(w.id))));
 	return p;
+}
+
+/**
+ * So oft darf Kvit beim selben Dokument abstürzen, dann gibt es auf. Ein gebautes PDF von zwei Kilobyte kann den Speicher füllen, und das kommt in
+ * keinem `catch` an: Nach dem Neustart wäre es gleich wieder dran, und das für immer.
+ */
+const ABSTUERZE = 3;
+async function bewacht(w: Dokument, jetzt: Date): Promise<Ausgang> {
+	const name = `liest_${w.id}`;
+	const mal = Number((await merker_lesen(name)) ?? 0);
+	if (mal >= ABSTUERZE) {
+		await db
+			.update(dokument)
+			.set({ stand: 'gelesen', zahlweise: 'unklar', gelesenMit: 'regel:abgebrochen', zweifel: ['Kvit konnte dieses Dokument nicht zu Ende lesen. Bitte selbst ansehen.'] })
+			.where(eq(dokument.id, w.id));
+		await db.delete(merker).where(eq(merker.name, name));
+		console.error(`[lesen] ${w.id}: ${ABSTUERZE}-mal dabei abgestürzt, Kvit liest es nicht mehr.`);
+		return 'aufgegeben';
+	}
+	await merken(name, String(mal + 1));
+	try {
+		return await lesen_und_sichern(w, jetzt);
+	} finally {
+		await db.delete(merker).where(eq(merker.name, name));
+	}
 }
 
 /** Liest Kvit es gerade, bis es damit fertig ist: Was dabei herauskommt, gilt schon. */
@@ -583,7 +635,8 @@ async function lesen_und_sichern(w: Dokument, jetzt: Date): Promise<Ausgang> {
 			console.warn(`[lesen] ${w.id}: Fundstellen nicht gefunden:`, (f as Error).message);
 			return [];
 		});
-		const e = await sichern(w, frisch, g, vergleich, stellen, erstes);
+		const erledigt = w.gelesenMit === null ? await pl.schon_erledigt(d) : null;
+		const e = await sichern(w, frisch, g, vergleich, stellen, erstes, ibans_finden(d.content ?? ''), erledigt);
 		nachlesen.delete(w.id);
 		if (g.gelesenMit === 'ki') {
 			if (gescheitert.size > 1) for (const n of nachlesen.values()) if (!n.vorgezogen) Object.assign(n, { ab: 0, vorgezogen: true });
@@ -624,7 +677,7 @@ async function lesen_und_sichern(w: Dokument, jetzt: Date): Promise<Ausgang> {
  * entschieden hat: Von Hand berichtigt, unter „Offen“ gestellt oder
  * abgehakt gilt mehr als gelesen.
  */
-async function sichern(w: Dokument, a: Angaben, g: Gelesen, vergleich: IbanVergleich | null, stellen: Dokument['stellen'], erstes: number): Promise<Dokument | null> {
+async function sichern(w: Dokument, a: Angaben, g: Gelesen, vergleich: IbanVergleich | null, stellen: Dokument['stellen'], erstes: number, konten: string[], erledigt: string | null): Promise<Dokument | null> {
 	const { markieren: _, ...werte } = g;
 	let erben: Dokument[] = [];
 	const e = await der_reihe_nach(async (tx) => {
@@ -650,8 +703,12 @@ async function sichern(w: Dokument, a: Angaben, g: Gelesen, vergleich: IbanVergl
 		} else if (neu.aufgabe === 'ueberweisen') {
 			const original = await original_suchen(tx, w.id, a, neu);
 			if (original?.erledigtAm && ist_mahnung({ ...a, ...neu })) neu.zweifel = [...neu.zweifel, await schon_abgehakt(tx, original)];
-			// Nur was noch keine Aufgabe war, kann eine Kopie sein. Sonst hielten sich zwei am Ende gegenseitig dafür, und keine stünde mehr da.
-			else if (original && !da.aufgabe) Object.assign(neu, { aufgabe: null, doppeltVon: original.id });
+			// Nur was noch keine Überweisung war, kann eine Kopie sein. Sonst hielten sich zwei am Ende gegenseitig dafür, und keine stünde mehr da.
+			else if (original?.iban && neu.iban && original.iban !== neu.iban && !konten.includes(original.iban)) {
+				// Dieselbe Rechnung mit zwei Konten: Eine davon kann gefälscht sein, und welche, weiß Kvit nicht. Beide bleiben stehen, und beide sagen es.
+				neu.zweifel = [...neu.zweifel, ZWEI_KONTEN];
+				if (!original.zweifel.includes(ZWEI_KONTEN)) await tx.update(dokument).set({ zweifel: [...original.zweifel, ZWEI_KONTEN] }).where(eq(dokument.id, original.id));
+			} else if (original && da.aufgabe !== 'ueberweisen') Object.assign(neu, { aufgabe: null, doppeltVon: original.id });
 		}
 		const [e] = await tx
 			.update(dokument)
@@ -666,6 +723,8 @@ async function sichern(w: Dokument, a: Angaben, g: Gelesen, vergleich: IbanVergl
 				gemeldetAm: neu.aufgabe && !da.aufgabe && w.id > erstes ? null : da.gemeldetAm,
 				// Und die neunzig Tage beginnen neu, auch wenn es seit eben jemand anders sehen darf.
 				...((neu.aufgabe && !da.aufgabe) || a.besitzer !== da.besitzer ? { neuSeit: new Date() } : {}),
+				// Zum ersten Mal hier, aber schon abgehakt: Es war in Paperless im Papierkorb. Stünde es wieder unter „Offen“, zahlte es jemand zweimal.
+				...(erledigt && neu.aufgabe && !da.erledigtAm && !da.vonHand ? war_getan(erledigt) : {}),
 				stand: 'gelesen'
 			})
 			.where(eq(dokument.id, w.id))
@@ -677,6 +736,8 @@ async function sichern(w: Dokument, a: Angaben, g: Gelesen, vergleich: IbanVergl
 	await erben_vermerken(erben);
 	return e;
 }
+
+const ZWEI_KONTEN = 'Diese Rechnung kam zweimal, mit verschiedenen Bankverbindungen. Vor dem Überweisen beim Absender nachfragen.';
 
 /** Gelesen, aber ob und wie viel bezahlt ist, war dem Text nicht zu entnehmen. */
 export const zahlung_unklar = and(
@@ -742,7 +803,8 @@ async function original_suchen(tx: Tx, id: number, a: Angaben, g: Pick<Gelesen, 
 	};
 	const dieselbe = andere.filter((x) => nah(x) && gleich(x));
 	const offene = dieselbe.filter((x) => !x.erledigtAm);
-	if (!mahnung) return offene[0] ?? dieselbe[0] ?? null;
+	// Liegt sie mit zwei Konten da, ist diese hier die Kopie von der mit demselben.
+	if (!mahnung) return offene.find((x) => x.iban === g.iban) ?? offene[0] ?? dieselbe[0] ?? null;
 	// Tragen alle Monate dieselbe Nummer, geht es um den, der offen und schon fällig ist, sonst um den zuletzt abgehakten.
 	return offene.find((x) => ist_mahnung(x) || x.faellig === null || x.faellig < a.datum) ?? dieselbe.findLast((x) => x.erledigtAm) ?? offene[0] ?? null;
 }
@@ -794,6 +856,9 @@ const sichtbar = (p: Wer): SQL => {
 };
 
 export const ist_offen = and(isNotNull(dokument.aufgabe), isNull(dokument.erledigtAm))!;
+/** Offen, ohne dass jemand es wieder geöffnet hat. Nur dann gilt, was in Paperless unter „Erledigt am“ steht (`YYYY-MM-DD`). Wer es ausfüllte, ist nicht zu sehen, und die anderen wissen es schon. */
+const von_selbst_offen = and(ist_offen, eq(dokument.vonHand, false))!;
+const war_getan = (tag: string) => ({ erledigtAm: new Date(`${tag}T12:00:00`), erledigtAls: 'getan', erledigtGemeldet: true });
 
 export const vorname = (p: Pick<Person, 'anzeigename'>) => p.anzeigename.trim().split(/\s+/)[0] || p.anzeigename;
 

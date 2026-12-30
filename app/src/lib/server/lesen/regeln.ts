@@ -30,7 +30,7 @@ export const REGELN: Regel[] = [
 			const satz = text.match(/Wir ziehen den Rechnungsbetrag per SEPA-Lastschrift/);
 			const betrag = m && zahl_lesen(m[1]);
 			if (!m || !satz || !betrag) return null;
-			const domain = text.match(/\b([a-z0-9äöüß-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\s+[\d.,]+\s+\d{2}\.\d{2}\.\d{4}-/i);
+			const domain = text.match(/(?<![a-z0-9äöüß.-])([a-z0-9äöüß-]{1,63}(?:\.[a-z0-9-]{1,63}){0,8}\.[a-z]{2,63})\s+[\d.,]+\s+\d{2}\.\d{2}\.\d{4}-/i);
 			return {
 				kurz: domain ? `Rechnung ${domain[1]}` : 'Rechnung',
 				zahlweise: 'abbuchung',

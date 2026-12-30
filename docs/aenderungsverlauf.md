@@ -1,5 +1,68 @@
 # Änderungsverlauf
 
+## 0.8.5 (2026-12-30)
+
+- Holst du ein Dokument in Paperless aus dem Papierkorb oder spielst eine Sicherung von Kvit zurück, bleibt erledigt, was dort unter „Erledigt am“ ein
+  Datum hat. Bisher stand es wieder unter „Offen“, und wer sich darauf verließ, überwies zweimal.
+- Leerst du in Paperless den Eigentümer, damit alle ein Dokument sehen, erkennt Kvit, wenn jemand dieselbe Rechnung schon hat. Bisher stand sie dort
+  zweimal, und der Betrag zählte doppelt. Dasselbe passierte mit einer Mahnung, die Kvit zuerst falsch gelesen hatte.
+- Konnte Kvit neue Dokumente nicht lesen, heißt es unter „Offen“ jetzt „Bitte ansehen“. Bisher stand dort „Nichts offen“ mit einem Haken.
+- Kommt eine Rechnung zweimal mit verschiedenen Bankverbindungen, bleiben beide unter „Offen“ und warnen. Bisher galt die zweite als Kopie und war
+  weg, auch wenn die erste die gefälschte war.
+- Kennt Kvit von einem Absender schon länger eine andere IBAN, zählt „Dieselbe IBAN wie früher“ erst, wenn der Beleg mit der neuen seit 25 Tagen da
+  ist. Sonst genügte einem Betrüger ein Brief vorweg. Liegt der frühere Beleg nur bei jemand anderem, steht sein Datum nicht mehr da.
+- Steht die IBAN nur im GiroCode oder in der E-Rechnung und nicht im Text, sagt Kvit es dazu: Über einen Code lässt sich ein anderer kleben.
+- Steht in einer Rechnung, dass du überweisen sollst oder bis wann sie zahlbar ist, und die KI hält sie trotzdem für bezahlt oder abgebucht, ohne dass
+  davon etwas dasteht, heißt es „bitte ansehen“. Bisher fehlte sie unter „Offen“, vor allem mit kleinen Modellen auf dem eigenen Server.
+- Eigener KI-Server:
+  - Kvit bittet Modelle, die erst nachdenken, das zu lassen. Ohne Grafikkarte dauerte eine Rechnung sonst fünf Minuten, und dann gab Kvit auf.
+    `qwen3-vl:8b` hört bei Ollama nicht darauf: Lade dort `qwen3-vl:8b-instruct` und trag es danach als `KI_MODELL` in die `.env` ein.
+  - Liest der Server von einem langen Dokument nur das Ende, wie Ollama ab Werk, verwirft Kvit die Antwort. In den Einstellungen steht, was hilft.
+    Bisher wurde aus der Rechnung ein Brief ohne Betrag. Bei zwei oder drei Seiten fällt es nicht immer auf, setze bei Ollama deshalb in jedem Fall
+    `OLLAMA_CONTEXT_LENGTH=16384`.
+- Lässt ein Dokument Kvit beim Lesen dreimal abstürzen, überspringt es Kvit und sagt „bitte ansehen“. Bisher startete es immer wieder neu und las gar
+  nichts mehr.
+- In sehr langen Dokumenten brauchte die Suche mehrere Sekunden, und so lange antwortete Kvit niemandem.
+- Kennt Paperless den Namen in der Adresse nicht, nennt Kvit beim Einrichten `PAPERLESS_ALLOWED_HOSTS`. Bisher hieß es, dort antworte kein Paperless.
+- Ist Kvits Konto in Paperless kein Superuser, steht das spätestens nach einer Stunde in den Einstellungen. Bisher fehlte still, was jemand selbst
+  hochgeladen hatte.
+- Die Suche nach den anderen Apps blieb manchmal leer, wenn eine davon fehlt und der Rechner lange nach ihrem Namen sucht. Jetzt findet sie die
+  übrigen.
+- In Firefox lässt sich eine Zeile jetzt mit der Maus aufziehen. Bisher trug der Browser stattdessen den Verweis davon.
+- Anmelden über einen Anbieter (OIDC):
+  - Mit Authelia ging es nur, wenn beim Client zwei Werte von Hand gesetzt waren. Jetzt findet Kvit selbst heraus, wo der Anbieter das Secret haben
+    will, und fragt noch einmal ohne `offline_access`, wenn der Client das dort nicht darf.
+  - Mit `OIDC_GRUPPEN` fragt Kvit jetzt selbst nach den Gruppen. Bei Authelia und Pocket ID musste dafür bisher `groups` in `OIDC_SCOPES` stehen. Darf
+    der Client es dort nicht, bleibt alles wie bisher.
+  - Kennt Kvit die Stelle nicht, die das Zertifikat ausgestellt hat, oder lehnt der Anbieter die Scopes ab, steht das jetzt da. Im Log nennt schon die
+    erste Zeile den Grund.
+  - Wer in Authelia gesperrt wurde, hieß in Kvit danach „Unbekannt“. Jetzt bleibt der Name.
+- Wer sich beim Anbieter „admin“ nannte, sah in Kvit dessen Dokumente. Jetzt gilt der Name vom ersten Mal, solange es das Konto in Paperless gibt, und
+  den von Kvits eigenem Konto nimmt nach dem Einrichten niemand mehr an.
+- Wer aus der Gruppe in `OIDC_GRUPPEN` fällt, ist spätestens am nächsten Tag abgemeldet, wenn der Client beim Anbieter `offline_access` darf. Wessen
+  Konto in Paperless abgeschaltet wird, den meldet Kvit nach fünf Minuten ab und lässt ihn nicht wieder herein. Ohne `OIDC_GRUPPEN` kommt jeder
+  herein, den der Anbieter kennt. Darauf weist Kvit beim Start im Log hin.
+- Zertifikate aus einer eigenen Stelle, etwa von Caddy mit `tls internal`, kennt Kvit mit `NODE_EXTRA_CA_CERTS`. Die Anleitung sagt, wie. Bisher hieß
+  es nur, unter der Adresse antworte niemand.
+- Fünf falsche Passwörter sperrten den Benutzernamen überall. Wer ihn kannte, sperrte die Person also auch zu Hause aus. Jetzt ist nur dort Pause, wo
+  geraten wurde, und überall erst nach fünfzig Versuchen. Aus dem Internet zählt bei IPv6 der ganze Anschluss. Wer einen Proxy im Haus umgeht, teilt
+  sich den Zähler nicht mehr mit den anderen.
+- Ohne Anmeldung nimmt Kvit höchstens 100 kB an. Ist es aus dem Internet zu erreichen, ließ es sich bisher mit großen Anfragen zum Absturz bringen.
+- Steht der Anbieter im Internet, holt Kvit das Profilbild nicht mehr aus dem Heimnetz.
+- Meldet sich im selben Browser jemand anders an, kommt keine Vorschau eines fremden Belegs mehr aus dem Zwischenspeicher.
+- Passwörter und Schlüssel stehen in keiner Fehlermeldung im Log mehr. `METRIK_URL` darf Name und Passwort enthalten (`http://name:passwort@server`),
+  das ging bisher nicht.
+- Steht im Passwort von `DATABASE_URL` ein / oder ?, das kodiert sein müsste, sagt Kvit das beim Start. Bisher stand im Log nur ein Fehler mit einem
+  Stück davon.
+- Das Beispiel mit Tailscale ist neu. Es ergänzt die normale Compose-Datei, braucht keinen Auth-Key und kommt nach einem Stromausfall von selbst
+  wieder. Wer das alte benutzt, kann umsteigen oder ersetzt dort nur `sidecar_waechter.sh`: Den Stromausfall behebt erst die neue Fassung.
+- Die Anleitung zeigt jetzt die Zeilen, mit denen ein Proxy in einem anderen Container Kvit erreicht, und sagt, dass „Abmelden“ nur für Kvit gilt,
+  nicht beim Anbieter.
+
+**Beim Update:** Meldet ihr euch über einen Anbieter an, sieh vorher in Paperless nach, ob eure Konten dort „Aktiv“ sind. Wessen Konto abgeschaltet
+ist, den meldet Kvit jetzt ab. Sonst ist nichts zu tun, eine Migration gibt es nicht. Unter „Offen“ fehlt danach, was in Paperless schon ein Datum
+unter „Erledigt am“ hat.
+
 ## 0.8.4 (2026-12-30)
 
 - Wer die Compose-Datei neu lädt, bekommt eine bessere Sicherung:

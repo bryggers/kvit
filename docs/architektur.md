@@ -67,7 +67,9 @@ ist dann eine Kopie ohne Aufgabe (`doppelt_von`). Lieber steht eine zu viel unte
 eine zu wenig, deshalb:
 
 - Original ist nur, was selbst eine Aufgabe ist oder war und was alle sehen, die auch die
-  Kopie sehen. Was schon eine Aufgabe ist, wird nie nachträglich zur Kopie.
+  Kopie sehen. Was schon zu überweisen ist, wird beim Lesen nicht nachträglich zur Kopie.
+  Sehen dieselbe Rechnung auf einmal alle, wird die, die nur einer Person gehört, zur Kopie
+  davon. Kommt sie mit zwei verschiedenen Bankverbindungen, bleiben beide stehen.
 - Fällt das Original weg, weil es in Paperless gelöscht ist, beim neuen Lesen doch keine
   Überweisung war oder dort jetzt jemandem gehört, rückt eine Kopie nach, offen oder erledigt
   wie das Original: zuerst eine, die alle sehen, sonst die älteste. Darüber entscheidet immer
@@ -127,7 +129,8 @@ Anbieter Gruppen verlangt, soll nicht durch die Hintertür umgangen werden.
 Benutzernamen dort. Eigene Konten müssten ihn nachbilden, und ein vertippter Name zeigte fremde
 Lohnabrechnungen. Geprüft wird mit einer Basic-Anmeldung an `/api/ui_settings/`, die in Paperless
 nichts hinterlässt. Mit zweitem Faktor geht nur `/api/token/`; Paperless legt dabei ein Token an,
-falls die Person noch keins hat. Fehlversuche zählt `bremse.ts`, je Name und je Adresse. Alle fünf
+falls die Person noch keins hat. Fehlversuche zählt `bremse.ts`, je Name und
+Adresse (5), je Adresse (20) und je Name von überall (50): Sonst sperrte, wer den Namen kennt, die Person aus. Alle fünf
 Minuten sieht Kvit nach, wer dort gesperrt oder gelöscht ist (`paperless_konto.ts › konten_nachziehen`).
 
 `benutzer.oidc_sub` ist `paperless:<Nummer>` oder das `sub` vom Anbieter. Wechselt ein Haushalt den Weg,

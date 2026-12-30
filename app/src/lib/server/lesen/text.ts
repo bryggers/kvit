@@ -13,7 +13,7 @@ export const glatt = (s: string) => s.replace(/\s+/g, ' ').trim();
 /* ------------------------------------------------------------------ */
 
 /** Eine Zahl mit genau zwei Nachkommastellen, geschrieben wie in Deutschland und Österreich, in der Schweiz oder englisch. */
-const ZAHL = /(?<![\d.,]|\d['’])(\d{1,3}(?:[.\u00a0 ]\d{3})+,\d{2}|\d{1,3}(?:['’]\d{3})+[.,]\d{2}|\d{1,3}(?:,\d{3})+\.\d{2}|\d+[.,]\d{2})(?![\d]|[.,]\d)/g;
+const ZAHL = /(?<![\d.,]|\d['’])(\d{1,3}(?:[.\u00a0 ]\d{3}){1,4},\d{2}|\d{1,3}(?:['’]\d{3}){1,4}[.,]\d{2}|\d{1,3}(?:,\d{3}){1,4}\.\d{2}|\d+[.,]\d{2})(?![\d]|[.,]\d)/g;
 
 /** „1.234,56“, „1'234.56“, „1,234.56“ oder „1234.56“ als Zahl. */
 export function zahl_lesen(s: string): number | null {

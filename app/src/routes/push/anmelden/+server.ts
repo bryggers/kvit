@@ -12,7 +12,7 @@ type Eingang = {
 function ist_push_dienst(adresse: string): boolean {
 	if (!URL.canParse(adresse)) return false;
 	const { protocol, hostname, username, port } = new URL(adresse);
-	return protocol === 'https:' && !username && !port && /\.[a-z]{2,}$/.test(hostname) && !/\.(?:local|internal|lan|home|arpa|ts\.net)$/.test(hostname);
+	return protocol === 'https:' && !username && !port && /\.[a-z]{2,}$/.test(hostname) && !/\.(?:local|localhost|internal|lan|home|arpa|ts\.net|fritz\.box)$/.test(hostname);
 }
 
 /**

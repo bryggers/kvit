@@ -18,6 +18,7 @@ import { benutzer, pushAnmeldung, sitzung } from './db/schema';
 import { sitzungen_verstummen } from './live';
 import { konten_liste, PaperlessFehler, type PlKonto } from './paperless';
 import { umfang_setzen } from './umfang';
+import { woran } from './woran';
 import { paperless_zugang } from './zugang';
 
 /** Woran `benutzer.oidc_sub` ein Konto aus Paperless erkennt. Die Nummer bleibt, auch wenn sich der Name ändert. */
@@ -44,7 +45,7 @@ async function fragen(pfad: string, kopf: Record<string, string>, koerper?: unkn
 			signal: AbortSignal.timeout(10_000)
 		});
 	} catch (f) {
-		throw new PaperlessFehler(`Paperless antwortet nicht: ${(f as Error).message}`, 0);
+		throw new PaperlessFehler(`Paperless antwortet nicht: ${woran(f)}`, 0);
 	}
 	const json = (await r.json().catch(() => ({}))) as Record<string, unknown>;
 	if (r.status >= 500 || r.status === 404 || r.status === 406) throw new PaperlessFehler(`Paperless meldet ${r.status} für ${pfad}`, r.status);
@@ -81,9 +82,12 @@ export async function konto_pruefen(name: string, passwort: string, code: string
 
 const URTEIL: Record<'konto' | (Ergebnis & { fehlt: string })['fehlt'], Urteil> = { konto: 'gut', falsch: 'falsch', code_falsch: 'falsch', code: 'offen', rechte: 'offen', zu_oft: 'offen' };
 
+/** Paperless erlaubt 150 Zeichen. Die Bremse merkt sich jeden Namen, und ohne Grenze wären das ein paar Megabyte je Anfrage. */
+const zu_lang = (name: string, passwort: string, code: string) => name.trim().length > 150 || passwort.length > 1024 || code.length > 100;
+
 /** Dasselbe hinter der Bremse. */
-export const mit_paperless_anmelden = (name: string, passwort: string, code: string, adresse: string, jetzt = Date.now()) =>
-	gebremst(
+export const mit_paperless_anmelden = async (name: string, passwort: string, code: string, adresse: string, jetzt = Date.now()): Promise<{ wert?: Ergebnis; warten_ms: number }> =>
+	zu_lang(name, passwort, code) ? { wert: { fehlt: 'falsch' }, warten_ms: 0 } : gebremst(
 		name,
 		adresse,
 		async () => {
@@ -94,7 +98,7 @@ export const mit_paperless_anmelden = (name: string, passwort: string, code: str
 	);
 
 /** Überall abgemeldet, und keine Mitteilungen mehr. */
-async function hinaus(ids: string[]): Promise<number> {
+export async function hinaus(ids: string[]): Promise<number> {
 	if (ids.length === 0) return 0;
 	const weg = await db.delete(sitzung).where(inArray(sitzung.benutzerId, ids)).returning({ id: sitzung.id });
 	sitzungen_verstummen(weg);
@@ -128,11 +132,23 @@ export const konten_vergessen = () => (zuletzt_nachgezogen = 0);
  * sehen und keine Mitteilungen bekommen, und auf seinen Haken wartet
  * niemand mehr. Dazu zieht Kvit geänderte Namen nach: An ihnen hängt, wessen
  * Dokumente jemand sieht. Mit jedem Lauf (takt.ts), aber höchstens alle fünf
- * Minuten; scheitert es, versucht es der nächste wieder. Wer sich über
- * OpenID Connect anmeldet, ist nicht gemeint.
+ * Minuten; scheitert es, versucht es der nächste wieder.
+ *
+ * Über OpenID Connect führt der Anbieter Namen und Rechte. Nur wessen Konto
+ * in Paperless abgeschaltet ist, der ist auch hier draußen: So wird man
+ * jemanden los, der ausgezogen ist.
  */
 export async function konten_nachziehen(jetzt = Date.now()): Promise<void> {
-	if (!anmeldung_konfig().paperless || jetzt - zuletzt_nachgezogen < KONTEN_MS) return;
+	if (jetzt - zuletzt_nachgezogen < KONTEN_MS) return;
+	if (!anmeldung_konfig().paperless) {
+		const aus = new Set((await konten_liste()).filter((k) => k.is_active === false).map((k) => k.username.toLowerCase()));
+		const personen = aus.size ? await db.select().from(benutzer).where(not(like(benutzer.oidcSub, `${VORSATZ}%`))) : [];
+		for (const b of personen.filter((b) => aus.has(b.benutzername.toLowerCase()))) {
+			if (await hinaus([b.id])) console.log(`[anmeldung] ${b.benutzername} ist in Paperless abgeschaltet und hier abgemeldet.`);
+		}
+		zuletzt_nachgezogen = jetzt;
+		return;
+	}
 	const personen = await db.select().from(benutzer).where(like(benutzer.oidcSub, `${VORSATZ}%`));
 	if (personen.length === 0) return;
 	const konten = new Map((await konten_liste()).map((k) => [kennung(k.id), k]));

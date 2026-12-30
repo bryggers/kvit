@@ -53,8 +53,18 @@ export async function metriken_text(jetzt = new Date()): Promise<string> {
 	);
 }
 
+/** `http://name:passwort@server/…` nimmt `fetch` nicht an und schriebe das Passwort in seine Fehlermeldung. */
+export function metrik_ziel(adresse: string): { url: string; kopf: Record<string, string> } {
+	const u = new URL(adresse);
+	// Ein loses % ist keine Kodierung, dann gilt es, wie es dasteht.
+	const wer = [u.username, u.password].map((s) => (/%(?![\da-f]{2})/i.test(s) ? s : decodeURIComponent(s))).join(':');
+	u.username = u.password = '';
+	return { url: u.href, kopf: wer === ':' ? {} : { authorization: `Basic ${Buffer.from(wer).toString('base64')}` } };
+}
+
 export async function metriken_schicken() {
 	if (!METRIK_URL) return;
-	const r = await fetch(METRIK_URL, { method: 'POST', body: await metriken_text(), signal: AbortSignal.timeout(5000) });
+	const { url, kopf } = metrik_ziel(METRIK_URL);
+	const r = await fetch(url, { method: 'POST', headers: kopf, body: await metriken_text(), signal: AbortSignal.timeout(5000) });
 	if (!r.ok) throw new Error(`Metriken: ${r.status}`);
 }

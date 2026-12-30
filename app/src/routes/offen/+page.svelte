@@ -71,7 +71,11 @@
 		{/if}
 	{:else}
 		{#if gruppen.length === 0}
-			<Leer titel="Nichts offen" text="Keine Rechnung zu überweisen, kein Brief zu beantworten." />
+			{#if data.unklar}
+				<Leer symbol="neu" titel="Bitte ansehen" text={`${data.unklar === 1 ? 'Ein neues Dokument konnte' : `${data.unklar} neue Dokumente konnte`} Kvit nicht lesen. Ob dort etwas zu überweisen ist, siehst du unter „Neu“.`} />
+			{:else}
+				<Leer titel="Nichts offen" text="Keine Rechnung zu überweisen, kein Brief zu beantworten." />
+			{/if}
 		{:else}
 			<p class="zusammenfassung">{satz}.</p>
 		{/if}

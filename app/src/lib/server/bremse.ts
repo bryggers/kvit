@@ -1,23 +1,29 @@
 /**
  * Bremse gegen das Durchprobieren von Passwörtern. Fehlversuche zählt der
- * Server im Speicher, je Benutzername und je Adresse. Nach fünf (je Adresse
- * zwanzig) ist 15 Minuten Pause, jede weitere Sperre dauert doppelt so
+ * Server im Speicher, je Benutzername und Adresse zusammen, und jedes für sich. Nach
+ * fünf (je Adresse zwanzig, je Name von überall fünfzig) ist 15 Minuten Pause, jede weitere Sperre dauert doppelt so
  * lang. Ein Neustart setzt das zurück; für einen Haushalt genügt das.
  */
+import { absender } from './absender';
+
 type Zaehler = { fehl: number; gesperrt_bis: number; stufe: number; zuletzt: number };
 
 export const SPERRE_MS = 15 * 60 * 1000;
+/** Je Name und Absender. */
 const GRENZE_NAME = 5;
 const GRENZE_ADRESSE = 20;
+/** Je Name von überall. Weit höher: Sonst sperrte, wer nur den Namen kennt, die Person mit fünf Versuchen auch zu Hause aus. */
+const GRENZE_UEBERALL = 50;
 /** So lange ohne Fehlversuch, dann ist alles vergessen. */
 const VERGESSEN_MS = 24 * 60 * 60 * 1000;
 /** Wer mit immer neuen Namen kommt, soll nicht den Speicher füllen. Dann geht der älteste Zähler, nie alle auf einmal. */
-const HOECHSTENS = 5000;
+const HOECHSTENS = 10_000;
 
 const zaehler = new Map<string, Zaehler>();
 
 /** Für Tests. */
 export const bremse_zuruecksetzen = () => zaehler.clear();
+export const bremse_groesse = () => zaehler.size;
 
 function holen(schluessel: string, jetzt: number): Zaehler {
 	let z = zaehler.get(schluessel);
@@ -77,11 +83,12 @@ export type Urteil = 'gut' | 'falsch' | 'offen';
  * Passwort und zählt auch nicht.
  */
 export async function gebremst<T>(name: string, adresse: string, pruefen: () => Promise<{ urteil: Urteil; wert: T }>, jetzt = Date.now()): Promise<{ wert?: T; warten_ms: number }> {
-	const [k_name, k_adresse] = [`name:${name.trim().toLowerCase()}`, `adresse:${adresse}`];
-	const sperre = () => Math.max(gesperrt(k_name, jetzt), gesperrt(k_adresse, jetzt));
+	const [k_name, von] = [`name:${name.trim().toLowerCase()}`, absender(adresse)];
+	const zaehlt: [string, number][] = [[`von:${von} ${k_name}`, GRENZE_NAME], [k_name, GRENZE_UEBERALL], [`adresse:${von}`, GRENZE_ADRESSE]];
+	const sperre = () => Math.max(...zaehlt.map(([k]) => gesperrt(k, jetzt)));
 	if (sperre() > 0) return { warten_ms: sperre() };
 
-	const zurueck = [fehlversuch(k_name, GRENZE_NAME, jetzt), fehlversuch(k_adresse, GRENZE_ADRESSE, jetzt)];
+	const zurueck = zaehlt.map(([k, grenze]) => fehlversuch(k, grenze, jetzt));
 	const zuruecknehmen = () => zurueck.forEach((f) => f());
 	let r: { urteil: Urteil; wert: T };
 	try {
@@ -91,6 +98,6 @@ export async function gebremst<T>(name: string, adresse: string, pruefen: () => 
 		throw f;
 	}
 	if (r.urteil !== 'falsch') zuruecknehmen();
-	if (r.urteil === 'gut') zaehler.delete(k_name);
+	if (r.urteil === 'gut') for (const [k] of zaehlt) if (k.endsWith(k_name)) zaehler.delete(k);
 	return { wert: r.wert, warten_ms: r.urteil === 'falsch' ? sperre() : 0 };
 }

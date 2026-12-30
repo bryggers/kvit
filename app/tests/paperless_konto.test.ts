@@ -1,8 +1,8 @@
 /** Ohne OpenID Connect: Anmelden mit dem Konto aus Paperless, samt zweitem Faktor, Bremse und Rauswurf. Dazu /metrics. */
-import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { anmeldung_konfig, konfig_setzen } from '#lib/server/anmeldung_konfig';
 import { person_aufnehmen, sitzung_anlegen, sitzung_pruefen } from '#lib/server/auth';
-import { bremse_zuruecksetzen, gebremst, SPERRE_MS, wartezeit_text } from '#lib/server/bremse';
+import { bremse_groesse, bremse_zuruecksetzen, gebremst, SPERRE_MS, wartezeit_text } from '#lib/server/bremse';
 import { db } from '#lib/server/db';
 import { benutzer, pushAnmeldung, sitzung } from '#lib/server/db/schema';
 import * as dok from '#lib/server/dokumente';
@@ -100,6 +100,20 @@ describe('Anmelden mit dem Konto aus Paperless', () => {
 });
 
 describe('Bremse', () => {
+	test('ein Benutzername von einem Megabyte ist keiner: Paperless bekommt ihn nicht zu sehen, und die Bremse merkt ihn sich nicht', async () => {
+		const gefragt = vi.spyOn(globalThis, 'fetch');
+		for (let i = 0; i < 3; i++) expect(await senden({ name: 'x'.repeat(1_000_000) + i, passwort: 'egal' })).toMatchObject({ status: 400, fehler: 'Benutzername oder Passwort stimmt nicht.' });
+		for (const o of [{ passwort: 'x'.repeat(1_000_000) }, { code: '1'.repeat(1_000_000) }]) expect((await senden(o)).status).toBe(400);
+		expect([gefragt.mock.calls.length, bremse_groesse()]).toEqual([0, 0]);
+		gefragt.mockRestore();
+	});
+	test('mit immer neuen Namen und Adressen wächst die Bremse nicht weiter, und eine Sperre überlebt das', async () => {
+		const falsch = async () => ({ urteil: 'falsch' as const, wert: null });
+		for (let i = 0; i < 5; i++) await gebremst('berta', 'drinnen', falsch);
+		for (let i = 0; i < 3400; i++) await gebremst(`name-${i}`, `2001:db8:0:${i.toString(16)}::1`, falsch);
+		expect(bremse_groesse()).toBe(10_000);
+		expect((await gebremst('berta', 'drinnen', falsch)).warten_ms).toBeGreaterThan(0);
+	});
 	test('nach fünf Fehlversuchen ist Pause, auch mit dem richtigen Passwort, für andere nicht', async () => {
 		for (let i = 0; i < 4; i++) expect((await senden({ passwort: 'falsch' })).status).toBe(400);
 		expect(await senden({ passwort: 'falsch', name: ' ANNA' })).toMatchObject({ status: 429, fehler: 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.' });
@@ -136,7 +150,18 @@ describe('Bremse', () => {
 		const falsch = async () => ({ urteil: 'falsch' as const, wert: null });
 		for (let i = 0; i < 4; i++) await gebremst('anna', 'a', falsch);
 		for (let i = 0; i < 2400; i++) await gebremst(`n${i}`, `a${i}`, falsch);
-		expect((await gebremst('anna', 'b', falsch)).warten_ms).toBeGreaterThan(0);
+		expect((await gebremst('anna', 'a', falsch)).warten_ms).toBeGreaterThan(0);
+	});
+
+	test('wer nur den Namen kennt, sperrt niemanden zu Hause aus, und wer von überall her rät, hört nach fünfzig auf', async () => {
+		const [falsch, gut] = [async () => ({ urteil: 'falsch' as const, wert: null }), async () => ({ urteil: 'gut' as const, wert: 'drin' })];
+		for (let i = 0; i < 7; i++) await gebremst('anna', '203.0.113.9', falsch);
+		expect((await gebremst('anna', '203.0.113.9', gut)).wert).toBeUndefined();
+		expect((await gebremst('anna', '192.0.2.50', gut)).wert).toBe('drin');
+		let geprueft = 0;
+		for (let i = 0; i < 60; i++) await gebremst('anna', `198.51.100.${i}`, async () => (geprueft++, falsch()));
+		expect(geprueft).toBe(50);
+		expect((await gebremst('anna', '192.0.2.50', gut)).wert).toBeUndefined();
 	});
 
 	test('auch Codes lassen sich nicht durchprobieren, aber ein fehlender Code ist kein Fehlversuch', async () => {
@@ -262,6 +287,75 @@ describe('Wechsel der Anmeldung', () => {
 		expect(await alle()).toMatchObject([{ id: vorher.id, oidcSub: 'paperless:3', benutzername: 'anna', umfang: 'alles' }]);
 		await ueber_oidc('sub-anna-neu', 'ANNA');
 		expect(await alle()).toMatchObject([{ id: vorher.id, oidcSub: 'sub-anna-neu' }]);
+	});
+
+	test('wer sich beim Anbieter umbenennt, bekommt damit nicht die Post von jemand anderem', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await ueber_oidc('sub-anna', 'anna');
+		await ueber_oidc('sub-bo', 'bo');
+		// Auch nicht auf Umwegen oder während Paperless nicht antwortet.
+		for (const name of ['ANNA', 'admin', 'niemand']) expect((await ueber_oidc('sub-bo', name)).benutzername, name).toBe('bo');
+		w.gestoert = true;
+		expect((await ueber_oidc('sub-bo', 'anna')).benutzername).toBe('bo');
+		w.gestoert = false;
+		// In anderer Schreibweise käme jemand Neues genauso an ihre Belege.
+		await expect(ueber_oidc('sub-neu', 'Anna')).rejects.toMatchObject({ grund: 'verboten' });
+		expect((await alle()).map((b) => b.benutzername)).toEqual(['anna', 'bo']);
+	});
+
+	test('heißt das Konto in Paperless inzwischen auch anders, gilt der neue Name', async () => {
+		await ueber_oidc('sub-bo', 'bo');
+		w.konten.find((k) => k.username === 'bo')!.username = 'bodo';
+		expect((await ueber_oidc('sub-bo', 'bodo')).benutzername).toBe('bodo');
+		expect(await alle()).toHaveLength(1);
+	});
+
+	test('den Namen eines Superusers nimmt niemand nachträglich an, auch ohne eigenes Konto in Paperless', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		w.konten.push({ id: 9, username: 'admin', passwort: 'probewelt', is_superuser: true });
+		await ueber_oidc('sub-anna', 'anna');
+		await ueber_oidc('sub-gast', 'gast');
+		expect((await ueber_oidc('sub-gast', 'admin')).benutzername).toBe('gast');
+		// Wer Kvit allein benutzt und sich beim Anbieter verschrieben hatte, darf den Namen berichtigen.
+		await db.delete(benutzer);
+		await ueber_oidc('sub-ich', 'admn');
+		expect((await ueber_oidc('sub-ich', 'admin')).benutzername).toBe('admin');
+	});
+
+	test('den Namen von Kvits eigenem Konto bekommt beim ersten Mal nur, wer Kvit einrichtet', async () => {
+		expect((await ueber_oidc('sub-anna', 'kvit')).benutzername).toBe('kvit');
+		await db.delete(benutzer);
+		await ueber_oidc('sub-anna', 'anna');
+		await expect(ueber_oidc('sub-gast', 'KVIT')).rejects.toMatchObject({ grund: 'verboten' });
+		expect((await alle()).map((b) => b.benutzername)).toEqual(['anna']);
+	});
+
+	test('wer unter diesem Namen schon da war, kommt auch nach einem Wechsel des Anbieters wieder herein', async () => {
+		await ueber_oidc('alt-ich', 'kvit');
+		expect((await ueber_oidc('neu-ich', 'kvit')).benutzername).toBe('kvit');
+		// Oder von der Anmeldung über Paperless, und jemand anders war schneller.
+		await db.delete(benutzer);
+		await ueber_oidc('paperless:1', 'kvit');
+		await ueber_oidc('sub-bo', 'bo');
+		expect((await ueber_oidc('sub-ich', 'kvit')).benutzername).toBe('kvit');
+	});
+
+	test('ist das Konto in Paperless abgeschaltet, ist auch draußen, wer über den Anbieter hereinkam', async () => {
+		konfig_setzen({ paperless: false, oidc: { issuer: 'https://sso.test', client_id: 'kvit', name: 'SSO', gruppen: [] } });
+		const [anna, bo] = await Promise.all([ueber_oidc('sub-anna', 'Anna'), ueber_oidc('sub-bo', 'bo')]);
+		const s = [(await sitzung_anlegen(anna.id)).id, (await sitzung_anlegen(bo.id)).id];
+		await db.insert(pushAnmeldung).values({ benutzerId: anna.id, endpunkt: 'anna', p256dh: 'x', auth: 'x' });
+		w.konten[0].is_active = false;
+		await konten_nachziehen();
+		expect((await Promise.all(s.map(sitzung_pruefen))).map((x) => x?.benutzer.benutzername ?? null)).toEqual([null, 'bo']);
+		expect(await db.select().from(pushAnmeldung)).toEqual([]);
+		// Und kommt nicht wieder herein, solange es so ist. Antwortet Paperless nicht, geht es trotzdem.
+		await expect(ueber_oidc('sub-anna', 'Anna')).rejects.toMatchObject({ grund: 'verboten' });
+		w.gestoert = true;
+		expect((await ueber_oidc('sub-anna', 'Anna')).id).toBe(anna.id);
+		w.gestoert = false;
+		w.konten[0].is_active = true;
+		expect((await ueber_oidc('sub-anna', 'Anna')).id).toBe(anna.id);
 	});
 
 	test('Sitzungen und Geräte vom bisherigen Weg enden beim Start, die vom neuen bleiben', async () => {

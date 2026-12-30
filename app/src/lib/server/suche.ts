@@ -127,12 +127,15 @@ const LAENGE = 120;
 function mit_stellen(text: string): { glatt: string; wo: number[] } {
 	let glatt = '';
 	const wo: number[] = [];
+	/** Endet `glatt` auf ein Leerzeichen? Danach zu fragen, setzte den ganzen Text jedes Mal neu zusammen, und ein dicker Vertrag dauerte Sekunden. */
+	let leer = true;
 	let i = 0;
 	for (const z of text) {
 		const g = /\s/.test(z) ? ' ' : gefaltet(z);
 		// Umbrüche und Lücken der Texterkennung zählen als ein Leerzeichen.
-		if (g !== ' ' || (glatt && !glatt.endsWith(' '))) {
+		if (g !== ' ' || !leer) {
 			glatt += g;
+			if (g) leer = g.endsWith(' ');
 			for (let k = 0; k < g.length; k++) wo.push(i);
 		}
 		i += z.length;

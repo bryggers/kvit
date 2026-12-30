@@ -43,6 +43,10 @@ Profil“. Der runde Pfeil neben „API-Authentifizierungstoken“ erzeugt den T
 Einstellungen › Verbindungen › Paperless bei „Im Browser“ die Adresse ein, unter der du Paperless selbst öffnest. Sonst
 führt der Knopf „Paperless“ an einem Beleg ins Leere.
 
+Hat dein Paperless eine `PAPERLESS_URL`, etwa weil ein Proxy davor steht, nimmt es Anfragen nur noch unter deren Namen an, und
+Kvit sagt das beim Einrichten. Dann gehört in die Datei `docker-compose.env` von Paperless die Zeile
+`PAPERLESS_ALLOWED_HOSTS=localhost,host.docker.internal`, und dort führst du `docker compose up -d` aus.
+
 Kvit speichert den Zugang und die Wahl „Nur lesen“ in der Datenbank. Schütze deshalb auch die Sicherungen.
 
 „Nur lesen“ ist anfangs eingeschaltet. Kvit lässt das Archiv unverändert. Du kannst weiterhin
@@ -65,8 +69,8 @@ Mit `PAPERLESS_NUR_LESEN=an` ändert Kvit dort nichts, zum Ausprobieren.
 
 Hat das Konto weniger Rechte, sagt Kvit beim Einrichten, wenn etwas Nötiges fehlt. Ohne `add_document`, `delete_document`, `add_tag` und
 `add_correspondent` läuft es, nur lässt sich dann nichts hinzufügen, wegwerfen oder neu anlegen. Ohne `add_customfield` müssen die Felder
-„Betrag“, „Fällig am“ und „Erledigt am“ schon da sein, sonst stehen diese Angaben nur in Kvit. Ist es kein Superuser, bleibt in Kvit
-stehen, was einer Person gehört und in Paperless gelöscht wurde: Beides sieht für Kvit dann gleich aus.
+„Betrag“, „Fällig am“ und „Erledigt am“ schon da sein, sonst stehen diese Angaben nur in Kvit. Ist es kein Superuser, kommt
+nicht an, was einer Person gehört, und dazu zählt alles, was jemand selbst hochlädt. In den Einstellungen steht dann ein Hinweis.
 
 Passwort der Datenbank und VAPID-Schlüssel entstehen beim ersten Start im Volume `kvit_geheim`. Geht dabei der Rechner aus und
 Kvit kommt danach nicht hoch, führst du `docker compose up -d` noch einmal aus. Hilft das nicht, startest du den Rechner
@@ -98,7 +102,7 @@ docker compose restart kvit
 
 Ohne `where` wäre auch die Verbindung zu Styr weg, sie steht in derselben Tabelle.
 
-Im Tailscale-Beispiel heißt der Dienst `kvit-db`.
+Im alten Aufbau mit `kvit-ts` heißt der Dienst `kvit-db`.
 
 ## HTTPS
 
@@ -106,10 +110,22 @@ Browser erlauben Mitteilungen und Apps auf dem Home-Bildschirm nur über HTTPS. 
 spricht HTTP und gehört deshalb hinter einen Proxy, etwa Caddy oder Traefik. `ORIGIN` ist dann die
 Adresse mit `https://`. Damit die Bremse beim Anmelden das richtige Gerät zählt, dazu
 `ADDRESS_HEADER=X-Forwarded-For`. Läuft der Proxy auf demselben Rechner, auch `KVIT_PORT=127.0.0.1:3400`: Sonst käme man
-im Heimnetz an ihm vorbei und könnte sich jede Adresse ausdenken. Läuft er in einem Container, hängst du ihn und Kvit in
-ein gemeinsames Docker-Netz und leitest an `http://kvit:3000` weiter. Die Zeile mit `KVIT_PORT` bleibt auch dann stehen,
-sonst ist der Port im ganzen Heimnetz offen. Mit Tailscale geht es ohne Proxy:
+im Heimnetz an ihm vorbei und könnte sich jede Adresse ausdenken. Mit Tailscale geht es ohne Proxy:
 [docker/beispiele/tailscale](../docker/beispiele/tailscale/LIESMICH.md).
+
+**Proxy in einem Container:** Er leitet an `http://kvit:3000` weiter und braucht dafür Kvits Docker-Netz. Das kommt in
+seine Compose-Datei, bei Caddy so:
+
+```yaml
+services:
+  caddy:
+    networks: [default, kvit_default]
+networks:
+  kvit_default:
+    external: true
+```
+
+Die Zeile mit `KVIT_PORT` bleibt auch dann stehen, sonst ist der Port im ganzen Heimnetz offen.
 
 **Nur im Heimnetz:** Zeigt der Name auf eine Adresse wie `192.168.1.20`, bekommt der Proxy das Zertifikat nur über die
 [DNS-Challenge](https://caddyserver.com/docs/automatic-https#dns-challenge), denn von außen ist der Rechner nicht zu
@@ -135,21 +151,72 @@ statt `websecure`.
 nicht, es fragt jedes Mal dort nach und merkt sich nur, wer es war.
 
 - Hinein kommt, wer in Paperless Dokumente ansehen darf. Ein zweiter Faktor gilt auch hier.
-- Nach fünf falschen Versuchen ist 15 Minuten Pause, danach jeweils doppelt so lange.
+- Nach fünf falschen Versuchen von einem Gerät ist dort 15 Minuten Pause, danach jeweils doppelt so lange.
 - Wer in Paperless gesperrt oder gelöscht wird, ist nach wenigen Minuten auch hier abgemeldet und
   bekommt keine Mitteilungen mehr.
+- Ein neues Passwort in Paperless meldet hier niemanden ab. Kannte es jemand, oder ist ein Telefon
+  weg, schalte das Konto in Paperless ab („Aktiv“) und nach zehn Minuten wieder an. Danach ist es
+  in Kvit überall abgemeldet, und die Mitteilungen sind aus. Schalte sie wieder ein, und wähle in
+  den Einstellungen bei „Was du mitbekommst“ wieder „Jedes neue Dokument“, wenn du das hattest.
 
-**Mit OpenID Connect**, etwa Authentik, Keycloak oder Pocket ID: beim Anbieter einen Client anlegen,
-Redirect-URI `<ORIGIN>/anmelden/rueckruf`, und `OIDC_ISSUER` und `OIDC_CLIENT_ID` setzen. Dann gilt
-nur noch dieser Weg.
+**Mit OpenID Connect**, etwa Authentik, Authelia, Keycloak oder Pocket ID: beim Anbieter einen Client
+anlegen, Redirect-URI `<ORIGIN>/anmelden/rueckruf`, und `OIDC_ISSUER`, `OIDC_CLIENT_ID` und
+`OIDC_CLIENT_SECRET` setzen. Erlaube dem Client die Scopes `openid`, `profile`, `email` und
+`offline_access`, für `OIDC_GRUPPEN` auch `groups`. Dann gilt nur noch dieser Weg.
 
-- Hinein kommt, wen der Anbieter durchlässt. `OIDC_GRUPPEN` lässt nur bestimmte Gruppen herein.
+- Hinein kommt, wen der Anbieter durchlässt, und jeder davon sieht alle Belege, die in Paperless
+  niemandem gehören. Nimm deshalb einen eigenen Anbieter, nie einen, bei dem sich jeder anmelden
+  kann, etwa Google.
+- `OIDC_GRUPPEN` lässt nur bestimmte Gruppen herein. Fällt jemand dort heraus, ist er am nächsten Tag
+  auch hier abgemeldet. Dafür muss der Client `offline_access` dürfen, sonst erfährt Kvit nichts davon.
 - Die Benutzernamen müssen dieselben sein wie in Paperless, sonst fehlt, was dort jemandem gehört.
-- Wer beim Anbieter gesperrt wird, bleibt in Kvit angemeldet, bis die Sitzung nach 90 Tagen ohne
-  Benutzung endet.
+- Am Benutzernamen hängt auch, wessen Belege jemand sieht. Beim Anbieter darf ihn deshalb niemand
+  selbst ändern können. In Pocket ID geht das ab Werk, abschalten lässt es sich dort in den
+  Einstellungen oder mit `ALLOW_OWN_ACCOUNT_EDIT=false`. Kvit bleibt beim Namen von der ersten
+  Anmeldung, solange es das Konto in Paperless gibt.
+- Zieht jemand aus, schalte sein Konto in Paperless ab („Aktiv“). Nach wenigen Minuten ist er auch hier
+  abgemeldet und bekommt keine Mitteilungen mehr. Sperrst du ihn nur beim Anbieter, bleibt er in Kvit
+  angemeldet, bis die Sitzung nach 90 Tagen ohne Benutzung endet. Umgekehrt heißt das: Wer Kvit
+  benutzt, braucht ein aktives Konto in Paperless, falls er dort eins hat.
+- **Abmelden** gilt nur für Kvit. Beim Anbieter bleibst du angemeldet, und wer Kvit auf diesem Gerät
+  wieder öffnet, ist je nach Anbieter ohne Passwort als du drin.
+
+Hat die Person in Paperless kein Konto, sperrst du sie beim Anbieter und meldest sie hier von Hand ab,
+`bo` vorher anpassen:
+
+```sh
+docker compose exec -T db psql -U kvit -d kvit -c "
+with p as (select id from benutzer where lower(benutzername) = lower('bo')),
+s as (delete from sitzung where benutzer_id in (select id from p))
+delete from push_anmeldung where benutzer_id in (select id from p)" &&
+docker compose restart kvit
+```
+
+Heißt jemand beim Anbieter jetzt wie ein Superuser in Paperless, bleibt Kvit beim alten Namen. Stimmt
+der neue, trägst du ihn selbst ein, beide Namen vorher anpassen:
+
+```sh
+docker compose exec -T db psql -U kvit -d kvit -c "
+update benutzer set benutzername = 'anna' where lower(benutzername) = lower('anna.muster')"
+```
 
 Beim Wechsel von einem Weg zum anderen bleiben die Haken erhalten, solange der Benutzername gleich
 ist. Alle melden sich neu an und schalten die Mitteilungen auf ihren Geräten wieder ein.
+
+**Eigene Zertifizierungsstelle:** Kommen die Zertifikate im Haus aus einer eigenen Stelle, etwa von Caddy mit `tls internal`,
+kennt Kvit sie nicht und erreicht nichts, was dahinter liegt: Paperless, Styr und den Anbieter
+für die Anmeldung. Lege ihr Stammzertifikat als `ca.crt` neben die Compose-Datei (bei Caddy
+liegt es unter `/data/caddy/pki/authorities/local/root.crt`) und führe dort aus:
+
+```sh
+chmod 644 ca.crt
+docker compose cp ca.crt kvit:/geheim/ca.crt
+printf '\nNODE_EXTRA_CA_CERTS=/geheim/ca.crt\n' >> .env
+docker compose up -d
+```
+
+Die Sicherung spielt `ca.crt` nicht zurück. Nach einem Umzug auf einen neuen Rechner führst du
+dort die Zeile mit `docker compose cp` und danach `docker compose restart kvit` noch einmal aus.
 
 **Wer was sieht:** alles, was in Paperless niemandem gehört, dazu das Eigene. Dass jemand ein
 einzelnes Dokument dort für andere freigegeben hat, beachtet Kvit nicht. Was jemand in Paperless
@@ -172,6 +239,8 @@ Ein Dokument ohne Typ geht hinaus.
 **Zusatzfelder:** Kvit führt in Paperless Betrag, Fällig am und Erledigt am und legt sie an, wenn sie
 fehlen. Wer solche Felder schon hat, nennt sie mit `FELD_BETRAG`, `FELD_FAELLIG` und `FELD_ERLEDIGT`;
 `aus` lässt eins weg. Der Betrag muss den Datentyp Geldbetrag haben, die anderen Datum.
+Was in Paperless unter „Erledigt am“ ein Datum trägt, gilt auch in Kvit als erledigt, solange
+es dort niemand wieder geöffnet hat.
 
 Alle Variablen stehen in [app/.env.example](../app/.env.example), mit Erklärung in
 [app/src/env.ts](../app/src/env.ts).
@@ -191,7 +260,8 @@ Artikel auf Kassenbons erkennt Kvit nur mit KI.
 
 **Mit KI** bleibt der bisherige Weg über den Dokumenttext erhalten. Wer schon
 `ANTHROPIC_API_KEY` eingetragen hat, braucht nichts zu ändern. Sonst wählt man in
-`.env` mit `KI_ANBIETER`, wer Dokumente und Bons lesen darf.
+`.env` mit `KI_ANBIETER`, wer Dokumente und Bons lesen darf. Was Kvit schon ohne sie gelesen
+hat, bleibt, wie es ist. Am Beleg hilft dann „Noch einmal lesen“.
 
 | `KI_ANBIETER` | Weitere Angaben | Vorgabe für `KI_MODELL` |
 |---|---|---|
@@ -205,8 +275,14 @@ Für Ollama im selben Docker-Netz etwa so, wenn der Dienst `ollama` heißt und d
 ```dotenv
 KI_ANBIETER=kompatibel
 KI_ADRESSE=http://ollama:11434/v1
-KI_MODELL=qwen3-vl:8b
+KI_MODELL=qwen3-vl:8b-instruct
 ```
+
+Nimm ein Modell, das nicht erst laut nachdenkt, bei Ollama eins mit `instruct` im Namen. Kvit bittet zwar jeden Server, das zu lassen,
+aber nicht jeder hört darauf, und ohne Grafikkarte dauert ein Beleg dann Minuten.
+
+Ollama hat ohne große Grafikkarte nur Platz für 4.096 Token, das sind zwei bis drei Seiten. Ist ein Beleg länger, lässt es den Anfang
+still weg und liest nur das Ende. Setze deshalb beim Dienst von Ollama die Umgebungsvariable `OLLAMA_CONTEXT_LENGTH=16384`.
 
 Danach `docker compose up -d`. In den Einstellungen unter „Verbindungen“ steht, wer Belege liest. Der gewählte Anbieter erhält Text, Titel, Art,
 Datum und Absender der zugelassenen Dokumente. Für Kassenbons muss das Modell Bilder lesen können.
@@ -230,8 +306,9 @@ den Kvit so bekommt, öffnet in Styr nur die Kassenbons.
 
 Fehlt „Gefunden“, prüfe Namen, Ports und Erreichbarkeit aus beiden Containern. Auf einem Rechner hilft ein gemeinsames Docker-Netz,
 [ohne](https://github.com/bryggers/.github/blob/main/ZUSAMMEN.md#eine-app-läuft-schon) oder
-[mit Tailscale-Sidecar](../docker/beispiele/tailscale/LIESMICH.md#mit-styr-verbinden). Dazu gehört in beiden Apps `EIGENE_ADRESSE` in der `.env`,
-hier `http://kvit:3000` und in Styr `http://styr:3000`, mit Sidecar `http://kvit-ts:3000` und `http://styr-ts:3000`: Kvit sucht dann auch dort. Sonst geht es von Hand:
+[im alten Aufbau mit `kvit-ts`](../docker/beispiele/tailscale/ALTE-FASSUNG.md#mit-styr-verbinden). Dazu gehört in beiden Apps `EIGENE_ADRESSE` in der
+`.env`, hier `http://kvit:3000` und in Styr `http://styr:3000`, im alten Aufbau `http://kvit-ts:3000` und `http://styr-ts:3000`: Kvit sucht dann auch
+dort. Sonst geht es von Hand:
 
 1. In Styr unter Einstellungen › Siri und Kurzbefehle einen Schlüssel anlegen, Name „Kvit“, Bereich „Haushalt (API v1)“.
 2. In Kvit unter Einstellungen › Verbindungen › Styr Adresse und Schlüssel eintragen. Steht Styr schon unter „Gefunden“, führt „Andere
@@ -271,8 +348,8 @@ anderer Dienste auf dem Rechner. Mit einer festen Nummer in der `.env` löschst 
 In ihr steckt die nächtliche Sicherung, und das Aktualisieren ändert sie nicht. Eigene Änderungen daran
 kommen vorher in die `.env` oder in eine `docker-compose.override.yml`.
 
-**Nur für die Standarddatei.** Hast du das [Beispiel mit
-Tailscale](../docker/beispiele/tailscale/LIESMICH.md) genommen, bleibst du bei dessen Datei und
+**Nur für die Standarddatei.** Läuft Kvit im [alten Aufbau mit
+`kvit-ts`](../docker/beispiele/tailscale/ALTE-FASSUNG.md), bleibst du bei dessen Datei und
 aktualisierst, wie es dort steht. Sonst im Ordner mit der `docker-compose.yml`:
 
 ```sh
@@ -417,8 +494,8 @@ gunzip -c kvit-db-….sql.gz | docker compose exec -T db psql -q -U kvit -d kvit
 docker compose up -d
 ```
 
-Im Tailscale-Beispiel heißen Dienste und Ordner anders, dort steht es
-[eigens](../docker/beispiele/tailscale/LIESMICH.md#sicherung).
+Im alten Aufbau mit `kvit-ts` heißen Dienste und Ordner anders, dort steht es
+[eigens](../docker/beispiele/tailscale/ALTE-FASSUNG.md#sicherung).
 
 ## Überwachen
 

@@ -11,6 +11,7 @@ import { dokument, gesehen } from '#lib/server/db/schema';
 import * as dok from '#lib/server/dokumente';
 import { BEDENKZEIT_MS, erinnern, erledigte_melden, neue_melden, STAPEL_RUHE_MS } from '#lib/server/melden';
 import { pruefen } from '#lib/server/lesen/pruefen';
+import { lesemodus_setzen } from '#lib/server/lesemodus';
 import { stammdaten } from '#lib/server/paperless';
 import { tag_mit_monat } from '#lib/dokument';
 import { tag_schluessel } from '#lib/zeit';
@@ -31,6 +32,7 @@ beforeEach(async () => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
+	lesemodus_setzen(false);
 });
 afterAll(welt_aus);
 
@@ -212,6 +214,20 @@ describe('Das Original ist nach dem neuen Lesen eine andere Aufgabe', () => {
 });
 
 describe('Zweimal gemahnt, nachdem bezahlt ist', () => {
+	test('eine Mahnung, die beim ersten Lesen etwas zum Antworten schien, gehört danach trotzdem zur Rechnung', async () => {
+		const r = rechnung({ title: 'Rechnung RE-6050' }, { zweck: 'RE-6050' });
+		r.content = r.content.replace(/RE-\d+/g, 'RE-6050');
+		const m = mahnung('RE-6050');
+		const richtig = m.fund!;
+		m.fund = { ...LEER, kurz: 'Zahlungserinnerung', antwort: 'Zahlen Sie bereits?', faellig: tag(5) };
+		m.content += ` Antwort bis ${tag(5).split('-').reverse().join('.')}`;
+		await alles();
+		expect((await von(m.id)).aufgabe).toBe('antworten');
+		m.fund = richtig;
+		await dok.neu_lesen(m.id);
+		expect(await von(m.id)).toMatchObject({ aufgabe: null, doppeltVon: r.id });
+	});
+
 	test('die zweite Fassung derselben Mahnung ist keine zweite Aufgabe', async () => {
 		const erste = rechnung({ created: tag(-25) }, {}, 'RE-6100');
 		await alles();
@@ -222,6 +238,95 @@ describe('Zweimal gemahnt, nachdem bezahlt ist', () => {
 		mahnung('RE-6100');
 		await alles();
 		expect(await offen()).toEqual([mail.id]);
+	});
+});
+
+describe('In Paperless bewegt', () => {
+	test('aus dem Papierkorb zurück: Was abgehakt war, ist nicht wieder zu überweisen', async () => {
+		const d = rechnung();
+		await alles();
+		await dok.erledigen(d.id, 'getan', anna);
+		await dok.felder_nachholen();
+		expect(felder(d)).toHaveProperty('Erledigt am');
+		loeschen(d);
+		await alles();
+		expect(await von(d.id)).toBeUndefined();
+		const vorher = postfach.length;
+		w.dokumente.push(d);
+		await alles();
+		expect(await von(d.id)).toMatchObject({ aufgabe: 'ueberweisen', erledigtAls: 'getan', erledigtAm: expect.any(Date) });
+		expect(await offen()).toEqual([]);
+		expect(postfach.slice(vorher).filter((p) => /überweisen/i.test(p.text))).toEqual([]);
+	});
+
+	test('zwei haben dieselbe Rechnung, jeder nur für sich: Sehen eine davon alle, steht sie bei jedem einmal', async () => {
+		const bo = await person('bo');
+		const annas = rechnung({ owner: 3 }, {}, 'RE-6200');
+		const bos = rechnung({ owner: 4 }, {}, 'RE-6200');
+		await alles();
+		expect([await offen(anna), await offen(bo)]).toEqual([[annas.id], [bos.id]]);
+		bos.owner = null;
+		await alles();
+		expect([await offen(anna), await offen(bo)]).toEqual([[bos.id], [bos.id]]);
+		// Nimmt er sie wieder an sich, hat sie ihre zurück.
+		bos.owner = 4;
+		await alles();
+		expect([await offen(anna), await offen(bo)]).toEqual([[annas.id], [bos.id]]);
+	});
+
+	test('eine abgehakte Rechnung sehen jetzt alle: Bos Mahnung dazu bleibt offen', async () => {
+		const bo = await person('bo');
+		const annas = rechnung({ owner: 3, created: tag(-25) }, {}, 'RE-6300');
+		await alles();
+		await dok.erledigen(annas.id, 'getan', anna);
+		const bos = mahnung('RE-6300', { owner: 4 });
+		await alles();
+		annas.owner = null;
+		await alles();
+		expect(await offen(bo)).toEqual([bos.id]);
+	});
+
+	test('Anna muss ihre nicht überweisen, weil Bo zahlt: Gibt sie sie für alle frei, bleibt seine offen', async () => {
+		const bo = await person('bo');
+		const annas = rechnung({ owner: 3 }, {}, 'RE-6400');
+		const bos = rechnung({ owner: 4 }, {}, 'RE-6400');
+		await alles();
+		await dok.erledigen(annas.id, 'unnoetig', anna);
+		annas.owner = null;
+		await alles();
+		expect(await offen(bo)).toEqual([bos.id]);
+	});
+
+	test('Bo hat Mail und Brief, Anna dieselbe Rechnung für alle: Fällt seine Mail weg, bleibt der Brief eine Kopie', async () => {
+		const bo = await person('bo');
+		const annas = rechnung({ owner: 3 }, {}, 'RE-6500');
+		const mail = rechnung({ owner: 4 }, {}, 'RE-6500');
+		await alles();
+		const brief = rechnung({ owner: 4 }, {}, 'RE-6500');
+		await alles();
+		annas.owner = null;
+		await alles();
+		loeschen(mail);
+		await alles();
+		expect(await offen(bo)).toEqual([annas.id]);
+		loeschen(annas);
+		await alles();
+		expect(await offen(bo)).toEqual([brief.id]);
+	});
+
+	test('von Hand unter „Offen“ gestellt, danach erst gelesen: Das alte „Erledigt am“ aus Paperless hakt es nicht wieder ab', async () => {
+		lesemodus_setzen(true);
+		w.felder.push({ id: 77, name: 'Erledigt am', data_type: 'date' });
+		await stammdaten(true);
+		const d = rechnung({ custom_fields: [{ field: 77, value: '2026-11-02' }] });
+		w.stoerung = (weg) => (weg.includes('/v1/messages') ? 400 : undefined);
+		await alles();
+		expect(await von(d.id)).toMatchObject({ stand: 'ungelesen' });
+		await dok.wieder_oeffnen(d.id, anna, null);
+		w.stoerung = undefined;
+		await alles(nach(2 * STUNDE));
+		expect(await von(d.id)).toMatchObject({ stand: 'gelesen', erledigtAm: null });
+		expect(await offen()).toEqual([d.id]);
 	});
 });
 
@@ -328,6 +433,7 @@ describe('Zusatzfelder in Paperless', () => {
 		await alles();
 		expect(felder(d)).toHaveProperty('Fällig am');
 		d.fund = { ...d.fund!, zahlweise: 'abbuchung' };
+		d.content += ' Das ziehen wir von Ihrem Konto ein.';
 		await dok.neu_lesen(d.id);
 		expect((await von(d.id)).faellig).toBeNull();
 		expect(felder(d)).not.toHaveProperty('Fällig am');

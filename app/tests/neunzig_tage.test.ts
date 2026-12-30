@@ -213,7 +213,8 @@ test('meldet sich die erste Person erst nach Monaten an, steht alles neunzig Tag
 });
 
 test('passt der Anmeldename erst jetzt zum Konto in Paperless, ist dessen Post neu', async () => {
-	w.konten.push({ id: 5, username: 'Bernd' });
+	// Beim Anbieter hieß er bisher anders als in Paperless.
+	w.konten = [...w.konten.filter((k) => k.username !== 'bo'), { id: 5, username: 'Bernd' }];
 	const [seins, von_allen] = [await ablegen({ owner: 5 }), await ablegen()];
 	await seit_tagen(seins, 100);
 	await seit_tagen(von_allen, 100);
