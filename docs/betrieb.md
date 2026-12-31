@@ -37,7 +37,7 @@ einen neuen.
 
 **Das Konto für Kvit.** Lege in Paperless unter „Benutzer & Gruppen“ ein eigenes Konto „kvit“ an und schalte „Superuser“
 ein, sonst sieht Kvit nicht, was einer Person gehört. Melde dich damit an und öffne oben rechts unter dem Namen „Mein
-Profil“. Der runde Pfeil neben „API-Authentifizierungstoken“ erzeugt den Token, vorher ist das Feld leer.
+Profil“. Ist das Feld „API-Authentifizierungstoken“ leer, klicke auf den runden Pfeil daneben und bestätige mit „Ja“. Kopiere den Token. Wenn du einen vorhandenen Token ersetzt, verliert der bisherige seine Gültigkeit.
 
 **Die Adresse** muss vom Kvit-Container aus erreichbar sein. Nimm zum Beispiel
 die Adresse, mit der du Paperless auf dem Handy öffnest. Ein mitkopiertes
@@ -157,7 +157,9 @@ statt `websecure`.
 **Ohne weitere Angaben** meldet man sich mit dem Konto aus Paperless an. Eigene Passwörter hat Kvit
 nicht, es fragt jedes Mal dort nach und merkt sich nur, wer es war.
 
-- Hinein kommt, wer in Paperless Dokumente ansehen darf. Ein zweiter Faktor gilt auch hier.
+- Dein persönliches Konto braucht unter **Benutzer & Gruppen › Berechtigungen** in der Spalte **Anzeigen** zwei Haken,
+  bei **Document** und **UISettings**. Damit kann Kvit die Dokumente und die Kontoeinstellungen lesen.
+  Die Rechte können auch aus einer Gruppe kommen. Ein zweiter Faktor gilt auch hier.
 - Nach fünf falschen Versuchen von einem Gerät ist dort 15 Minuten Pause, danach jeweils doppelt so lange.
 - Wer in Paperless gesperrt oder gelöscht wird, ist nach wenigen Minuten auch hier abgemeldet und
   bekommt keine Mitteilungen mehr.

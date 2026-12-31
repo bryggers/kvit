@@ -83,11 +83,17 @@ describe('Anmelden mit dem Konto aus Paperless', () => {
 		expect((await senden({ code: '123 456' })).ziel).toBe('/');
 	});
 
-	test('wer in Paperless keine Dokumente ansehen darf, kommt auch hier nicht hinein', async () => {
-		for (const rechte of [['view_uisettings'], ['view_document'], []]) {
+	test('fehlendes Leserecht für die Kontoeinstellungen wird vom Dokumentzugriff unterschieden', async () => {
+		for (const rechte of [['view_document'], []]) {
 			w.konten[0].user_permissions = rechte;
-			expect(await senden({}), rechte.join()).toMatchObject({ status: 400, fehler: 'Dieses Konto darf in Paperless keine Dokumente ansehen.' });
+			expect(await senden({}), rechte.join()).toMatchObject({ status: 400, fehler: expect.stringContaining('UISettings'), sitzung: undefined });
 		}
+		expect(await alle()).toEqual([]);
+	});
+
+	test('wer nur die Kontoeinstellungen lesen darf, braucht noch das Recht für Dokumente', async () => {
+		w.konten[0].user_permissions = ['view_uisettings'];
+		expect(await senden({})).toMatchObject({ status: 400, fehler: expect.stringContaining('Document'), sitzung: undefined });
 		expect(await alle()).toEqual([]);
 	});
 

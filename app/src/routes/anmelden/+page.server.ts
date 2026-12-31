@@ -18,7 +18,8 @@ const TEXT = {
 	falsch: 'Benutzername oder Passwort stimmt nicht.',
 	code: null,
 	code_falsch: 'Dieser Code stimmt nicht oder ist abgelaufen.',
-	rechte: 'Dieses Konto darf in Paperless keine Dokumente ansehen.',
+	einstellungen: 'Paperless gibt deine Kontoeinstellungen nicht frei. Prüfe unter „Benutzer & Gruppen“, ob dein Konto bei „UISettings“ und „Document“ jeweils „Anzeigen“ darf.',
+	rechte: 'Dein Konto darf in Paperless keine Dokumente ansehen. Prüfe unter „Benutzer & Gruppen“ bei „Document“ das Recht „Anzeigen“.',
 	zu_oft: 'Paperless lässt gerade keine weiteren Versuche zu. Bitte in einer Minute noch einmal.'
 };
 

@@ -32,7 +32,7 @@ const name_von = (k: { username: string; first_name?: string; last_name?: string
 
 /** - `code`: Das Passwort stimmt, es fehlt der zweite Faktor.
  *  - `rechte`: Das Konto stimmt, darf in Paperless aber keine Dokumente ansehen. */
-export type Ergebnis = { konto: Konto } | { fehlt: 'falsch' | 'code' | 'code_falsch' | 'rechte' | 'zu_oft' };
+export type Ergebnis = { konto: Konto } | { fehlt: 'falsch' | 'code' | 'code_falsch' | 'einstellungen' | 'rechte' | 'zu_oft' };
 
 async function fragen(pfad: string, kopf: Record<string, string>, koerper?: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
 	const { url } = await paperless_zugang();
@@ -56,7 +56,7 @@ type Einstellungen = { user?: { id: number; username: string; first_name?: strin
 
 function konto_aus({ status, json }: { status: number; json: Record<string, unknown> }): Ergebnis {
 	const { user, permissions } = json as Einstellungen;
-	if (status === 403) return { fehlt: 'rechte' };
+	if (status === 403) return { fehlt: 'einstellungen' };
 	// Etwa die Anmeldeseite eines Proxys davor. Das sagt nichts über Name und Passwort.
 	if (status !== 200 || !user) throw new PaperlessFehler(`Paperless gibt über das Konto keine Auskunft (${status}).`, status);
 	if (!permissions?.includes('view_document')) return { fehlt: 'rechte' };
