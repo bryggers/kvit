@@ -13,8 +13,8 @@ import { besitzer_im_register } from './register';
 
 /** Was Kvit nicht selbst führt, steht im Register, auch wenn Paperless gerade nicht antwortet. Nur was eben erst dazukam, weiß bisher allein Paperless. */
 async function besitzer_von(id: number): Promise<string | null | undefined> {
-	const [d] = await db.select({ besitzer: dokument.besitzer }).from(dokument).where(eq(dokument.id, id));
-	if (d) return d.besitzer;
+	const [d] = await db.select({ besitzer: dokument.besitzer, fehlt: dokument.fehlt }).from(dokument).where(eq(dokument.id, id));
+	if (d) return d.fehlt ? undefined : d.besitzer;
 	const da = await besitzer_im_register(id);
 	if (da !== undefined) return da;
 	const [p] = await mehrere([id]);

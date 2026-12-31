@@ -47,7 +47,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		paperless_fehler: stand.fehler !== null,
 		/** Warum die KI zuletzt nichts gelesen hat. */
 		ki_stoerung: ki_stoerung.grund,
-		/** Es sieht dann nicht, was einer Person gehört. */
+		/** Im Schreibmodus können Freigaben für private Belege fehlen. */
 		kein_superuser: kein_superuser(),
 		/** Nur für den, der es ändern darf, und ohne den Token. */
 		zugang: z && { url: z.url, link: z.link },

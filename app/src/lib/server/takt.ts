@@ -3,9 +3,10 @@ import { bons_lesen } from './bons';
 import { aufnehmen, felder_nachholen, nachziehen, wartende_lesen } from './dokumente';
 import { superuser_merken } from './einrichten';
 import { freigeben } from './hinzufuegen';
+import { nur_lesen } from './lesemodus';
 import { erinnern, erledigte_melden, neue_melden } from './melden';
 import { metriken_schicken, paperless_stand } from './metriken';
-import { PaperlessFehler } from './paperless';
+import { PaperlessFehler, type PlKurz } from './paperless';
 import { konten_nachziehen } from './paperless_konto';
 import { nachtruhe_pruefen } from './push';
 import { geaenderte_nachziehen, register_nachziehen } from './register';
@@ -59,11 +60,16 @@ export async function lauf() {
 	const alles = --bis_alles < 0;
 	if (alles) bis_alles = NOCHMAL_NACH - 1;
 	const nummer = zugang_nummer();
+	let bestand: PlKurz[] | undefined;
+	const register_laden = async () => {
+		bestand = await register_nachziehen();
+	};
 	const alle_nachziehen = async () => {
-		await geaenderte_nachziehen((auch) => nachziehen(alles, auch));
+		if (nummer !== zugang_nummer() || (nur_lesen() && !bestand)) return;
+		await geaenderte_nachziehen((auch) => nachziehen(alles, auch, bestand));
 		if (alles) bis_alles = ALLES_JEDER - 1;
 	};
-	for (const schritt of [() => freigeben(), aufnehmen, () => register_nachziehen(), alle_nachziehen, wartende_lesen, () => bons_lesen(), neue_melden, felder_nachholen, () => konten_nachziehen(), () => superuser_merken()]) {
+	for (const schritt of [() => freigeben(), aufnehmen, register_laden, alle_nachziehen, wartende_lesen, () => bons_lesen(), neue_melden, felder_nachholen, () => konten_nachziehen(), () => superuser_merken()]) {
 		try {
 			await schritt();
 		} catch (f) {

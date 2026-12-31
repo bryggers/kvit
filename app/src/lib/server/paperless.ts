@@ -223,7 +223,7 @@ const noetig = (lesen: boolean) => ['view_document', 'view_correspondent', 'view
 /** `kein_paperless`: Dort antwortet etwas anderes. `gestoert`: gerade niemand. */
 export type Befund = { konto: { username: string; superuser: boolean } } | { fehler: string; kein_paperless?: true; gestoert?: true };
 
-const zu_wenig = (wer: string): Befund => ({ fehler: `${wer} darf in Paperless nicht alles, was Kvit braucht. Am einfachsten ist der Token eines Superusers.` });
+const zu_wenig = (wer: string, fehlt: string[]): Befund => ({ fehler: `${wer} darf in Paperless nicht alles, was Kvit braucht. Gib dem Konto unter „Benutzer & Gruppen“ diese Rechte: ${fehlt.join(', ')}.` });
 
 /** Was eine Antwort auf /api/ui_settings/ heißt, `daten` als Objekt oder, wenn es keins ist, als Text. `ziel`: wohin sie weiterleitet. */
 export function befund_deuten(status: number, daten: unknown, url: string, ziel: string | null = null, lesen = nur_lesen()): Befund {
@@ -231,7 +231,7 @@ export function befund_deuten(status: number, daten: unknown, url: string, ziel:
 	if (status === 406) return { fehler: ZU_ALT };
 	// Ohne `detail` weist nicht Paperless ab, sondern etwas davor.
 	if (status === 401 && d.detail) return { fehler: 'Paperless kennt diesen Token nicht.' };
-	if (status === 403 && d.detail) return zu_wenig('Dieses Konto');
+	if (status === 403 && d.detail) return zu_wenig('Dieses Konto', ['view_uisettings']);
 	// So lehnt Django einen Namen ab, den es nicht kennt. Mit PAPERLESS_URL gilt nur noch deren Name, und Kvit fragt meist unter einem anderen.
 	if (status === 400 && typeof daten === 'string' && daten.includes('Bad Request (400)')) {
 		return { fehler: `Paperless antwortet, aber nicht unter dem Namen „${new URL(url).hostname}“. Trag ihn dort unter PAPERLESS_ALLOWED_HOSTS ein.` };
@@ -243,7 +243,8 @@ export function befund_deuten(status: number, daten: unknown, url: string, ziel:
 	}
 	if (status !== 200 || !d.user?.username || !Array.isArray(d.permissions)) return { fehler: 'Unter dieser Adresse antwortet kein Paperless.', kein_paperless: true };
 	const { username, is_superuser: superuser = false } = d.user;
-	if (!superuser && !noetig(lesen).every((r) => d.permissions!.includes(r))) return zu_wenig(`„${username}“`);
+	const fehlt = noetig(lesen).filter((r) => !d.permissions!.includes(r));
+	if (!superuser && fehlt.length) return zu_wenig(`„${username}“`, fehlt);
 	return { konto: { username, superuser } };
 }
 

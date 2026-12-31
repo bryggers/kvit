@@ -8,7 +8,7 @@ import { METRIK_URL } from '$app/env/private';
 import { tag_schluessel } from '#lib/zeit';
 import { db } from './db';
 import { dokument } from './db/schema';
-import { ist_offen } from './dokumente';
+import { ist_offen, vorhanden } from './dokumente';
 import { verbrauch } from './lesen/ki';
 import { melden } from './live';
 import { geraete_zahl } from './push';
@@ -38,7 +38,8 @@ export async function metriken_text(jetzt = new Date()): Promise<string> {
 			wartet: sql<number>`count(*) filter (where ${dokument.stand} = 'wartet')::int`,
 			ungelesen: sql<number>`count(*) filter (where ${dokument.stand} = 'ungelesen' and ${dokument.eingang})::int`
 		})
-		.from(dokument);
+		.from(dokument)
+		.where(vorhanden);
 	const satz = (name: string, art: 'gauge' | 'counter', hilfe: string, werte: [string, number][]) =>
 		[`# HELP ${name} ${hilfe}`, `# TYPE ${name} ${art}`, ...werte.map(([l, w]) => `${name}${l} ${w}`)].join('\n');
 	return (

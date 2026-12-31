@@ -97,7 +97,7 @@ Wortteile genügen, auch mehrere: „versich“, „38,20“ oder „becker 2024
 
 | Nötig | Wofür |
 |---|---|
-| [Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) ab 3.1 | dort liegen die Dokumente. Kvit braucht ein Token mit vollem Zugriff, am einfachsten das eines Superusers |
+| [Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) ab 3.1 | dort liegen die Dokumente. Für „Nur lesen“ genügt [ein eigenes Konto mit Leserechten und Freigaben](docs/betrieb.md#einrichten) |
 | Docker | Datenbank und Schlüssel bringt Kvit selbst mit |
 | HTTPS, etwa über Caddy, Traefik oder [Tailscale](docker/beispiele/tailscale/LIESMICH.md) | ohne gibt es keine Mitteilungen, das verlangen die Browser |
 
@@ -134,7 +134,7 @@ docker compose exec kvit cat /tmp/kvit-einrichten
 2. Lass **Nur lesen** an und tippe auf **Verbindung prüfen**.
 3. Melde dich mit deinem persönlichen Paperless-Konto an. Öffne unter **Ablage** einen bekannten Beleg. Du siehst deine eigenen Dokumente und die ohne Besitzer. **Neu** kann anfangs leer sein.
 
-Was schon in Paperless liegt, meldet Kvit nicht nach. Nur was dort noch das Eingangs-Tag hat, liest es gleich nach dem Verbinden und stellt es still unter **Neu**. Trägt dort fast alles noch das Tag, [nimm es vorher weg](docs/betrieb.md#einrichten). Zum Ausprobieren gibt es `PAPERLESS_NUR_LESEN=an`, dann liest Kvit nur mit und ändert dort nichts.
+Was schon in Paperless liegt, meldet Kvit nicht nach. Nur was dort noch das Eingangs-Tag hat, liest es gleich nach dem Verbinden und stellt es still unter **Neu**. Trägt dort fast alles noch das Tag, [nimm es vorher weg](docs/betrieb.md#einrichten). Wenn du den Token in der Umgebung setzt, schaltest du „Nur lesen“ mit `PAPERLESS_NUR_LESEN=an` ein.
 
 Für Mitteilungen muss Kvit auf dem iPhone auf dem Home-Bildschirm liegen, das will Apple so. Ins offene Internet gehört es nicht.
 

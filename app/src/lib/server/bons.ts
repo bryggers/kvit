@@ -22,7 +22,7 @@ import { tag_schluessel, zeitpunkt } from '#lib/zeit';
 import { ist_beleg, ist_rechnung, vertraulich } from './arten';
 import { db } from './db';
 import { benutzer, bon, dokument, type Bon, type Dokument } from './db/schema';
-import { gesehen_setzen, ist_gesehen, vom_bon_ergaenzen, vorname, zahlung_unklar, type Person } from './dokumente';
+import { gesehen_setzen, ist_gesehen, vom_bon_ergaenzen, vorhanden, vorname, zahlung_unklar, type Person } from './dokumente';
 import { EingabeFehler } from './fehler';
 import { bon_lesen } from './lesen/bon';
 import { ki_bereit } from './lesen/ki';
@@ -50,7 +50,7 @@ const LESEN_HOECHSTENS_MS = 90_000;
 
 /** Das Original, solange es das noch gibt und alle es sehen, die auch diesen Beleg sehen. */
 const original = alias(dokument, 'original');
-const gilt_als_original = and(eq(original.id, bon.doppeltVon), or(isNull(original.besitzer), eq(original.besitzer, dokument.besitzer)));
+const gilt_als_original = and(eq(original.fehlt, false), eq(original.id, bon.doppeltVon), or(isNull(original.besitzer), eq(original.besitzer, dokument.besitzer)));
 
 /**
  * Eins nach dem anderen, je Beleg: Während jemand einräumt, legt kein neues
@@ -131,7 +131,7 @@ export async function bons_lesen(jetzt = new Date()): Promise<number> {
 		.from(dokument)
 		.leftJoin(bon, eq(bon.dokumentId, dokument.id))
 		.leftJoin(original, gilt_als_original)
-		.where(and(inArray(dokument.stand, ['gelesen', 'ungelesen']), or(and(isNull(bon.dokumentId), gte(dokument.hinzugefuegtAm, vor(FRISCH_TAGE))), fehlt_noch)))
+		.where(and(vorhanden, inArray(dokument.stand, ['gelesen', 'ungelesen']), or(and(isNull(bon.dokumentId), gte(dokument.hinzugefuegtAm, vor(FRISCH_TAGE))), fehlt_noch)))
 		// Was klemmt oder wartet, hält Neues nicht auf.
 		.orderBy(sql`coalesce(${bon.versuche}, 0)`, sql`${bon.dokumentId} is not null`, asc(dokument.id))
 		.limit(20);
@@ -261,7 +261,7 @@ async function belege_ergaenzen(id?: number): Promise<void> {
 	const l = await db
 		.select({ id: bon.dokumentId, summe: bon.summe, waehrung: bon.waehrung })
 		.from(bon)
-		.innerJoin(dokument, eq(dokument.id, bon.dokumentId))
+		.innerJoin(dokument, and(vorhanden, eq(dokument.id, bon.dokumentId)))
 		.where(and(eq(bon.stand, 'gelesen'), eq(bon.bezahlt, true), zahlung_unklar, id === undefined ? undefined : eq(bon.dokumentId, id)));
 	// Hakt es bei einem, sind die anderen trotzdem dran, und die Bons danach auch.
 	for (const x of l) await vom_bon_ergaenzen(x.id, x.summe!, x.waehrung!).catch((f) => console.error(`[bon] ${x.id}: Beleg nicht ergänzt:`, (f as Error).message));
@@ -308,7 +308,7 @@ async function schon_da(d: Pick<Dokument, 'id' | 'besitzer'>, tag: string | null
 		.select({ id: bon.dokumentId })
 		.from(bon)
 		.leftJoin(dokument, eq(dokument.id, bon.dokumentId))
-		.where(and(ne(bon.dokumentId, d.id), nicht_von_hier, eq(bon.stand, 'gelesen'), eq(bon.tag, tag), eq(bon.uhrzeit, uhrzeit), eq(bon.summe, summe), or(isNull(wem), d.besitzer === null ? undefined : eq(wem, d.besitzer))))
+		.where(and(or(isNull(dokument.id), vorhanden), ne(bon.dokumentId, d.id), nicht_von_hier, eq(bon.stand, 'gelesen'), eq(bon.tag, tag), eq(bon.uhrzeit, uhrzeit), eq(bon.summe, summe), or(isNull(wem), d.besitzer === null ? undefined : eq(wem, d.besitzer))))
 		.orderBy(sql`${dokument.id} is null`, sql`${bon.doppeltVon} is not null`, asc(bon.dokumentId))
 		.limit(1);
 	return x?.id ?? null;
@@ -387,7 +387,7 @@ async function mitnehmen(b: Bon, r: Antwort): Promise<Bon> {
 
 /** Bon, Beleg und das Original dazu, frisch. */
 async function gelesener(id: number): Promise<{ b: Bon; d: Dokument; original: number | null } | null> {
-	const [x] = await db.select({ b: bon, d: dokument, original: original.id }).from(bon).innerJoin(dokument, eq(dokument.id, bon.dokumentId)).leftJoin(original, gilt_als_original).where(and(eq(bon.dokumentId, id), eq(bon.stand, 'gelesen')));
+	const [x] = await db.select({ b: bon, d: dokument, original: original.id }).from(bon).innerJoin(dokument, and(vorhanden, eq(dokument.id, bon.dokumentId))).leftJoin(original, gilt_als_original).where(and(eq(bon.dokumentId, id), eq(bon.stand, 'gelesen')));
 	return x ?? null;
 }
 
@@ -593,7 +593,7 @@ async function vielleicht_schon_da(b: Bon, d: Dokument): Promise<Einkauf['vielle
 		.select({ id: dokument.id, am: dokument.hinzugefuegtAm })
 		.from(bon)
 		.leftJoin(dokument, eq(dokument.id, bon.dokumentId))
-		.where(and(vielleicht_derselbe(b), or(and(isNotNull(dokument.id), lt(bon.dokumentId, b.dokumentId)), drin), or(isNull(wem), d.besitzer === null ? undefined : eq(wem, d.besitzer))))
+		.where(and(or(isNull(dokument.id), vorhanden), vielleicht_derselbe(b), or(and(isNotNull(dokument.id), lt(bon.dokumentId, b.dokumentId)), drin), or(isNull(wem), d.besitzer === null ? undefined : eq(wem, d.besitzer))))
 		.orderBy(sql`${dokument.id} is null`, asc(bon.dokumentId))
 		.limit(1);
 	return x ? (x.id !== null && x.am !== null ? kam({ id: x.id, am: x.am }) : { id: null }) : null;
@@ -669,7 +669,7 @@ export async function bon_marken(ids: number[]): Promise<Map<number, Bonmarke>> 
 	const l = await db
 		.select({ id: bon.dokumentId, laden: bon.laden, original: original.id, bereit: bon.bereit, eingeraeumt: bon.eingeraeumt, abgeglichen: bon.abgeglichenAm })
 		.from(bon)
-		.innerJoin(dokument, eq(dokument.id, bon.dokumentId))
+		.innerJoin(dokument, and(vorhanden, eq(dokument.id, bon.dokumentId)))
 		.leftJoin(original, gilt_als_original)
 		.where(and(inArray(bon.dokumentId, ids), eq(bon.stand, 'gelesen')));
 	// Solange Styr es nicht bestätigt hat, steht nur der Laden da.

@@ -86,6 +86,8 @@ export type Welt = {
 	token?: string;
 	/** Was dieses Konto darf. Ohne Angabe ist es ein Superuser. */
 	rechte?: string[];
+	/** Dokumente, die andere für Kvits Konto zum Lesen freigegeben haben. */
+	freigaben?: Set<number>;
 	ki_laeuft: Set<number>;
 	liest_ein: boolean;
 	/** Was Paperless erst hinter seiner Warteschlange tut (`bulk_edit`). Ohne Angabe tut es das sofort. */
@@ -380,9 +382,9 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 	} else if (weise !== 'Token') return { status: 401, inhalt: { detail: 'Token fehlt' } };
 	else wer = w.konten.find((k) => wert === `konto-${k.id}`);
 	if (weise === 'Token' && !wer && w.token !== undefined && wert !== w.token) return { status: 401, inhalt: { detail: 'Invalid token.' } };
-	/** Was anderen gehört, sieht nur ein Superuser. */
-	// Auch Kvits eigenes Konto (`wer` fehlt) sieht ohne Superuser nur, was niemandem gehört.
-	const zu_sehen = (wer ? !wer.is_superuser : w.rechte) ? w.dokumente.filter((d) => d.owner === null || d.owner === (wer?.id ?? 1)) : w.dokumente;
+	const zu_sehen = (wer ? !wer.is_superuser : w.rechte)
+		? w.dokumente.filter((d) => d.owner === null || d.owner === (wer?.id ?? 1) || (!wer && w.freigaben?.has(d.id)))
+		: w.dokumente;
 	if (pfad === '/api/ui_settings/') {
 		if (!wer) return { inhalt: { user: { id: 1, username: 'kvit', is_superuser: !w.rechte }, permissions: w.rechte ?? RECHTE } };
 		const { id, username, first_name, last_name, is_superuser = false, user_permissions = RECHTE } = wer;

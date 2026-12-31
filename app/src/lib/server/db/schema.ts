@@ -154,6 +154,8 @@ export const dokument = pgTable(
 		art: text('art'),
 		/** Wem es in Paperless gehört (Benutzername dort). Leer = dem ganzen Haushalt. */
 		besitzer: text('besitzer'),
+		/** Im Lesemodus verschwunden. Bei erneuter Freigabe bleiben die Haken erhalten. */
+		fehlt: boolean('fehlt').notNull().default(false),
 		/** Datum auf dem Beleg. */
 		datum: date('datum').notNull(),
 		hinzugefuegtAm: zeit('hinzugefuegt_am').notNull(),

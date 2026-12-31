@@ -24,7 +24,7 @@ import { am_wochenende, bankarbeitstag_davor, feiertag_davor } from './bankarbei
 import { bon_marken, einzuraeumen, type Bonmarke } from './bons';
 import { db } from './db';
 import { benutzer, dokument, type Dokument } from './db/schema';
-import { darf_sehen, eines, gueltige, ist_mahnung, ist_offen, SCHON_ABGEHAKT, vorname, zahlen, type Person } from './dokumente';
+import { darf_sehen, eines, gueltige, ist_mahnung, ist_offen, SCHON_ABGEHAKT, vorhanden, vorname, zahlen, type Person } from './dokumente';
 import { tage_dazu, tage_zwischen } from './lesen/text';
 import { liest_noch_ein } from './paperless';
 import { im_papierkorb, papierkorb_nummern } from './papierkorb';
@@ -164,7 +164,7 @@ export async function neue_melden(jetzt = new Date()): Promise<number> {
 		.select()
 		.from(dokument)
 		.where(
-			and(isNull(dokument.gemeldetAm), inArray(dokument.stand, ['gelesen', 'ungelesen']), nicht_eben_abgehakt, nicht_im_papierkorb())
+			and(vorhanden, isNull(dokument.gemeldetAm), inArray(dokument.stand, ['gelesen', 'ungelesen']), nicht_eben_abgehakt, nicht_im_papierkorb())
 		)
 		.orderBy(asc(dokument.id));
 	if (bereit.length === 0) return 0;
@@ -177,11 +177,11 @@ export async function neue_melden(jetzt = new Date()): Promise<number> {
 	faellig = await db
 		.update(dokument)
 		.set({ gemeldetAm: jetzt })
-		.where(and(inArray(dokument.id, faellig.map((d) => d.id)), nicht_eben_abgehakt, nicht_im_papierkorb()))
+		.where(and(vorhanden, inArray(dokument.id, faellig.map((d) => d.id)), nicht_eben_abgehakt, nicht_im_papierkorb()))
 		.returning();
 	faellig.sort((a, b) => a.id - b.id);
 	const mahnungen = faellig.filter((d) => d.doppeltVon && ist_mahnung(d));
-	const noch_offen = mahnungen.length ? new Set((await db.select({ id: dokument.id }).from(dokument).where(and(inArray(dokument.id, mahnungen.map((d) => d.doppeltVon!)), ist_offen))).map((x) => x.id)) : new Set<number>();
+	const noch_offen = mahnungen.length ? new Set((await db.select({ id: dokument.id }).from(dokument).where(and(vorhanden, inArray(dokument.id, mahnungen.map((d) => d.doppeltVon!)), ist_offen))).map((x) => x.id)) : new Set<number>();
 	const gemahnt = (d: Dokument) => mahnungen.includes(d) && noch_offen.has(d.doppeltVon!);
 	const zu_tun_bei = (d: Dokument) => d.aufgabe !== null || gemahnt(d);
 	/** Vielleicht steht eine Frist darin. */
@@ -222,7 +222,7 @@ async function stapel_fertig(jetzt: Date): Promise<boolean> {
 	const stapel = await db
 		.select({ am: dokument.hinzugefuegtAm, stand: dokument.stand })
 		.from(dokument)
-		.where(and(eq(dokument.quelle, 'scan'), isNull(dokument.gemeldetAm)));
+		.where(and(vorhanden, eq(dokument.quelle, 'scan'), isNull(dokument.gemeldetAm)));
 	const ruhe = jetzt.getTime() - Math.max(...stapel.map((x) => x.am.getTime()));
 	if (ruhe >= STAPEL_HOECHSTENS_MS) return true;
 	if (ruhe < STAPEL_RUHE_MS || stapel.some((x) => x.stand === 'wartet')) return false;
@@ -239,14 +239,14 @@ export async function erledigte_melden(jetzt = new Date()): Promise<number> {
 	const faellig = await db
 		.select()
 		.from(dokument)
-		.where(and(isNotNull(dokument.erledigtAm), eq(dokument.erledigtGemeldet, false), lte(dokument.erledigtAm, new Date(jetzt.getTime() - BEDENKZEIT_MS))));
+		.where(and(vorhanden, isNotNull(dokument.erledigtAm), eq(dokument.erledigtGemeldet, false), lte(dokument.erledigtAm, new Date(jetzt.getTime() - BEDENKZEIT_MS))));
 	if (faellig.length === 0) return 0;
 	const alle = await personen();
 	for (const d of faellig) {
 		const [frei] = await db
 			.update(dokument)
 			.set({ erledigtGemeldet: true })
-			.where(and(eq(dokument.id, d.id), eq(dokument.erledigtGemeldet, false), isNotNull(dokument.erledigtAm)))
+			.where(and(vorhanden, eq(dokument.id, d.id), eq(dokument.erledigtGemeldet, false), isNotNull(dokument.erledigtAm)))
 			.returning({ id: dokument.id });
 		if (!frei) continue;
 		const von = alle.find((p) => p.id === d.erledigtVon);
@@ -282,6 +282,7 @@ export async function erinnern(jetzt = new Date()): Promise<number> {
 		.from(dokument)
 		.where(
 			and(
+				vorhanden,
 				ist_offen,
 				ne(dokument.stand, 'wartet'),
 				// Ein Scan, dessen Stapel noch nicht fertig ist, meldet sich gleich zum ersten Mal.
@@ -296,7 +297,7 @@ export async function erinnern(jetzt = new Date()): Promise<number> {
 	for (const d of alle) {
 		const stufe = stufe_von(d, heute);
 		if (stufe <= d.erinnert) continue;
-		const [noch] = await db.update(dokument).set({ erinnert: stufe }).where(and(eq(dokument.id, d.id), ist_offen, lt(dokument.erinnert, stufe))).returning({ id: dokument.id });
+		const [noch] = await db.update(dokument).set({ erinnert: stufe }).where(and(vorhanden, eq(dokument.id, d.id), ist_offen, lt(dokument.erinnert, stufe))).returning({ id: dokument.id });
 		if (!noch) continue;
 		// Kam es erst heute, war die erste Mitteilung schon Erinnerung genug. Außer es hat erst danach jemand unter „Offen“ gestellt: Dann stand darin noch nichts davon.
 		if (!d.vonHand && d.gemeldetAm && tag_schluessel(d.gemeldetAm) === heute) continue;

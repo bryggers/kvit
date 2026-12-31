@@ -50,6 +50,13 @@
       "when": 1798718827061,
       "tag": "0006_lokale_haken",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798727028646,
+      "tag": "0007_lesefreigabe",
+      "breakpoints": true
     }
   ]
 }

@@ -35,9 +35,22 @@ Geräte, richte zuerst [HTTPS](#https) ein.
 Der Link gilt bis zur ersten erfolgreichen Prüfung oder bis zum Neustart. Dann gibt es auf einer leeren Installation
 einen neuen.
 
-**Das Konto für Kvit.** Lege in Paperless unter „Benutzer & Gruppen“ ein eigenes Konto „kvit“ an und schalte „Superuser“
-ein, sonst sieht Kvit nicht, was einer Person gehört. Melde dich damit an und öffne oben rechts unter dem Namen „Mein
-Profil“. Ist das Feld „API-Authentifizierungstoken“ leer, klicke auf den runden Pfeil daneben und bestätige mit „Ja“. Kopiere den Token. Wenn du einen vorhandenen Token ersetzt, verliert der bisherige seine Gültigkeit.
+**Das Konto für Kvit.** Lege in Paperless unter „Benutzer & Gruppen“ ein eigenes Konto „kvit“ an.
+Für „Nur lesen“ lässt du „Superuser“ aus.
+
+- Zum Lesen braucht es `view_document`, `view_correspondent`, `view_documenttype`, `view_tag`,
+  `view_customfield`, `view_user`, `view_paperlesstask` und `view_uisettings`.
+- Gib alle vorhandenen Dokumente für „kvit“ zum Lesen frei. Ergänze die bisherigen Freigaben und lass die Besitzer stehen.
+  Richte für neue Dokumente einen Arbeitsablauf in Paperless ein, der diese Lesefreigabe beim Hinzufügen erteilt.
+
+In Kvit sieht jede Person weiterhin nur eigene Belege und solche ohne Besitzer. Entziehst du „kvit“ die Freigabe
+für einen privaten Beleg oder löschst du ihn, verschwindet er beim nächsten erfolgreichen Abgleich.
+Kvit behält die lokalen Angaben und Haken in seiner Datenbank. Gibt Paperless denselben Beleg wieder frei,
+sind sie wieder da. Bei einem Ausfall bleibt der letzte Stand sichtbar.
+
+Melde dich in Paperless mit dem Konto für Kvit an und öffne oben rechts unter dem Namen „Mein Profil“.
+Ist das Feld „API-Authentifizierungstoken“ leer, klicke auf den runden Pfeil daneben und bestätige mit „Ja“.
+Kopiere den Token. Wenn du einen vorhandenen Token ersetzt, verliert der bisherige seine Gültigkeit.
 
 **Die Adresse** muss vom Kvit-Container aus erreichbar sein. Nimm zum Beispiel
 die Adresse, mit der du Paperless auf dem Handy öffnest. Ein mitkopiertes
@@ -64,7 +77,7 @@ Fälligkeit in Kvit berichtigen. Bei älteren Archivbelegen bleibt der Betrag sc
 „Nur lesen“ gilt für Paperless. Wenn du einen Kassenbon einräumst, kann Kvit in Styr
 den Vorrat ändern und Gekauftes von der Einkaufsliste nehmen.
 
-Zum späteren Freigeben in `.env` ausdrücklich
+Für Änderungen braucht das Konto zusätzlich `change_document` und Schreibzugriff auf die Belege. Dann in `.env` ausdrücklich
 `PAPERLESS_NUR_LESEN=aus` setzen und `docker compose up -d` ausführen. Die Einstellung in der Datei hat Vorrang.
 Was Kvit bis dahin gelesen oder abgehakt hat, trägt es in Paperless nicht nach.
 
@@ -74,14 +87,13 @@ Wer den Zugang in `.env` einträgt, lässt die Einrichtung in der App aus. Dabei
 |---|---|
 | `ORIGIN` | Adresse, unter der man Kvit im Browser öffnet, mit Port und ohne Schrägstrich am Ende. Stimmt sie nicht, lassen sich keine Formulare abschicken |
 | `PAPERLESS_URL` | Adresse von Paperless, wie Kvit sie erreicht. Auf demselben Rechner auch `http://host.docker.internal:8000`, dann mit `PAPERLESS_LINK` für den Browser |
-| `PAPERLESS_TOKEN` | API-Token aus dem Profil eines Kontos, das alle Dokumente sehen und ändern darf, auch fremde. Am einfachsten ein Superuser, am besten ein eigenes Konto „kvit“: Dann steht im Verlauf eines Dokuments, was die App geändert hat |
+| `PAPERLESS_TOKEN` | API-Token aus dem Profil des Kontos für Kvit |
+| `PAPERLESS_NUR_LESEN` | `an` lässt Paperless unverändert. `aus` erlaubt Änderungen. Ohne Angabe gilt die Wahl aus der App. Ohne Einrichtung in der App musst du den Lesemodus ausdrücklich einschalten |
 
-Mit `PAPERLESS_NUR_LESEN=an` ändert Kvit dort nichts, zum Ausprobieren.
-
-Hat das Konto weniger Rechte, sagt Kvit beim Einrichten, wenn etwas Nötiges fehlt. Ohne `add_document`, `delete_document`, `add_tag` und
-`add_correspondent` läuft es, nur lässt sich dann nichts hinzufügen, wegwerfen oder neu anlegen. Ohne `add_customfield` müssen die Felder
-„Betrag“, „Fällig am“ und „Erledigt am“ schon da sein, sonst stehen diese Angaben nur in Kvit. Ist es kein Superuser, kommt
-nicht an, was einer Person gehört, und dazu zählt alles, was jemand selbst hochlädt. In den Einstellungen steht dann ein Hinweis.
+Im Schreibmodus weist Kvit bei einem Konto ohne Superuser-Rechte auf mögliche fehlende Freigaben hin.
+Ohne `add_document`, `delete_document`, `add_tag` und `add_correspondent` lässt sich nichts hinzufügen,
+wegwerfen oder neu anlegen. Ohne `add_customfield` müssen die Felder „Betrag“, „Fällig am“ und „Erledigt am“
+schon da sein, sonst stehen diese Angaben nur in Kvit.
 
 Passwort der Datenbank und VAPID-Schlüssel entstehen beim ersten Start im Volume `kvit_geheim`. Geht dabei der Rechner aus und
 Kvit kommt danach nicht hoch, führst du `docker compose up -d` noch einmal aus. Hilft das nicht, startest du den Rechner

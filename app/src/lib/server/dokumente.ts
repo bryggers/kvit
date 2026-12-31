@@ -75,6 +75,7 @@ const zurueckgestellt = new Map<number, { mal: number; ab: number }>();
 const ABGELEHNT = [400, 404];
 
 function vermerken(id: number, felder: Felder): Promise<void> {
+	if (nur_lesen()) return Promise.resolve();
 	einzutragen.set(id, { ...einzutragen.get(id), ...felder });
 	let p = wird_eingetragen.get(id);
 	if (p) return p;
@@ -116,7 +117,7 @@ export async function felder_nachholen(jetzt = Date.now()) {
 /* Aufnehmen                                                           */
 /* ------------------------------------------------------------------ */
 
-async function angaben(d: pl.PlDokument) {
+async function angaben(d: pl.PlKurz) {
 	const { absender, art, besitzer } = await pl.namen(d);
 	const { eingang } = await pl.stammdaten();
 	return {
@@ -253,9 +254,9 @@ async function eingang_angleichen() {
  * Titel, Absender, Besitzer und Posteingang nachziehen, wenn sich in
  * Paperless etwas geändert hat: jede Minute für das, was frisch oder offen
  * ist, und für `auch`, wo das Register etwas Neues sah. Mit `alles` für jedes
- * Dokument, das Kvit führt.
+ * Dokument, das Kvit führt. Im Lesemodus kommt der ganze Bestand vom Register.
  */
-export async function nachziehen(alles = false, auch: number[] = []): Promise<void> {
+export async function nachziehen(alles = false, auch: number[] = [], bestand?: pl.PlKurz[]): Promise<void> {
 	// Hat in Paperless jemand sehr viele auf einmal geändert, ist es einfacher, alle anzusehen.
 	if (auch.length > 1000) [alles, auch] = [true, []];
 	const beginn = Date.now();
@@ -265,10 +266,10 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
 	const hat_eingang = (await pl.stammdaten()).eingang !== null;
 	const drin = new Set(eingang.map((d) => d.id));
 	const bekannt = await db
-		.select({ id: dokument.id, eingang: dokument.eingang, titel: dokument.titel, absender: dokument.absender, art: dokument.art, datum: dokument.datum, besitzer: dokument.besitzer, offen: sql<boolean>`(${von_selbst_offen})` })
+		.select({ id: dokument.id, fehlt: dokument.fehlt, eingang: dokument.eingang, titel: dokument.titel, absender: dokument.absender, art: dokument.art, datum: dokument.datum, besitzer: dokument.besitzer, offen: sql<boolean>`(${von_selbst_offen})` })
 		.from(dokument)
 		.where(
-			alles
+			alles || bestand
 				? undefined
 				: or(
 						eq(dokument.eingang, true),
@@ -295,18 +296,25 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
 		anders = true;
 	}
 
-	const ausserhalb = bekannt.filter((b) => !drin.has(b.id)).map((b) => b.id);
-	const rest = await pl.mehrere(ausserhalb);
+	const rest = bestand ?? (await pl.mehrere(bekannt.filter((b) => !drin.has(b.id)).map((b) => b.id)));
 	// Zog Paperless unterwegs um, kam ein Teil vielleicht schon von dort. Der nächste Lauf sieht neu nach.
 	if (verbindung !== zugang_nummer()) return;
-	const frisch = new Map([...eingang, ...rest].map((d) => [d.id, d]));
+	const frisch = new Map([...rest, ...eingang].map((d) => [d.id, d]));
+	const fehlt = bekannt.filter((b) => !frisch.has(b.id));
+	if (nur_lesen()) {
+		// Eine entzogene Freigabe und ein gelöschter Beleg fehlen beide in der Liste.
+		const weg = fehlt.filter((b) => !b.fehlt).map((b) => b.id);
+		if (weg.length) await ausblenden(weg);
+	}
 	for (const b of bekannt) {
 		const d = frisch.get(b.id);
 		if (!d) continue;
 		const { eingang: drin_jetzt, ...a } = await angaben(d);
-		if (a.titel !== b.titel || a.absender !== b.absender || a.art !== b.art || a.datum !== b.datum || a.besitzer !== b.besitzer) {
-			if (a.besitzer === b.besitzer) await db.update(dokument).set(a).where(eq(dokument.id, b.id));
-			else await umziehen(b.id, a);
+		if (b.fehlt || a.titel !== b.titel || a.absender !== b.absender || a.art !== b.art || a.datum !== b.datum || a.besitzer !== b.besitzer) {
+			// Nach einer Freigabe ist der aktuelle Eingang der Ausgangspunkt. Die bisherigen Haken bleiben.
+			const neu = b.fehlt ? { ...a, fehlt: false, eingang: drin_jetzt, neuSeit: new Date() } : a;
+			if (a.besitzer === b.besitzer) await db.update(dokument).set(neu).where(eq(dokument.id, b.id));
+			else await umziehen(b.id, neu);
 			anders = true;
 		}
 		// Hier noch offen, dort schon erledigt: Aus einer Sicherung kam ein älterer Stand zurück, oder jemand hat es dort eingetragen. Sonst zahlte es jemand zweimal.
@@ -317,7 +325,7 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
 		}
 		const selbst = selbst_gesetzt.get(b.id);
 		// Tippt gerade jemand auf „Gesehen“, ist die Antwort von eben schon alt.
-		if (!hat_eingang || (selbst?.am ?? 0) >= beginn) continue;
+		if (b.fehlt || !hat_eingang || (selbst?.am ?? 0) >= beginn) continue;
 		// Ändert gerade jemand die Themen, bringt deren Liste vielleicht noch das alte Tag mit (paperless.ts › themen_aendern).
 		if (selbst?.drin === drin_jetzt && !selbst.hin_und_her && !pl.wird_geaendert(b.id)) selbst_gesetzt.delete(b.id);
 		if (drin_jetzt === b.eingang || (selbst && selbst.drin !== drin_jetzt)) continue;
@@ -345,17 +353,16 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
 	// Mit dem Dokument gingen hier auch Haken und „erledigt“ verloren. Deshalb fragt Kvit nach jedem einzeln nach, ehe es eins vergisst.
 	// Erst jetzt: Klemmt es bei einem, gehört alles andere trotzdem schon der richtigen Person, ehe Mitteilungen hinausgehen.
 	let klemmt: unknown;
-	const fehlt = bekannt.filter((b) => !frisch.has(b.id));
-	// Beim vollen Lauf auch, wenn nichts fehlt: Was eine Person hochlädt, käme sonst nie an, und niemand erführe es.
-	const sicher = alles || fehlt.some((b) => b.besitzer) ? await sieht_alles() : true;
-	const alles_zu_sehen = sicher || !fehlt.some((b) => b.besitzer);
-	for (const b of fehlt.filter((b) => alles_zu_sehen || !b.besitzer).slice(0, EINZELN_FRAGEN)) {
-		try {
-			if (await pl.eines(b.id)) continue;
-			await entfernen(b.id);
-			anders = true;
-		} catch (f) {
-			klemmt ??= f;
+	if (!nur_lesen()) {
+		const sicher = alles || fehlt.some((b) => b.besitzer) ? await sieht_alles() : true;
+		for (const b of fehlt.filter((b) => sicher || !b.besitzer).slice(0, EINZELN_FRAGEN)) {
+			try {
+				if (await pl.eines(b.id)) continue;
+				await entfernen(b.id);
+				anders = true;
+			} catch (f) {
+				klemmt ??= f;
+			}
 		}
 	}
 	// Scheitert das, ist nichts davon geschehen, und der nächste volle Lauf holt es nach. Das Übrige hier hängt nicht daran.
@@ -371,7 +378,7 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
  * Posteingang, was hier seit dem Export abgehakt wurde. Zurückgelegt hat es
  * niemand. Die Haken bleiben, und der nächste Lauf räumt den Eingang dort auf.
  */
-export const eingang_uebernehmen = (drin: number[], tx: Tx) => tx.update(dokument).set({ eingang: drin.length ? sql`${inArray(dokument.id, drin)}` : false });
+export const eingang_uebernehmen = (drin: number[], tx: Tx) => tx.update(dokument).set({ eingang: drin.length ? sql`${inArray(dokument.id, drin)}` : false }).where(vorhanden);
 
 /** So lange steht etwas in „Neu“. Zu überweisen bleibt es danach trotzdem, in „Offen“. */
 const NEU_TAGE = 90;
@@ -430,20 +437,25 @@ const der_reihe_nach = <T>(tun: (tx: Tx) => Promise<T>): Promise<T> =>
 
 /** Ob Kvits Konto zuletzt auch sah, was einer Person gehört. */
 let sah_alles = true;
-export const kein_superuser = () => !sah_alles;
+export const kein_superuser = () => !nur_lesen() && !sah_alles;
 /**
- * Was einer Person gehört, zeigt Paperless nur ihr und Superusern. Ist Kvits Konto keiner (mehr), antwortet es dafür mit 404 wie für etwas
- * Gelöschtes, und mit dem Beleg wären hier Offenes und Haken weg. Dann bleibt er lieber stehen. Immer frisch gefragt: Eben kann es ihm jemand
- * genommen haben. Nicht so bei einem, der hier niemandem gehört: Vielleicht gehört er dort inzwischen einer Person, und alle anderen sähen ihn
- * hier weiter.
+ * Im Schreibmodus löscht Kvit private Belege nur, wenn der Token noch einem Superuser gehört.
+ * Sonst kann 404 auch eine fehlende Freigabe bedeuten. Bei Belegen ohne Besitzer könnte
+ * inzwischen jemand das Dokument für sich genommen haben.
  */
 async function sieht_alles(): Promise<boolean> {
 	const befund = await pl.pruefen(await paperless_zugang());
 	// Nur ein Aussetzer sagt nichts über das Konto.
 	if ('gestoert' in befund) return false;
 	const ja = 'konto' in befund && befund.konto.superuser;
-	if (!ja && sah_alles) console.warn('[paperless] Kvits Konto ist dort kein Superuser. Belege, die einer Person gehören, sieht es nicht, neue kommen nicht an, und was hier davon steht, bleibt.');
+	if (!ja && sah_alles) console.warn('[paperless] Kvits Konto ist dort kein Superuser. Private Belege brauchen eine Freigabe.');
 	return (sah_alles = ja);
+}
+
+/** Auch nach einem Neustart bleibt der Beleg verborgen, bis Paperless ihn wieder liefert. */
+async function ausblenden(ids: number[]) {
+	await db.update(dokument).set({ fehlt: true }).where(inArray(dokument.id, ids));
+	melden();
 }
 
 /** In Paperless gelöscht: Dann gibt es dazu auch nichts mehr zu tun. */
@@ -477,7 +489,7 @@ async function kopien_finden(tx: Tx, o: Dokument) {
 	const eigene = await tx
 		.select()
 		.from(dokument)
-		.where(and(isNotNull(dokument.besitzer), eq(dokument.betrag, o.betrag), eq(dokument.aufgabe, 'ueberweisen'), isNull(dokument.erledigtAm), isNull(dokument.doppeltVon), eq(dokument.vonHand, false)));
+		.where(and(vorhanden, isNotNull(dokument.besitzer), eq(dokument.betrag, o.betrag), eq(dokument.aufgabe, 'ueberweisen'), isNull(dokument.erledigtAm), isNull(dokument.doppeltVon), eq(dokument.vonHand, false)));
 	for (const k of eigene) {
 		const original = await original_suchen(tx, k.id, k, k as Pick<Gelesen, 'kurz' | 'betrag' | 'zweck' | 'iban'>);
 		if (original?.id !== o.id || (o.iban && k.iban && o.iban !== k.iban)) continue;
@@ -560,7 +572,7 @@ export async function wartende_lesen(jetzt = new Date()): Promise<number> {
 		.select()
 		.from(dokument)
 		// Was schon vor Kvit im Eingang lag, zählt ab dem Tag, an dem Kvit es aufnahm (`gemeldetAm`).
-		.where(or(eq(dokument.stand, 'wartet'), and(aufgegeben, or(gte(dokument.hinzugefuegtAm, zuletzt), gte(dokument.gemeldetAm, zuletzt)), or(gte(dokument.hinzugefuegtAm, selten), unbeachtet), ruht.length ? notInArray(dokument.id, ruht) : undefined)))
+		.where(and(vorhanden, or(eq(dokument.stand, 'wartet'), and(aufgegeben, or(gte(dokument.hinzugefuegtAm, zuletzt), gte(dokument.gemeldetAm, zuletzt)), or(gte(dokument.hinzugefuegtAm, selten), unbeachtet), ruht.length ? notInArray(dokument.id, ruht) : undefined))))
 		// Was schon vor Kvit im Eingang lag, hält den Brief von heute nicht auf, auch wenn der einen zweiten Versuch braucht. Und was klemmt, die anderen nicht.
 		.orderBy(aufgegeben, sql`${dokument.gemeldetAm} is not null`, asc(dokument.versuche), asc(dokument.id))
 		.limit(40);
@@ -633,6 +645,10 @@ async function lesen_und_sichern(w: Dokument, jetzt: Date): Promise<Ausgang> {
 	try {
 		const d = await pl.eines(w.id);
 		if (!d) {
+			if (nur_lesen()) {
+				await ausblenden([w.id]);
+				return 'spaeter';
+			}
 			// Bis Kvits Konto es wieder sieht, zählt das als Versuch wie jeder andere.
 			if (w.besitzer && !(await sieht_alles())) throw new Error('Paperless zeigt es Kvits Konto nicht.');
 			await entfernen(w.id);
@@ -794,6 +810,7 @@ async function original_suchen(tx: Tx, id: number, a: Angaben, g: Pick<Gelesen, 
 		.from(dokument)
 		.where(
 			and(
+				vorhanden,
 				sql`${dokument.id} <> ${id}`,
 				sql`${dokument.betrag} = ${g.betrag}`,
 				eq(dokument.aufgabe, 'ueberweisen'),
@@ -836,7 +853,7 @@ async function schon_abgehakt(tx: Tx, d: Dokument): Promise<string> {
  * `false`, wenn es nicht ging.
  */
 export async function neu_lesen(id: number): Promise<boolean> {
-	const [vorher] = await db.select().from(dokument).where(eq(dokument.id, id));
+	const [vorher] = await db.select().from(dokument).where(and(vorhanden, eq(dokument.id, id)));
 	if (!vorher) return false;
 	await db.update(dokument).set({ stand: 'wartet', versuche: 0 }).where(eq(dokument.id, id));
 	// Ist Paperless gerade weg, holt es der nächste Lauf nach.
@@ -866,9 +883,10 @@ const gehoert_dazu = (p: Wer): SQL => or(isNull(dokument.besitzer), ist_paperles
 /** Und was gerade in den Papierkorb gelegt wurde, ist schon weg. */
 const sichtbar = (p: Wer): SQL => {
 	const weg = papierkorb_nummern();
-	return weg.length ? and(gehoert_dazu(p), notInArray(dokument.id, weg))! : gehoert_dazu(p);
+	return and(vorhanden, gehoert_dazu(p), weg.length ? notInArray(dokument.id, weg) : undefined)!;
 };
 
+export const vorhanden = eq(dokument.fehlt, false);
 export const ist_offen = and(isNotNull(dokument.aufgabe), isNull(dokument.erledigtAm))!;
 /** Offen, ohne dass jemand es wieder geöffnet hat. Nur dann gilt, was in Paperless unter „Erledigt am“ steht (`YYYY-MM-DD`). Wer es ausfüllte, ist nicht zu sehen, und die anderen wissen es schon. */
 const von_selbst_offen = and(ist_offen, eq(dokument.vonHand, false))!;
@@ -1018,7 +1036,7 @@ async function eingang_aufraeumen() {
 	const abgehakt = exists(db.select({ eins: sql`1` }).from(gesehen).where(eq(gesehen.dokumentId, dokument.id)));
 	// Das automatische Aufräumen darf keine im Lesemodus gesetzten Haken nachtragen.
 	const freigegeben = notExists(db.select({ eins: sql`1` }).from(gesehen).where(and(eq(gesehen.dokumentId, dokument.id), eq(gesehen.nurLokal, true))));
-	const l = await db.select({ id: dokument.id }).from(dokument).where(and(eq(dokument.eingang, true), abgehakt, freigegeben, sql`not ${wartet_auf_haken()}`)).limit(200);
+	const l = await db.select({ id: dokument.id }).from(dokument).where(and(vorhanden, eq(dokument.eingang, true), abgehakt, freigegeben, sql`not ${wartet_auf_haken()}`)).limit(200);
 	const laeuft = gleicht_an !== undefined;
 	const fertig = eingang_nachziehen(l.map((x) => x.id));
 	// Räumt schon jemand auf, nimmt der diese mit, und der Lauf braucht nicht darauf zu warten.
@@ -1067,7 +1085,7 @@ export async function wieder_oeffnen(id: number, p: Person, gemeint?: Date | nul
 			doppeltVon: null,
 			vonHand: true
 		})
-		.where(and(eq(dokument.id, id), haken ? eq(dokument.erledigtAm, haken) : isNull(dokument.erledigtAm)))
+		.where(and(eq(dokument.id, id), sichtbar(p), haken ? eq(dokument.erledigtAm, haken) : isNull(dokument.erledigtAm)))
 		.returning();
 	// Eben in Paperless gelöscht, oder es gilt ein anderer Haken.
 	if (!neu) return null;

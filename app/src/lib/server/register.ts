@@ -7,9 +7,10 @@
  * Paperless bleibt der Bestand. Einmal in der Minute holt der Lauf (takt.ts),
  * was sich dort geändert hat, und alle paar Minuten alles noch einmal: Wer in
  * Paperless viele Dokumente auf einmal ändert, hinterlässt an ihnen keinen
- * neuen Zeitpunkt. Was Kvit selbst ändert, steht sofort hier.
+ * neuen Zeitpunkt. Im Lesemodus prüft jeder Lauf alle Freigaben.
+ * Was Kvit selbst ändert, steht sofort hier.
  */
-import { isNotNull, or } from 'drizzle-orm';
+import { eq, isNotNull, or } from 'drizzle-orm';
 import type { Filter, Wahl, Auswahl } from '#lib/ablage';
 import { zeit_name } from '#lib/ablage';
 import { betrag_im_titel, type Geld } from '#lib/dokument';
@@ -17,6 +18,7 @@ import { arten_zu, vertraulich } from './arten';
 import { db } from './db';
 import { dokument, type Dokument } from './db/schema';
 import { ist_konto_von, type Wer } from './dokumente';
+import { nur_lesen } from './lesemodus';
 import { live_stand, melden } from './live';
 import { im_papierkorb } from './papierkorb';
 import * as pl from './paperless';
@@ -97,7 +99,7 @@ type Stand = {
 	dauer: number;
 };
 let stand: Stand | undefined;
-let laedt: Promise<Stand> | undefined;
+let laedt: Promise<{ stand: Stand; dokumente: pl.PlKurz[] }> | undefined;
 /** Beim letzten Mal antwortete Paperless nicht: Dann steht das vielleicht noch auf einer offenen Seite. */
 let fehlte = false;
 /** Was sich in Paperless geändert hat oder dort weg ist und Kvit in der eigenen Tabelle vielleicht noch anders führt. */
@@ -116,7 +118,7 @@ const geordnet = (alle: Map<number, Eintrag>) => [...alle.values()].sort((a, b) 
 const gleich = (a: Eintrag | undefined, b: Eintrag | undefined) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Alles neu, von vorn. Kommen zwei zugleich, wartet die zweite auf die erste. */
-function laden(): Promise<Stand> {
+function laden() {
 	return (laedt ??= (async () => {
 		const [verbindung, beginn] = [zugang_nummer(), Date.now()];
 		if (stand && stand.verbindung !== verbindung) (geloescht.clear(), geaendert.clear());
@@ -130,7 +132,7 @@ function laden(): Promise<Stand> {
 		for (const id of anders) geaendert.add(id);
 		if (fehlte || anders.length) melden();
 		fehlte = false;
-		return stand;
+		return { stand, dokumente };
 	})()
 		.catch((f) => {
 			fehlte = true;
@@ -139,14 +141,17 @@ function laden(): Promise<Stand> {
 		.finally(() => (laedt = undefined)));
 }
 
-const aktuell = async (): Promise<Stand> => (stand?.verbindung === zugang_nummer() ? stand : laden());
+const aktuell = async (): Promise<Stand> => (stand?.verbindung === zugang_nummer() ? stand : (await laden()).stand);
 
 /** So oft holt Kvit alles neu. Dauert das länger, weil dort sehr viel liegt, seltener: Ein Fünfzigstel der Zeit ist es höchstens. */
 const VOLL_MS = 5 * 60_000;
 const faellig = (s: Stand, jetzt: number) => jetzt - s.voll_am >= Math.max(VOLL_MS, s.dauer * 50);
 
 /** Ein Schritt des Laufs: was sich seit dem letzten Mal geändert hat. */
-export async function register_nachziehen(jetzt = Date.now()): Promise<void> {
+export async function register_nachziehen(jetzt = Date.now()): Promise<pl.PlKurz[] | undefined> {
+	// Freigaben können wechseln, ohne dass sich Anzahl oder Änderungsdatum ändern.
+	// Im Lesemodus benutzt nachziehen() dieselbe Liste für die lokalen Belege.
+	if (nur_lesen()) return (await laden()).dokumente;
 	const da = stand;
 	if (!da || da.verbindung !== zugang_nummer() || faellig(da, jetzt)) return void (await laden());
 	const { zahl, dokumente } = await pl.zuletzt_geaendert();
@@ -199,22 +204,23 @@ export function register_ohne_betrag(id: number): void {
 /** Für die Tests: Das nächste Mal von vorn. */
 export const register_vergessen = () => (geloescht.clear(), geaendert.clear(), (fehlte = false), void (stand = eigenes = undefined));
 
-type Eigenes = Pick<Eintrag, 'geld' | 'kopie'>;
+type Eigenes = Pick<Eintrag, 'geld' | 'kopie'> & { fehlt: boolean };
 let eigenes: { stand: number; alle: Promise<Map<number, Eigenes>> } | undefined;
 /**
  * Was Kvit an den Dokumenten, die es selbst führt, besser weiß als Paperless:
  * den Betrag, den es eben gelesen oder jemand berichtigt hat, denn dort kommt er
  * erst an, wenn die Warteschlange so weit ist. Und welches Papier nur die Kopie
- * eines anderen ist. Es gilt bis zur nächsten Änderung (live.ts).
+ * eines anderen ist. Auch beim Lesen kann eine Freigabe wegfallen, nachdem
+ * das Register geladen wurde. Es gilt bis zur nächsten Änderung (live.ts).
  */
 function eigenes_lesen(): Promise<Map<number, Eigenes>> {
 	const jetzt = live_stand();
 	if (eigenes?.stand !== jetzt) {
 		const alle = db
-			.select({ id: dokument.id, betrag: dokument.betrag, waehrung: dokument.waehrung, von: dokument.doppeltVon })
+			.select({ id: dokument.id, betrag: dokument.betrag, waehrung: dokument.waehrung, von: dokument.doppeltVon, fehlt: dokument.fehlt })
 			.from(dokument)
-			.where(or(isNotNull(dokument.betrag), isNotNull(dokument.doppeltVon)))
-			.then((l) => new Map(l.map((d): [number, Eigenes] => [d.id, { geld: d.betrag === null ? null : { betrag: d.betrag, waehrung: d.waehrung }, kopie: d.von !== null }])));
+			.where(or(isNotNull(dokument.betrag), isNotNull(dokument.doppeltVon), eq(dokument.fehlt, true)))
+			.then((l) => new Map(l.map((d): [number, Eigenes] => [d.id, { fehlt: d.fehlt, geld: d.betrag === null ? null : { betrag: d.betrag, waehrung: d.waehrung }, kopie: d.von !== null }])));
 		const dieses = (eigenes = { stand: jetzt, alle });
 		alle.catch(() => eigenes === dieses && (eigenes = undefined));
 	}
@@ -230,7 +236,7 @@ export async function sichtbare(p: Wer): Promise<{ liste: Eintrag[]; s: pl.Stamm
 	const { liste } = await aktuell();
 	const [s, eigen] = [await pl.stammdaten(), await eigenes_lesen()];
 	const meine = new Set([...s.konten].filter(([, name]) => ist_konto_von(p, name)).map(([id]) => id));
-	const davon = liste.filter((e) => (e.besitzer === null || meine.has(e.besitzer)) && !im_papierkorb(e.id));
+	const davon = liste.filter((e) => (e.besitzer === null || meine.has(e.besitzer)) && !eigen.get(e.id)?.fehlt && !im_papierkorb(e.id));
 	return {
 		liste: davon.map((e) => {
 			const x = eigen.get(e.id);

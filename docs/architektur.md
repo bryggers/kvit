@@ -15,8 +15,10 @@ Ein Lauf je Minute (`lib/server/takt.ts › lauf`):
    Paperless geändert hat. Jede Minute für alles, was frisch oder offen ist, im Eingang liegt
    oder sich laut Register geändert hat, einmal in der Stunde für jedes Dokument, das Kvit
    führt: Nimmt jemand einen alten Beleg in Paperless für sich, sieht ihn die andere Person
-   auch hier nicht mehr. In Paperless gelöscht heißt hier auch gelöscht. Vorher fragt Kvit nach
-   jedem einzeln nach, denn mit ihm gingen Haken und „erledigt“ verloren.
+   auch hier nicht mehr. Im Schreibmodus fragt Kvit vor dem Löschen nach jedem Beleg einzeln.
+   Im Lesemodus gleicht es alle lokalen Belege mit dem Register ab. Fehlt einer, kann er gelöscht oder seine
+   Freigabe entzogen sein. Kvit blendet ihn aus (`dokument.fehlt`), auch nach einem Neustart. Lesen und
+   Mitteilungen ruhen. Kommt er wieder, gelten sein aktueller Besitzer und die bisherigen Haken.
 4. **Lesen** (`lesen/`): erst wenn die KI von Paperless ihren Titel gesetzt hat (Aufgaben
    `apply_ai_suggestions`), höchstens 15 Minuten nach dem Ablegen.
 5. **Kassenbons** (`bons.ts`), nur wenn Styr verbunden ist: siehe unten.
@@ -108,7 +110,7 @@ Adresse und Token stehen in der Tabelle `zugang`, sonst gilt die Umgebung (`zuga
   deshalb vergleicht Kvit an jedem Dokument, das es führt, wann es hinzukam. Das steht auf die Millisekunde fest und zieht mit um.
 - **Keine ältere Kopie.** Was dort fehlt, hielte Kvit für gelöscht und vergäße es, auch offene Rechnungen. Eine Kopie von gestern
   kennt alles bis gestern und nichts danach, etwas Gelöschtes fehlt mittendrin. Abgelehnt wird also, wenn gerade das Jüngste
-  fehlt. Fehlt etwas und das Konto ist kein Superuser, gehört es vielleicht jemand anderem.
+  fehlt. Bei einem Konto ohne Superuser-Rechte können auch Lesefreigaben fehlen. Was schon vor dem Wechsel fehlte, muss auch danach nicht da sein.
 - **Haken bleiben.** In der Kopie liegt noch im Posteingang, was hier seit dem Export abgehakt wurde. Beim Wechsel übernimmt Kvit
   diesen Stand (`dokumente.ts › eingang_uebernehmen`), sonst hielte es das für zurückgelegt. Ein Lauf, der gerade mittendrin ist,
   bricht dann ab.
@@ -200,9 +202,11 @@ Kvit sofort, und die Ablage steht auch da, wenn Paperless gerade nicht antwortet
 sagt sie das und füllt sich von selbst, sobald es wieder da ist. Zweitausend Dokumente sind in einer halben Sekunde geladen. Aktuell
 hält es der Lauf:
 
-- Jede Minute fragt er nach dem zuletzt Geänderten. Stimmt danach die Zahl der Dokumente nicht, lädt er alles neu.
-- Alle fünf Minuten lädt er ohnehin alles: Wer in Paperless viele Dokumente auf einmal ändert, hinterlässt an ihnen keinen neuen
-  Zeitpunkt. Dauert das Laden lang, macht er es seltener.
+- Im Lesemodus lädt Kvit jede Minute die Angaben aller Dokumente. Freigaben können wechseln, ohne dass
+  sich Anzahl oder Änderungsdatum ändern. Dieselbe Liste dient dem Abgleich mit den lokalen Belegen.
+- Im Schreibmodus fragt Kvit jede Minute nach dem zuletzt Geänderten. Stimmt danach die Zahl der Dokumente nicht, lädt es alles neu.
+  Alle fünf Minuten lädt es ohnehin alles: Wer in Paperless viele Dokumente auf einmal ändert, hinterlässt an ihnen keinen neuen
+  Zeitpunkt. Dauert das Laden lang, macht Kvit es seltener.
 - Was Kvit selbst ändert, steht sofort darin. Beträge, die es gelesen oder jemand berichtigt hat, kommen aus der eigenen Tabelle: In
   Paperless trägt sie erst die Warteschlange ein. Fand Kvit selbst keinen, gilt überall der aus Paperless (`betrag_hier`), nur für
   Überweisung und GiroCode nicht.

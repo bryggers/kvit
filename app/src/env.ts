@@ -134,7 +134,7 @@ export const variables = defineEnvVars({
 		schema: (wert) => adresse('PAPERLESS_URL')(wert) ?? ''
 	},
 	PAPERLESS_TOKEN: {
-		description: 'API-Token eines Kontos, das alle Dokumente sehen und ändern darf (Paperless › Profil).',
+		description: 'API-Token aus dem Profil des Paperless-Kontos für Kvit. Im Lesemodus genügen Leserechte und Freigaben für alle Belege.',
 		schema: (wert) => freiwillig(wert) ?? ''
 	},
 	PAPERLESS_LINK: {
@@ -142,7 +142,7 @@ export const variables = defineEnvVars({
 		schema: adresse('PAPERLESS_LINK')
 	},
 	PAPERLESS_NUR_LESEN: {
-		description: '"an": Kvit ändert in Paperless nichts. Zum Ausprobieren an einem echten Bestand.',
+		description: '"an": Kvit ändert in Paperless nichts.',
 		schema: (wert) => wert?.trim().toLowerCase() === 'an'
 	},
 	FELD_BETRAG: {

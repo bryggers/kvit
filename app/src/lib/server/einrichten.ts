@@ -91,7 +91,7 @@ export async function verbinden(e: { url: string; schluessel: string; link: stri
  * Liefert, was dort im Posteingang liegt.
  */
 async function selber_bestand(z: Zugang, konto: { username: string; superuser: boolean }): Promise<number[]> {
-	const hier = await db.select({ id: dokument.id, am: dokument.hinzugefuegtAm }).from(dokument);
+	const hier = await db.select({ id: dokument.id, am: dokument.hinzugefuegtAm, fehlt: dokument.fehlt }).from(dokument);
 	if (hier.length === 0) throw new EingabeFehler('Kvit führt noch kein Dokument und kann nicht vergleichen, ob es dasselbe Paperless ist. Bitte PAPERLESS_URL und PAPERLESS_TOKEN auf dem Server ändern.', 409);
 	const [gefunden, eingang] = await Promise.all([mehrere(hier.map((d) => d.id), z), im_eingang(z)]).catch((f) => {
 		console.warn('[paperless] Bestand nicht verglichen:', (f as Error).message);
@@ -100,11 +100,11 @@ async function selber_bestand(z: Zugang, konto: { username: string; superuser: b
 	const dort = new Map(gefunden.map((d) => [d.id, new Date(d.added).getTime()]));
 	const da = hier.filter((d) => dort.has(d.id));
 	const anders = da.some((d) => dort.get(d.id) !== d.am.getTime());
-	// Was anderen gehört, sieht in Paperless nur ein Superuser. Kvit hielte es für gelöscht.
-	if (!anders && da.length < hier.length && !konto.superuser) throw new EingabeFehler(`„${konto.username}“ sieht dort nicht alles, was Kvit führt. Bitte den Token eines Superusers nehmen.`, 422);
+	// Einem eingeschränkten Konto fehlen womöglich nur einzelne Freigaben.
+	if (!anders && !konto.superuser && hier.some((d) => !d.fehlt && !dort.has(d.id))) throw new EingabeFehler(`„${konto.username}“ sieht dort nicht alles, was Kvit führt. Prüfe die Lesefreigaben für dieses Konto.`, 422);
 	if (anders || da.length === 0) throw new EingabeFehler('Das ist ein anderes Paperless: Dort liegen andere Dokumente, Haken und Erledigtes passten nicht mehr dazu. Es bleibt bei der bisherigen Verbindung.', 409);
 	// Eine Kopie von gestern kennt alles bis gestern und nichts danach. Was jemand gelöscht hat, fehlt dagegen mittendrin.
 	const bis = Math.max(...da.map((d) => d.am.getTime()));
-	if (hier.some((d) => d.am.getTime() > bis)) throw new EingabeFehler('Dort fehlt, was zuletzt dazukam. Vermutlich ist das eine ältere Kopie, und Kvit vergäße Offenes und Haken. Es bleibt bei der bisherigen Verbindung.', 409);
+	if (hier.some((d) => !d.fehlt && d.am.getTime() > bis)) throw new EingabeFehler('Dort fehlt, was zuletzt dazukam. Vermutlich ist das eine ältere Kopie, und Kvit vergäße Offenes und Haken. Es bleibt bei der bisherigen Verbindung.', 409);
 	return eingang.map((d) => d.id);
 }

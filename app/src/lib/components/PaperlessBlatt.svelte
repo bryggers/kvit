@@ -99,12 +99,12 @@
 		<h3 class="blatt-kopf">Woher der Token kommt</h3>
 		<div class="blatt-karte">
 			<ol class="anleitung">
-				<li>In Paperless als Superuser anmelden, am besten mit einem eigenen Konto „kvit“.</li>
+				<li>In Paperless mit dem Konto für Kvit anmelden.</li>
 				<li>Oben rechts auf den Namen tippen, dann auf <strong>Mein Profil</strong>.</li>
 				<li>Das <strong>API-Authentifizierungstoken</strong> kopieren und oben einsetzen. Ist das Feld leer, erzeugt es der runde Pfeil daneben.</li>
 			</ol>
 		</div>
-		<p class="blatt-fussnote">Nur ein Superuser sieht auch, was anderen gehört. Mit einem eigenen Konto steht in Paperless im Verlauf, was Kvit geändert hat.</p>
+		<p class="blatt-fussnote">Gib private Dokumente in Paperless für dieses Konto frei. In Kvit sieht sie weiterhin nur die Person, der sie gehören.</p>
 	</form>
 </Formblatt>
 
