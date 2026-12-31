@@ -15,7 +15,7 @@ import { GET as wissen } from '../src/routes/dokument/wissen/+server';
 import { load as neu_laden } from '../src/routes/neu/+page.server';
 import { IBANS, kassenbon, LEER, posten, type Welt } from '../werkzeuge/probewelt/welt';
 import { an, fangen, leeren, person, postfach, styr_an, welt_an, welt_aus } from './hilfe';
-import { umgebung_setzen } from './umgebung';
+import { ki_setzen, umgebung_setzen } from './umgebung';
 
 let w: Welt;
 let anna: dok.Person;
@@ -77,6 +77,119 @@ async function tippen(was: 'einraeumen' | 'ausraeumen' | 'zuordnen' | 'vergessen
 	const { wert, wurf } = await fangen(() => (beleg[was] as (e: never) => Promise<any>)(ereignis(id, p, { ...text, ...felder })));
 	return wurf ? { status: wurf.status } : wert?.status ? { status: wert.status, fehler: wert.data.fehler } : { status: 200, ...wert };
 }
+
+describe('Artikel aus Paperless', () => {
+	const klar = 'NordKauf\nKassenbon\n31.12.2026 12:00\nBon-Nr 1234\nMilch 1L 2 Stk 2,00\nSUMME EUR 2,00\nBar bezahlt';
+	const unscharf = klar.replace('2 Stk 2,00', '2 Stk 1,00');
+	const modus = (BONERKENNUNG: 'auto' | 'paperless' | 'aus') => umgebung_setzen({ KI_NUR_BONS: true, BONERKENNUNG });
+	beforeEach(styr_an);
+	afterEach(() => { umgebung_setzen(); ki_setzen(); });
+
+	test('ohne Anbieter liest Kvit Artikel und bucht erst nach Bestätigung', async () => {
+		ki_setzen('aus');
+		const d = w.ablegen({ title: 'Scan', content: klar, added: vorhin(4) });
+		await lauf();
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', summe: 2, bereit: 1, eingeraeumt: false });
+		expect(befehle('einraeumen')).toHaveLength(0);
+		expect(befehle('abgleichen')[0].zeilen).toMatchObject([{ text: 'Milch 1L', anzahl: 2, packung: { menge: 1, einheit: 'l' } }]);
+		expect(await tippen('einraeumen', d.id)).toMatchObject({ status: 200 });
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('eine fehlende Packungsgröße wird nicht als Literzahl geraten', async () => {
+		modus('paperless');
+		const d = einkaufen({}, { content: klar.replace('Milch 1L', 'Milch') });
+		await lauf();
+		expect(await staende(d.id)).toEqual({ Milch: 'menge_fehlt' });
+		expect(befehle('einraeumen')).toHaveLength(0);
+	});
+
+	test('ein kurzer Supermarktbon braucht für den lokalen Abgleich keinen Bon-Titel', async () => {
+		modus('auto');
+		const d = einkaufen({}, { title: 'Scan', art: undefined, content: 'REWE\nMilch 1L 2,00\nSUMME 2,00 EUR\nGirocard 2,00' });
+		await lauf();
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', summe: 2, bereit: 1 });
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('ein unklarer kurzer Scan bekommt durch die lokale Prüfung keine Bildfreigabe', async () => {
+		modus('auto');
+		einkaufen({}, { title: 'Scan', art: undefined, content: 'REWE\nMilch 1L 1,00\nSUMME 2,00 EUR\nGirocard 2,00' });
+		await lauf();
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('„Noch einmal lesen“ gibt das Bild eines zuvor nur lokal erkannten Bons nicht frei', async () => {
+		modus('paperless');
+		const d = einkaufen({}, { title: 'Scan', art: undefined, content: 'REWE\nMilch 1L 2,00\nSUMME 2,00 EUR\nGirocard 2,00' });
+		await lauf();
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', summe: 2 });
+		d.content = 'Einladung zur Jahrestagung';
+		modus('auto');
+		await tippen('lesen', d.id);
+		expect(w.ki_anfragen).toBe(0);
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', summe: 2 });
+	});
+
+	test('bei Aus auch mit gespeichertem Anbieter keine Erkennung, nach dem Einschalten holt Kvit den Bon nach', async () => {
+		modus('aus');
+		const d = einkaufen({}, { content: klar });
+		await lauf();
+		expect(await gelesen(d.id)).toBeUndefined();
+		expect(await bons.koennte_bon_sein(await von(d.id))).toBe(false);
+		modus('paperless');
+		await lauf();
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', summe: 2 });
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('auch mit Anbieter geht nur der unvollständige Bon als Bild hinaus', async () => {
+		modus('auto');
+		const ganz = einkaufen({}, { title: 'Erster Scan', content: klar });
+		const rest = einkaufen({}, { title: 'Zweiter Scan', content: unscharf });
+		await lauf();
+		expect(await gelesen(ganz.id)).toMatchObject({ stand: 'gelesen', summe: 2 });
+		expect(await gelesen(rest.id)).toMatchObject({ stand: 'gelesen', summe: 10.8 });
+		expect(w.ki_anfragen).toBe(1);
+	});
+
+	test('bei einem Lesefehler bleibt der Bon lokal, auch bei manuellem Versuch, und ist nach einer Korrektur lesbar', async () => {
+		modus('paperless');
+		const d = einkaufen({}, { title: 'Scan', content: unscharf });
+		await lauf();
+		expect(await bons.noch_ungelesen(d.id)).toMatch(/Paperless/);
+		expect(await tippen('artikel', d.id)).toMatchObject({ status: 422 });
+		expect(befehle('abgleichen')).toHaveLength(0);
+		d.content = klar;
+		expect(await tippen('artikel', d.id)).toMatchObject({ status: 200 });
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', summe: 2 });
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('eine spätere Freigabe zur Bildprüfung holt nur passende offene Bons nach', async () => {
+		modus('paperless');
+		const d = einkaufen({}, { content: unscharf });
+		const brief = einkaufen({}, { title: 'Brief', content: 'Einladung zur Jahrestagung', art: undefined });
+		await lauf();
+		await tippen('artikel', brief.id);
+		expect(w.ki_anfragen).toBe(0);
+		modus('auto');
+		await lauf();
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', summe: 10.8 });
+		expect(w.ki_anfragen).toBe(1);
+	});
+
+	test('keine Artikel aus einer Rechnung oder einem Lohnzettel, auch auf Wunsch', async () => {
+		modus('paperless');
+		for (const art of ['Rechnung', 'Lohnabrechnung']) {
+			const d = einkaufen({}, { art, content: klar });
+			await lauf();
+			expect(await tippen('artikel', d.id)).toMatchObject({ status: 422 });
+		}
+		expect(befehle('abgleichen')).toHaveLength(0);
+		expect(w.ki_anfragen).toBe(0);
+	});
+});
 
 describe('KI nur für Kassenbons', () => {
 	beforeEach(() => umgebung_setzen({ KI_NUR_BONS: true }));

@@ -17,7 +17,7 @@
 	import Schalter from './Schalter.svelte';
 
 	type Stand = { url: string; fehler: string | null; selbst: boolean; liste: boolean };
-	let { ki, offen, vorschlag = '', styr, onschliessen, ongeaendert }: { ki: string | null; offen: boolean; /** Unter dieser Adresse hat Styr geantwortet. */ vorschlag?: string; styr: Stand | null; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
+	let { bonquelle, offen, vorschlag = '', styr, onschliessen, ongeaendert }: { bonquelle: string; offen: boolean; /** Unter dieser Adresse hat Styr geantwortet. */ vorschlag?: string; styr: Stand | null; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
 
 	let adresse = $state('');
 	let schluessel = $state('');
@@ -90,11 +90,11 @@
 	>
 		{#if styr}
 			<div class="blatt-karte" data-sofort>
-				<Schalter text="Bekanntes gleich einräumen" checked={styr.selbst} onchange={schalten('selbst')} />
+				{#if bonquelle !== 'Aus'}<Schalter text="Bekanntes gleich einräumen" checked={styr.selbst} onchange={schalten('selbst')} />{/if}
 				<Schalter text="Von der Einkaufsliste nehmen" checked={styr.liste} onchange={schalten('liste')} />
 			</div>
 			<p class="blatt-fussnote">
-				{styr.selbst
+				{bonquelle === 'Aus' ? bonhinweis(bonquelle) : styr.selbst
 					? 'Was du schon einmal eingeräumt hast, bucht Kvit gleich nach dem Lesen. Neues wartet auf dich.'
 					: 'Kvit liest den Bon, eingeräumt wird erst, wenn du am Beleg tippst.'}
 				{styr.liste ? 'Was auf dem Bon steht, verschwindet auch von der Einkaufsliste.' : 'Von der Einkaufsliste geht nur, was dort abgehakt ist.'}
@@ -116,7 +116,7 @@
 		{:else if styr?.fehler}
 			<p class="blatt-fussnote blatt-fehler">{styr.fehler}</p>
 		{:else if !styr}
-			<p class="blatt-fussnote">Styr führt Einkaufsliste und Vorrat. {bonhinweis(ki)} Styr bekommt keine Beträge und keine Dokumente.</p>
+			<p class="blatt-fussnote">Styr führt Einkaufsliste und Vorrat. {bonhinweis(bonquelle)} Styr bekommt keine Beträge und keine Dokumente.</p>
 		{/if}
 
 		{#if !styr}

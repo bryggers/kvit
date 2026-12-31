@@ -1,4 +1,4 @@
-import { ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL, KI_ADRESSE, KI_ANBIETER, KI_MODELL, KI_NUR_BONS, KI_SCHLUESSEL } from '$app/env/private';
+import { ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL, BONERKENNUNG, KI_ADRESSE, KI_ANBIETER, KI_MODELL, KI_NUR_BONS, KI_SCHLUESSEL } from '$app/env/private';
 
 type Werte = Partial<Record<'KI_ANBIETER' | 'KI_ADRESSE' | 'KI_MODELL' | 'KI_SCHLUESSEL' | 'ANTHROPIC_API_KEY' | 'ANTHROPIC_BASE_URL', string>>;
 export type Lesekonfig = {
@@ -37,11 +37,17 @@ export function ki_bilden(w: Werte): Lesekonfig | null {
 }
 
 /** Die Freigabe für Bonbilder gilt nie für den Text eines Dokuments. */
-export function ki_konfig(wofuer: 'bon' | 'dokument' = 'bon') {
+export function ki_konfig(wofuer: 'bon' | 'dokument' = KI_NUR_BONS ? 'bon' : 'dokument') {
 	if (KI_NUR_BONS && wofuer === 'dokument') return null;
+	if (wofuer === 'bon' && BONERKENNUNG !== 'auto') return null;
 	return ki_bilden({ KI_ANBIETER, KI_ADRESSE, KI_MODELL, KI_SCHLUESSEL, ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL });
 }
 export const ki_bereit = (wofuer: 'bon' | 'dokument' = 'bon') => ki_konfig(wofuer) !== null;
+
+export function bonquelle() {
+	if (BONERKENNUNG === 'aus') return 'Aus';
+	return empfaenger(ki_konfig('bon')) ?? 'Paperless';
+}
 
 /** Nur die Anzeige geht an den Browser. Keine Schlüssel, Modellnamen oder internen Adressen. */
 export function empfaenger(k = ki_konfig()) {

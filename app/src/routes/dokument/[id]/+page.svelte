@@ -575,7 +575,7 @@
 				<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || void doch_offen()}>Muss ich noch überweisen</button>
 			{/if}
 			{#if einkauf?.eingeraeumt}<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || void ausraeumen()}>Einräumen zurücknehmen</button>{/if}
-			{#if data.artikel_lesen}<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || (data.ki_nur_bons ? (bon_freigeben = true) : void artikel_lesen())}>Artikel lesen</button>{/if}
+			{#if data.artikel_lesen}<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || (data.ki_nur_bons && data.ki ? (bon_freigeben = true) : void artikel_lesen())}>Artikel lesen</button>{/if}
 			<button type="button" class="textknopf" aria-disabled={ruht} onclick={() => ruht || void neu_lesen()}>{beschaeftigt ? 'Einen Moment …' : 'Noch einmal lesen'}</button>
 		{/if}
 		{#if !data.nur_lesen && !data.offen}<button type="button" class="textknopf rot" onclick={() => (wegwerfen = true)}>In den Papierkorb</button>{/if}
@@ -636,8 +636,8 @@
 <ThemenBlatt offen={themen_offen} dokumente={[{ id }]} onschliessen={() => (themen_offen = false)} />
 <Aktionsblatt
 	offen={bon_freigeben}
-	nachricht={`Ist das ein Kassenbon? Kvit sendet die Seiten als Bild, den Titel und die Lebensmittelnamen aus Styr an ${data.ki === 'Eigener Server' ? 'deinen KI-Server' : data.ki}.`}
-	aktionen={[{ text: 'Bon senden und lesen', tun: () => void artikel_lesen() }]}
+	nachricht={`Ist das ein Kassenbon? Reicht der Paperless-Text nicht aus, sendet Kvit die Seiten als Bild, den Titel und die Lebensmittelnamen aus Styr an ${data.ki === 'Eigener Server' ? 'deinen KI-Server' : data.ki}.`}
+	aktionen={[{ text: 'Artikel lesen lassen', tun: () => void artikel_lesen() }]}
 	onabbrechen={() => (bon_freigeben = false)}
 />
 <Aktionsblatt

@@ -280,18 +280,17 @@ aus einem Satz wie „Zahlbar bis 02.01.2027“ ergänzen. Prüfe die Angaben vo
 
 Dafür muss Paperless das Original zum Herunterladen anbieten. Kvit prüft Dateien bis 32 MiB,
 XML bis 4 MiB und sucht GiroCodes auf den ersten beiden Seiten und der letzten Seite.
-Bei Widersprüchen bleibt die Überweisung aus. Fristen in gewöhnlichen Briefen und einzelne
-Artikel auf Kassenbons erkennt Kvit nur mit KI.
+Bei Widersprüchen bleibt die Überweisung aus. Für Fristen in gewöhnlichen Briefen braucht Kvit eine KI.
+Ist [Styr verbunden](#kassenbons-in-den-vorrat-styr), kann Kvit Artikel und Mengen direkt aus dem Text von Paperless lesen.
 
 **Mit KI** bleibt der bisherige Weg über den Dokumenttext erhalten. Wer schon
 `ANTHROPIC_API_KEY` eingetragen hat, braucht nichts zu ändern. Sonst wählt man in
 `.env` mit `KI_ANBIETER`, wer Dokumente und Bons lesen darf. Was Kvit schon ohne sie gelesen
 hat, bleibt, wie es ist. Am Beleg hilft dann „Noch einmal lesen“.
 
-**Nur Kassenbons lesen lassen.** Setze zusätzlich `KI_NUR_BONS=an` und verbinde [Styr](#kassenbons-in-den-vorrat-styr).
-Kvit liest die Dokumenttexte dann lokal. E-Rechnungen und GiroCodes funktionieren weiterhin.
+**Nur Bonbilder freigeben.** Setze zusätzlich `KI_NUR_BONS=an`. Dann liest Kvit die Dokumenttexte lokal.
 Die [App für Home Assistant](https://github.com/bryggers/kvit-homeassistant/blob/main/kvit/DOCS.md#kassenbons-automatisch-erkennen)
-verwendet immer diesen Modus. Dort wählst du den Anbieter in der App-Konfiguration.
+verwendet immer diesen Modus. Sie startet mit **Paperless**. Einen Bildanbieter kannst du in der App-Konfiguration wählen.
 
 | `KI_ANBIETER` | Weitere Angaben | Vorgabe für `KI_MODELL` |
 |---|---|---|
@@ -314,8 +313,9 @@ aber nicht jeder hört darauf, und ohne Grafikkarte dauert ein Beleg dann Minute
 Ollama hat ohne große Grafikkarte nur Platz für 4.096 Token, das sind zwei bis drei Seiten. Ist ein Beleg länger, lässt es den Anfang
 still weg und liest nur das Ende. Setze deshalb beim Dienst von Ollama die Umgebungsvariable `OLLAMA_CONTEXT_LENGTH=16384`.
 
-Danach `docker compose up -d`. In den Einstellungen unter „Verbindungen“ steht, wer Belege liest. Der gewählte Anbieter erhält Text, Titel, Art,
-Datum und Absender der zugelassenen Dokumente. Für Kassenbons muss das Modell Bilder lesen können.
+Danach `docker compose up -d`. In den Einstellungen unter „Verbindungen“ steht, wer Belege liest.
+Wenn du die KI für Dokumenttexte nutzt, erhält der Anbieter Text, Titel, Art, Datum und Absender der zugelassenen Dokumente.
+Für die optionale Bildprüfung muss das Modell Bilder lesen können.
 
 ## Kassenbons in den Vorrat (Styr)
 
@@ -347,13 +347,27 @@ dort. Sonst geht es von Hand:
 2. In Kvit unter Einstellungen › Verbindungen › Styr Adresse und Schlüssel eintragen. Steht Styr schon unter „Gefunden“, führt „Andere
    Adresse …“ dorthin.
 
-Mit KI liest Kvit danach neue Bons und die der letzten sieben Tage. **Bilder möglicher Kassenbons, ihre Titel und die Namen
-der Lebensmittel aus Styr gehen an den gewählten Anbieter.** Dazu gehören persönliche Bons. Verwechslungen und Kosten sind
-möglich. An Styr gehen Laden, Tag, Artikel und Mengen, keine Preise.
+Kvit prüft neue Bons und die der letzten sieben Tage. Es liest den Text aus Paperless, rechnet Mengen und Preise
+nach und vergleicht alle Zeilen mit der Endsumme. Pfand und Rabatte zählen zum Preis. Stornierte Artikel bleiben draußen.
+Öffne den Bon und prüfe **Für den Vorrat**. Ordne unbekannte Artikel zu, ergänze fehlende Mengen und tippe auf **Einräumen**.
+Styr merkt sich bestätigte Zuordnungen für denselben Laden und denselben Aufdruck. An Styr gehen Laden, Tag, Uhrzeit,
+Artikel und Mengen. Preise und Dokumente bleiben bei Kvit.
 
-Mit `KI_NUR_BONS=an` prüft Kvit automatisch nur einzelne Seiten ohne Dokumenttyp oder mit einem Belegtyp wie
-„Kassenbon“ oder „Quittung“. Hinweise auf eine ausstehende Zahlung schließen den Scan aus.
-Öffne einen übersehenen Bon und tippe auf „Artikel lesen“. Prüfe vor dem Bestätigen alle Seiten.
+In Docker bestimmt `BONERKENNUNG`, wie Kvit die Artikel liest.
+
+| Wert | Wirkung |
+|---|---|
+| `auto` (Vorgabe) | Kvit liest zuerst den Text. Reicht er nicht aus und hast du einen Bildanbieter eingerichtet, darf Kvit ihn um Hilfe bitten. |
+| `paperless` | Kvit nutzt nur den erkannten Text für die Artikel. Bei Lesefehlern berichtige den Text in Paperless und tippe in Kvit auf „Artikel lesen“. |
+| `aus` | Kvit überspringt die Bonerkennung. Was in Styr eingeräumt ist, bleibt dort. |
+
+**Bei der Bildprüfung erhält der Anbieter Bilder möglicher Kassenbons, ihre Titel und die Namen der Lebensmittel aus Styr.**
+Das gilt auch für persönliche Bons und offene Bons der letzten sieben Tage. Verwechslungen und Kosten sind möglich.
+Die Freigabe für Dokumenttexte regelst du unabhängig davon mit `KI_NUR_BONS`.
+
+Ohne Bildanbieter oder mit `KI_NUR_BONS=an` prüft Kvit automatisch nur einzelne Seiten ohne Dokumenttyp oder mit
+einem Belegtyp wie „Kassenbon“ oder „Quittung“. Hinweise auf eine ausstehende Zahlung schließen den Scan aus.
+Öffne einen übersehenen Bon und tippe auf „Artikel lesen“. Prüfe vor einer Bildfreigabe alle Seiten.
 Hat Paperless den Bon als „Rechnung“ abgelegt, ändere dort zuerst den Typ auf „Kassenbon“ und warte den Abgleich ab.
 
 Trennen lässt es sich auf beiden Seiten. Was eingeräumt ist, bleibt in Styr. Wer bisher einen kopierten Schlüssel hat, bekommt den engeren,

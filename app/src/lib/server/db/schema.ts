@@ -244,7 +244,7 @@ export const gesehen = pgTable(
 export const bon = pgTable('bon', {
 	/** Kein Fremdschlüssel: Löscht jemand den Beleg und scannt ihn besser noch einmal ein, soll Kvit den Bon wiedererkennen (bons.ts › aufraeumen). */
 	dokumentId: integer('dokument_id').primaryKey(),
-	/** `gelesen`, `keiner` (ist kein Kassenbon), `gescheitert`, `unklar` (die Datei war nicht zu haben, vielleicht ist es keiner) oder `wartet` (Styr antwortete nicht). */
+	/** `gelesen`, `keiner` (ist kein Kassenbon), `pruefen` (Bontext unvollständig), `gescheitert`, `unklar` (die Datei war nicht zu haben, vielleicht ist es keiner) oder `wartet` (Styr antwortete nicht). */
 	stand: text('stand').notNull(),
 	/** Wie oft es zuletzt hintereinander nicht ging, beim Lesen oder bei Styr, und wann. Danach richtet sich die Pause. */
 	versuche: smallint('versuche').notNull().default(0),

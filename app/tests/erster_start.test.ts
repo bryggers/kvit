@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { bonhinweis } from '#lib/klopfen';
 import { einmalig, erstmals, vorbereiten } from '#lib/server/erster_start';
-import { empfaenger, ki_bilden } from '#lib/server/lesen/ki_konfig';
+import { bonquelle, empfaenger, ki_bilden } from '#lib/server/lesen/ki_konfig';
 import { nur_lesen } from '#lib/server/lesemodus';
 import { paperless_zugang, zugang_vergessen } from '#lib/server/zugang';
 import { load as rahmen } from '../src/routes/+layout.server';
@@ -82,10 +82,13 @@ test('Hinweis folgt der Wahl, auch wenn ein alter Claude-Schlüssel gesetzt blei
 	const alt = { ANTHROPIC_API_KEY: 'test' };
 	expect(empfaenger(ki_bilden(alt))).toBe('Claude');
 	expect(empfaenger(ki_bilden({ ...alt, KI_ANBIETER: 'aus' }))).toBeNull();
-	expect(bonhinweis(null)).toContain('GiroCodes');
+	umgebung_setzen({ BONERKENNUNG: 'paperless' });
+	expect(bonquelle()).toBe('Paperless');
+	umgebung_setzen({ BONERKENNUNG: 'aus' });
+	expect(bonquelle()).toBe('Aus');
 	for (const [wahl, name] of [['openai', 'OpenAI'], ['kompatibel', 'Eigener Server']]) {
 		const ki = empfaenger(ki_bilden({ ...alt, KI_ANBIETER: wahl, KI_SCHLUESSEL: 'test', KI_ADRESSE: wahl === 'kompatibel' ? 'http://modell' : undefined }));
 		expect(ki).toBe(name);
-		expect(bonhinweis(ki)).toContain('Bonbild, den Titel und die Namen');
+		expect(bonhinweis(ki!)).toContain('Bonbild, den Titel und die Lebensmittelnamen');
 	}
 });

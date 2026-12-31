@@ -267,20 +267,24 @@ und räumt sie dort ein. **Kvit weiß, was auf dem Bon steht, Styr weiß, was da
 Deshalb fragt die Seite des Belegs Styr jedes Mal, und hier steht nur, wer zuletzt eingeräumt hat. Es geht in eine Richtung: Kvit
 fragt, Styr antwortet (`styr.ts`, dort `docs/kassenbon.md`).
 
-**Erkennen** (`bons.ts › vielleicht_bon`): schmales oder sehr langes Papier, drei typische Wendungen im Text oder ein Titel wie
-„Einkauf“. Lieber einmal zu oft, ob es einer ist, sagt danach die KI. Was zu überweisen ist oder was eine feste Regel gelesen hat, ist nie einer.
-Verkennt Kvit einen, gibt es am Beleg „Artikel lesen“.
+**Erkennen.** Mit Styr prüft `bons.ts` neue Belege und die letzten sieben Tage, außer bei `BONERKENNUNG=aus`.
+Ohne Bildanbieter oder mit `KI_NUR_BONS=an` kommen automatisch nur einzelne Seiten ohne Typ oder mit Belegtyp infrage.
+Für ein Bild braucht Kvit einen Bonhinweis im Titel oder Typ oder drei Textmerkmale, darunter ein Kassenmerkmal.
+Bei einer IBAN genügen Titel und Typ allein nicht. Zahlungsaufforderungen bleiben außen vor.
+Für kurze Supermarktbelege kann der lokale Abgleich mit weniger Merkmalen auskommen. Damit ist kein Bild freigegeben.
+Bei allgemeiner Dokument-KI berücksichtigt `vielleicht_bon` auch die Seitenform.
 
-Mit `KI_NUR_BONS=an` sperrt `ki_konfig` Dokumentanfragen bei der Auswahl des Lesewegs und vor dem Versand.
-Die App für Home Assistant setzt das auch dann, wenn noch kein Anbieter gewählt ist. Zur automatischen Erkennung
-braucht Kvit eine einzelne Seite ohne Typ oder mit Belegtyp und einen eindeutigen Bonhinweis im Titel oder Typ
-oder drei Textmerkmale, darunter ein Kassenmerkmal. Bei einer IBAN genügen Titel und Typ allein nicht.
-Zahlungsaufforderungen bleiben lokal. Bei „Artikel lesen“ bestätigt man den Versand auch für mehrseitige Bons.
+**Text.** `lesen/bontext.ts` sucht die Endsumme und Artikel mit Preisen. Eine Mengenzeile direkt vor oder nach dem
+Artikel zählt nur, wenn der Einzelpreis genau zu einer der beiden benachbarten Zeilen passt. `bon_pruefen` fasst
+gleiche Artikel zusammen, prüft Stornos und rechnet die Summe in Cent nach. Bleibt ein möglicher Bon ohne Bildanbieter
+unklar, bekommt er den Stand `pruefen`. Nach einer Textkorrektur hilft „Artikel lesen“. Schaltet man die Bildprüfung
+ein, prüft Kvit offene Bons der letzten sieben Tage erneut. Ein früherer Tipp im lokalen Modus gibt kein Bild frei.
 
-**Lesen** (`lesen/bon.ts`) vom **Bild**, nicht aus dem Text: Bei Thermopapier wirft die Texterkennung Spalten und Zeilen
-durcheinander. Ein langer Bon geht in Streifen hinaus, die sich überlappen, denn die Claude-API verkleinerte ihn sonst auf
-unleserlich (`seiten.ts › streifen_teilen`). Geprüft wird durch Nachrechnen: Alle Preise zusammen müssen die Summe ergeben, auf den
-Cent. Sonst liest Kvit noch einmal. Geht es dann nicht auf, steht das am Beleg, und von selbst geschieht nichts.
+**Bilder.** Nur mit `BONERKENNUNG=auto`, einem eingerichteten Anbieter und unklarem Text liest `lesen/bon.ts` das Bild.
+Die App für Home Assistant setzt `KI_NUR_BONS=an`. Damit sperrt `ki_konfig` Dokumentanfragen bei der Auswahl des Lesewegs
+und vor dem Versand. Bei „Artikel lesen“ kann man dann auch mehrseitige Bons bestätigen. Lange Bons gehen in
+überlappenden Streifen hinaus (`seiten.ts › streifen_teilen`). Geht die Summe nicht auf, fragt Kvit ein zweites Mal.
+Stimmt sie danach immer noch nicht, zeigt Kvit das am Beleg und räumt nichts von selbst ein.
 
 - Mit hinaus gehen die Namen der Lebensmittel aus Styr, damit die Vorschläge passen. Antwortet Styr nicht, wartet der Bon bis zu
   zwei Wochen darauf, und am Beleg steht, warum: Ohne die Namen wären die Vorschläge schlecht, und zwar für immer.

@@ -104,12 +104,12 @@ Wortteile genügen, auch mehrere: „versich“, „38,20“ oder „becker 2024
 | Freiwillig | Dann |
 |---|---|
 | [Claude, OpenAI oder ein eigener KI-Server](docs/betrieb.md#lesen-mit-und-ohne-ki) | liest Kvit freie Texte, etwa Fristen in Briefen. Zahlungsdaten aus XRechnungen, ZUGFeRD und GiroCodes in PDFs erkennt Kvit auch ohne KI |
-| [Styr](https://github.com/sty-re/styr), neuer als 0.2.0 | räumt Kvit dort Kassenbons in den Vorrat ([so verbindet man beide](docs/betrieb.md#kassenbons-in-den-vorrat-styr)). Dafür braucht Kvit eine KI, die Bilder lesen kann |
+| [Styr](https://github.com/sty-re/styr), neuer als 0.2.0 | liest Kvit Artikel aus dem Text von Paperless und räumt sie mit dir in den Vorrat. [So verbindest du beide](docs/betrieb.md#kassenbons-in-den-vorrat-styr) |
 | Anmeldedienst mit OpenID Connect, etwa Authentik, Keycloak oder Pocket ID | meldet man sich darüber an, sonst mit dem Konto aus Paperless |
 
-Soll die KI nur Kassenbons für Styr lesen, setze `KI_NUR_BONS=an`. Die [App für Home Assistant](https://github.com/bryggers/kvit-homeassistant/blob/main/kvit/DOCS.md#kassenbons-automatisch-erkennen) nutzt nur diesen Modus. Die Erkennung ist dort anfangs aus. Nach der Freigabe gehen Bilder möglicher Kassenbons, deren Titel und die Lebensmittelnamen aus Styr an den Anbieter. Das betrifft auch persönliche Bons und die letzten sieben Tage. Kvit kann einen Beleg verwechseln.
+Für Kassenbons genügt die Texterkennung von Paperless. In der [App für Home Assistant](https://github.com/bryggers/kvit-homeassistant/blob/main/kvit/DOCS.md#kassenbons-automatisch-erkennen) ist **Paperless** voreingestellt. Wenn du einen Bildanbieter wählst, bekommt er nur bei unklarem Text das Bild eines möglichen Bons, den Titel und die Lebensmittelnamen aus Styr. Das betrifft auch persönliche Bons und die letzten sieben Tage. Kvit kann einen Beleg verwechseln.
 
-Mit KI für alle Dokumente gehen Text, Titel, Absender, Art und Datum an den gewählten Anbieter. Ist zusätzlich Styr verbunden, geht von allem, was nach Kassenbon aussieht, auch das Bild hinaus, dazu die Namen der Lebensmittel aus Styr. Lohnabrechnungen bleiben im Haus, weitere Typen nennt man in `KI_OHNE`. Fehlt der Typ in Paperless, geht auch eine Lohnabrechnung hinaus.
+In Docker kannst du mit `BONERKENNUNG=paperless` Bonbilder ausschließen. Eine KI für Dokumente erhält unabhängig davon Text, Titel, Absender, Art und Datum. Lohnabrechnungen bleiben im Haus, weitere Typen nennt man in `KI_OHNE`. Fehlt der Typ in Paperless, geht auch eine Lohnabrechnung hinaus. Setze `KI_NUR_BONS=an`, wenn Kvit Dokumenttexte nur lokal lesen soll.
 
 Mit Schreibzugriff füllt Kvit in Paperless die Felder Betrag, Fällig am und Erledigt am, wenn nötig legt es sie an. Das Eingangs-Tag nimmt es weg, sobald alle abgehakt haben, die jedes Dokument gemeldet bekommen. Nach neunzig Tagen geschieht das von selbst, außer Kvit konnte es nicht lesen. Sonst ändert es dort nur, was man selbst berichtigt, hinzufügt oder wegwirft. Weggeworfenes liegt dort im Papierkorb.
 

@@ -14,7 +14,7 @@
 	import type { Gast } from '#lib/server/klopfen';
 
 	/* Mit Vorgabe: Nach dem Zurückspielen einer älteren Fassung fragt eine offene Seite noch einen Server, der das nicht kennt. */
-	let { ki, gaeste = [] }: { ki: string | null; gaeste?: Gast[] } = $props();
+	let { bonquelle, gaeste = [] }: { bonquelle: string; gaeste?: Gast[] } = $props();
 
 	/** Was gerade dasteht, auch noch beim Hinausfahren. */
 	let frage = $state<Gast | null>(null);
@@ -94,7 +94,7 @@
 			<ul>
 				<li><span>{name} darf hier</span><span class="neben">{TEXTE[frage.app].hier}</span></li>
 				<li><span>Kvit darf dort</span><span class="neben">{TEXTE[frage.app].dort}</span></li>
-				<li><span>{ki ?? 'Ohne KI'}</span><span class="neben">{bonhinweis(ki)}</span></li>
+				<li><span>{bonquelle}</span><span class="neben">{bonhinweis(bonquelle)}</span></li>
 			</ul>
 			<p class="ort">{frage.ort}</p>
 			<button type="button" class="erlauben" aria-disabled={sendet} onclick={() => void antworten('erlauben')}>{sendet ? 'Einen Augenblick …' : 'Erlauben'}</button>

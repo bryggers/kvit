@@ -1,14 +1,8 @@
 /**
- * Einen Kassenbon Zeile für Zeile lesen: was gekauft wurde, wie viel davon,
- * was es kostete. Daraus macht Styr Vorrat (lib/server/bons.ts).
- *
- * Gelesen wird vom **Bild**, nicht aus dem Text der Texterkennung: Die wirft
- * bei Thermopapier Spalten und Zeilen durcheinander, und dann gehört der
- * Preis zum falschen Artikel.
- *
- * Geprüft wird durch Nachrechnen: Alle Zeilen zusammen müssen die Summe auf
- * dem Bon ergeben. Tun sie es nicht, liest Kvit noch einmal. Stimmt es auch
- * dann nicht, steht das dabei, und von selbst wird nichts gebucht.
+ * Zeilen aus dem Paperless-Text und aus der optionalen Bildprüfung durchlaufen
+ * dieselbe Kontrolle. Kvit rechnet die Summe nach und ordnet Stornos zu.
+ * Reicht der Text nicht, kann ein freigegebener Anbieter das Bild lesen.
+ * Stimmen die Preise dann noch nicht, bleibt das Einräumen dem Haushalt überlassen.
  */
 import { z } from 'zod';
 import { tag_schluessel } from '#lib/zeit';
@@ -35,7 +29,7 @@ export type BonPosten = {
 	preis: number;
 	/** Etwas, das man auf Vorrat haben kann. Blumen, Zeitschriften und Tragetaschen sind es nicht. */
 	ware: boolean;
-	/** Der Name aus Styr, den die KI dafür hält. Nur ein Vorschlag. */
+	/** Ein passender Name aus Styr. Nur ein Vorschlag. */
 	vorschlag: string | null;
 };
 export type BonGelesen = {
@@ -75,7 +69,7 @@ const Fund = z.object({
 	waehrung: z.string().nullable().describe('Währung der Preise als Kürzel mit drei Buchstaben: „EUR“, „DKK“'),
 	zeilen: z.array(Zeile).describe('Jede Zeile mit einem Preis zwischen Kopf und Summe, von oben nach unten')
 });
-type Fund = z.infer<typeof Fund>;
+export type Fund = z.infer<typeof Fund>;
 
 const ANWEISUNG = `Du liest Kassenbons ab. Ein Bon kommt als Bild, ein langer in mehreren Streifen von oben nach unten. Die Streifen überlappen um höchstens zwei Zeilen: Nur die ersten zwei Zeilen eines Streifens können dieselben sein wie die letzten zwei des vorigen, die zählen dann einmal. Alles andere zählt, auch wenn dieselben Artikel weiter oben schon einmal vorkamen.
 

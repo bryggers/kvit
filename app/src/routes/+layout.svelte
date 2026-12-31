@@ -455,7 +455,7 @@
 	{#if data.benutzer}
 		<EinstellungenBlatt />
 		{#if !data.nur_lesen}<HinzufuegenBlatt />{/if}
-		<Klopft ki={data.ki} gaeste={data.klopft} />
+		<Klopft bonquelle={data.bonquelle} gaeste={data.klopft} />
 	{/if}
 </div>
 

@@ -360,7 +360,7 @@
 			</li>
 		</ul>
 		<p class="fuss">
-			Erlaube die Verbindung auch in Styr. {bonhinweis(data.ki)}
+			Erlaube die Verbindung auch in Styr. {bonhinweis(data.bonquelle)}
 		</p>
 	</section>
 {/if}
@@ -392,11 +392,11 @@
 		{:else if data.styr}
 			<li><div class="zeile" {...EIN_SATZ}><span class="haupt">Styr</span><span class="wert" class:fehler={data.styr === 'gestört'}>{data.styr}</span></div></li>
 		{/if}
-		<li><div class="zeile" {...EIN_SATZ}><span class="haupt">{data.ki_nur_bons ? 'Kassenbons' : data.ki ? 'Belege liest' : 'Belege lesen'}</span><span class="wert" class:fehler={data.ki && data.ki_stoerung}>{data.ki ?? (data.ki_nur_bons ? 'Aus' : 'Ohne KI')}{data.ki && data.ki_stoerung ? ', zuletzt gestört' : ''}</span></div></li>
+		<li><div class="zeile" {...EIN_SATZ}><span class="haupt">{data.ki_nur_bons ? 'Kassenbons' : data.ki ? 'Belege liest' : 'Belege lesen'}</span><span class="wert" class:fehler={data.ki && data.ki_stoerung}>{data.ki_nur_bons ? data.bonquelle : data.ki ?? 'Ohne KI'}{data.ki && data.ki_stoerung ? ', zuletzt gestört' : ''}</span></div></li>
 	</ul>
 	{#if data.ki && data.ki_stoerung}<p class="fuss">{data.ki_stoerung} {data.ki_nur_bons ? 'Kvit versucht später noch einmal, die Artikel zu lesen.' : 'Was Kvit deshalb nicht lesen kann, heißt „bitte ansehen“. Es versucht es von selbst wieder.'}</p>{/if}
 	{#if data.kein_superuser}<p class="fuss">Kvits Konto ist in Paperless kein Superuser. Für private Belege braucht es eine Freigabe.</p>{/if}
-	{#if !nebenan.length && (data.ki_nur_bons || !data.ki || data.ki === 'Eigener Server')}<p class="fuss">{bonhinweis(data.ki)}</p>{/if}
+	{#if !nebenan.length && (data.ki_nur_bons || data.styr || data.styr_zugang?.stand)}<p class="fuss">{bonhinweis(data.bonquelle)}</p>{/if}
 </section>
 
 <section class="gruppe">
@@ -412,7 +412,7 @@
 <p class="fassung">Kvit {data.version}</p>
 
 {#if data.zugang}<PaperlessBlatt offen={paperless_offen} zugang={data.zugang} onschliessen={() => (paperless_offen = false)} ongeaendert={neu_laden} />{/if}
-{#if data.styr_zugang}<StyrBlatt ki={data.ki} offen={styr_offen} {vorschlag} styr={data.styr_zugang.stand} onschliessen={() => (styr_offen = false)} ongeaendert={styr_geaendert} />{/if}
+{#if data.styr_zugang}<StyrBlatt bonquelle={data.bonquelle} offen={styr_offen} {vorschlag} styr={data.styr_zugang.stand} onschliessen={() => (styr_offen = false)} ongeaendert={styr_geaendert} />{/if}
 <Anklopfen bei={klopft_an} onschliessen={() => (klopft_an = null)} onverbunden={umsehen} onvonhand={() => von_hand(nebenan[0]?.url ?? '')} />
 
 <style>

@@ -154,6 +154,14 @@ export const variables = defineEnvVars({
 
 	/* --- Lesen mit KI (freiwillig) -------------------------------------- */
 	KI_ANBIETER: { description: 'claude, openai, kompatibel oder aus. Ohne Angabe wie bisher Claude mit ANTHROPIC_API_KEY, sonst ohne KI.', schema: freiwillig },
+	BONERKENNUNG: {
+		description: 'paperless liest den Text lokal, auto nutzt bei Bedarf den gewählten Bildanbieter, aus schaltet die Bonerkennung ab.',
+		schema: (wert) => {
+			const modus = freiwillig(wert) ?? 'auto';
+			if (modus !== 'auto' && modus !== 'paperless' && modus !== 'aus') throw new Error('Für BONERKENNUNG gilt paperless, auto oder aus.');
+			return modus;
+		}
+	},
 	KI_NUR_BONS: {
 		description: 'Mit „an“ darf nur die Bonerkennung Bilder an den Anbieter schicken. Dokumenttexte liest Kvit lokal.',
 		schema: (wert) => {

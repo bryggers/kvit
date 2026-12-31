@@ -16,7 +16,7 @@
  */
 import { and, asc, eq, exists, gte, inArray, isNotNull, isNull, lt, ne, not, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { KI_NUR_BONS } from '$app/env/private';
+import { BONERKENNUNG, KI_NUR_BONS } from '$app/env/private';
 import { tag_mit_monat } from '#lib/dokument';
 import { menge_text, type Einkauf, type EinkaufZeile, type Wissen } from '#lib/styr';
 import { tag_schluessel, zeitpunkt } from '#lib/zeit';
@@ -26,6 +26,7 @@ import { benutzer, bon, dokument, type Bon, type Dokument } from './db/schema';
 import { gesehen_setzen, ist_gesehen, vom_bon_ergaenzen, vorhanden, vorname, zahlung_unklar, type Person } from './dokumente';
 import { EingabeFehler } from './fehler';
 import { bon_lesen } from './lesen/bon';
+import { bon_aus_text } from './lesen/bontext';
 import { ki_bereit } from './lesen/ki';
 import { tage_zwischen } from './lesen/text';
 import { melden } from './live';
@@ -122,13 +123,14 @@ const noch_zu_zahlen = (text: string) => iban(text) || ZAHLUNGSAUFFORDERUNG.test
 export async function bons_lesen(jetzt = new Date()): Promise<number> {
 	await belege_ergaenzen();
 	await aufraeumen(jetzt);
-	if (!(await styr_zugang())) return 0;
+	if (BONERKENNUNG === 'aus' || !(await styr_zugang())) return 0;
 	// Stand irgendwo „antwortet gerade nicht“, laden die offenen Seiten neu, sobald Styr wieder da ist.
 	if (await styr_wieder_da()) melden();
 	const vor = (tage: number) => new Date(jetzt.getTime() - tage * TAG);
 	const ging_nicht = and(lt(bon.versuche, HOECHSTENS_VERSUCHE), wieder_dran(jetzt));
 	const fehlt_noch = or(
 		and(inArray(bon.stand, ['gescheitert', 'unklar']), ging_nicht),
+		ki_bereit() ? and(eq(bon.stand, 'pruefen'), gte(dokument.hinzugefuegtAm, vor(FRISCH_TAGE))) : undefined,
 		and(eq(bon.stand, 'wartet'), gte(bon.versuchtAm, vor(WARTEN_TAGE))),
 		// Gelesen, aber Styr hat noch nicht dazu gesagt, was das ist. Ein zweiter Scan ist erst dran, wenn es den ersten nicht mehr gibt.
 		and(eq(bon.stand, 'gelesen'), isNull(bon.abgeglichenAm), isNull(original.id), ging_nicht)
@@ -151,7 +153,6 @@ export async function bons_lesen(jetzt = new Date()): Promise<number> {
 		if (Date.now() - beginn > LESEN_HOECHSTENS_MS) break;
 		// Was gerade in den Papierkorb kommt, ruht (papierkorb.ts).
 		if (im_papierkorb(d.id) || (!wissen && b)) continue;
-		if (b?.stand !== 'gelesen' && !ki_bereit()) continue;
 		try {
 			if (b?.stand === 'gelesen') await mit_styr_abgleichen(d.id, jetzt);
 			else if ((await einlesen(d, jetzt, false, wissen)) === 'keiner') continue;
@@ -180,10 +181,18 @@ function einlesen(d: Dokument, jetzt: Date, gefragt: boolean, wissen?: Wissen | 
 
 const bon_zu = async (id: number): Promise<Bon | undefined> => (await db.select().from(bon).where(eq(bon.dokumentId, id)))[0];
 
+function kurzer_bon(d: Dokument, p: PlDokument, art: string | null): boolean {
+	if (sicher_keiner(d) || p.page_count !== 1 || (art && !ist_beleg(art))) return false;
+	const text = p.content ?? '';
+	if (noch_zu_zahlen(text) || !/\b(?:gesamt(?:betrag|summe)?|summe|total|zu zahlen|endbetrag)\b/i.test(text)) return false;
+	return /\b(?:kassenbon|kassenbeleg|bon[- ]?nr|tse|rückgeld)\b/i.test(text) ||
+		((ist_beleg(art) || LADEN.test(text.slice(0, 180))) && /\b(?:bar|girocard|kartenzahlung)\b/i.test(text));
+}
+
 /** Sieht der Beleg nach einem Kassenbon aus? Seine Datei holt Kvit nur, wenn es darauf ankommt. */
 async function sieht_so_aus(d: Dokument, p: PlDokument, art: string | null): Promise<boolean> {
 	if (sicher_keiner(d) || (p.page_count ?? 1) > HOECHSTENS_BONSEITEN) return false;
-	if (KI_NUR_BONS) {
+	if (KI_NUR_BONS || !ki_bereit()) {
 		const text = p.content ?? '';
 		if (p.page_count !== 1) return false;
 		const eindeutig = KASSE.test(text) && bontext(text);
@@ -206,10 +215,11 @@ async function sieht_so_aus(d: Dokument, p: PlDokument, art: string | null): Pro
 async function lesen_und_sichern(d: Dokument, jetzt: Date, verlangt: boolean, wissen?: Wissen | null): Promise<Ausgang> {
 	const vorher = await bon_zu(d.id);
 	const gut = vorher?.stand === 'gelesen';
-	const gefragt = verlangt || (vorher?.gefragt ?? false);
+	const gefragt = verlangt || (vorher?.gefragt === true && !gut);
 	const sichern = async (werte: Omit<typeof bon.$inferInsert, 'dokumentId'>) => {
 		const leer = { laden: null, tag: null, uhrzeit: null, summe: null, waehrung: null, stimmt: false, stornoOffen: false, bezahlt: false, posten: [], doppeltVon: null, nummer: null, bereit: 0, abgeglichenAm: null, eingeraeumt: false, eingeraeumtAm: null, eingeraeumtVon: null };
-		const alles = { ...leer, versuche: 0, versuchtAm: jetzt, gefragt, ...werte };
+		// Ein Tipp im lokalen Modus ist keine Freigabe für einen später eingerichteten Bildanbieter.
+		const alles = { ...leer, versuche: 0, versuchtAm: jetzt, gefragt: gefragt && ki_bereit(), ...werte };
 		await db.insert(bon).values({ dokumentId: d.id, ...alles }).onConflictDoUpdate({ target: bon.dokumentId, set: alles });
 	};
 	const keiner = async (): Promise<Ausgang> => (gut ? 'behalten' : (await sichern({ stand: 'keiner' }), 'keiner'));
@@ -222,17 +232,29 @@ async function lesen_und_sichern(d: Dokument, jetzt: Date, verlangt: boolean, wi
 		if (!p) return gut ? 'behalten' : 'keiner';
 		const { art } = await namen(p);
 		if (vertraulich(d.art) || vertraulich(art)) return await keiner();
-		if (KI_NUR_BONS) {
+		if (KI_NUR_BONS || !ki_bereit()) {
 			if (sicher_keiner(d) || (art && !ist_beleg(art)) || (d.art && !ist_beleg(d.art))) return await keiner();
 			if (ZAHLUNGSAUFFORDERUNG.test(p.content ?? '')) return await keiner();
 		}
-		if (!gefragt && !(await sieht_so_aus(d, p, art))) return await keiner();
+		const bild_erlaubt = gefragt || await sieht_so_aus(d, p, art);
+		// Ein kurzer Bon kann für den lokalen Abgleich reichen, ohne ein Bild freizugeben.
+		if (!bild_erlaubt && !kurzer_bon(d, p, art)) return await keiner();
 		sicher_einer = true;
 		if (wissen === null) return await wartet();
 		const w = wissen ?? (await kassenbon<Wissen>('wissen'));
 		// Eben getrennt: Dann geht auch kein Bild mehr hinaus.
 		if (!w || !(await styr_zugang())) throw new StyrFehler('Styr ist nicht mehr verbunden.', 0);
-		const g = await bon_lesen(await streifen(d.id), p.title, w.lebensmittel.map((l) => l.name));
+		const namen_im_vorrat = w.lebensmittel.map((l) => l.name);
+		let g = bon_aus_text(p.content ?? '', namen_im_vorrat);
+		if (!g) {
+			if (!ki_bereit()) {
+				if (gut) return 'behalten';
+				await sichern({ stand: 'pruefen' });
+				return 'keiner';
+			}
+			if (!bild_erlaubt) return await keiner();
+			g = await bon_lesen(await streifen(d.id), p.title, namen_im_vorrat);
+		}
 		if (!g || g.posten.length === 0) return await keiner();
 
 		// Ein verlesenes Jahr ließe Styr am falschen Tag nach dem Einkauf suchen.
@@ -342,11 +364,14 @@ const vielleicht_derselbe = (b: Bon) =>
 /** „Artikel lesen“ und „Noch einmal lesen“ am Beleg. Was dabei nicht ging, steht als Satz da. */
 export async function bon_neu_lesen(d: Dokument, gefragt: boolean): Promise<void> {
 	try {
-		if (!ki_bereit() || !(await styr_zugang())) return;
+		if (BONERKENNUNG === 'aus' || !(await styr_zugang())) {
+			if (gefragt) throw new EingabeFehler(BONERKENNUNG === 'aus' ? 'Die Bonerkennung ist ausgeschaltet.' : 'Verbinde zuerst Styr in den Einstellungen.', 422);
+			return;
+		}
 		const da = await bon_zu(d.id);
 		if (da?.stand === 'gelesen' && da.eingeraeumt) return;
-		const ausgang = await einlesen(d, new Date(), gefragt || da?.stand === 'gelesen').finally(melden);
-		if (gefragt && ausgang === 'keiner') throw new EingabeFehler('Kvit findet darauf keine Artikel.', 422);
+		const ausgang = await einlesen(d, new Date(), gefragt).finally(melden);
+		if (gefragt && ausgang === 'keiner') throw new EingabeFehler(!ki_bereit() ? TEXT_UNKLAR : 'Kvit findet darauf keine Artikel.', 422);
 	} finally {
 		// Der Beleg selbst ist eben neu gelesen worden. Fand sich dabei kein Betrag, weiß ihn der Bon noch.
 		await belege_ergaenzen(d.id);
@@ -695,18 +720,22 @@ export async function bon_marken(ids: number[]): Promise<Map<number, Bonmarke>> 
 
 /** Lässt sich an diesem Beleg „Artikel lesen“ anbieten? Nur, wo ein Bon sein könnte und Kvit keinen erkannt hat. */
 export async function koennte_bon_sein(d: Dokument): Promise<boolean> {
-	if (d.aufgabe !== null || vertraulich(d.art) || !ki_bereit() || !(await styr_zugang())) return false;
-	if (sicher_keiner(d) || (KI_NUR_BONS && d.art && !ist_beleg(d.art))) return false;
+	if (d.aufgabe !== null || vertraulich(d.art) || BONERKENNUNG === 'aus' || !(await styr_zugang())) return false;
+	if (sicher_keiner(d) || ((KI_NUR_BONS || !ki_bereit()) && d.art && !ist_beleg(d.art))) return false;
 	if (!(ist_beleg(d.art) || d.art === null || d.zahlweise === 'unklar')) return false;
 	const b = await bon_zu(d.id);
 	return !b || (b.stand !== 'gelesen' && !wartet_noch(b));
 }
 const wartet_noch = (b: Bon) => b.stand === 'wartet' && Date.now() - b.versuchtAm.getTime() < WARTEN_TAGE * TAG;
 
+const TEXT_UNKLAR = 'Kvit konnte Artikel und Summe im Paperless-Text nicht sicher zuordnen. Prüfe den Text in Paperless und tippe danach auf „Artikel lesen“.';
+
 /** Ließ sich der Bon noch nicht lesen, steht das am Beleg, solange Kvit es noch versucht. Sonst sähe es aus, als wäre es keiner. */
 export async function noch_ungelesen(id: number): Promise<string | null> {
+	if (BONERKENNUNG === 'aus') return null;
 	const b = (await styr_zugang()) && (await bon_zu(id));
 	if (!b) return null;
+	if (b.stand === 'pruefen') return TEXT_UNKLAR;
 	const styr = (await styr_stand())?.fehler;
 	if (wartet_noch(b) && styr) return `${styr} Kvit liest die Artikel, sobald es wieder geht.`;
 	return wartet_noch(b) || (b.stand === 'gescheitert' && b.versuche < HOECHSTENS_VERSUCHE) ? 'Die Artikel ließen sich noch nicht lesen. Kvit versucht es weiter.' : null;

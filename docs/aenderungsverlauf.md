@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## 0.8.8 (2026-12-31)
+
+- Mit Styr liest Kvit Artikel, Stückzahlen und Gewichte aus dem Text von Paperless. Dafür brauchst du keinen KI-Schlüssel.
+- Kvit rechnet die Preise nach. Bleibt ein Bon unklar, kannst du den Text in Paperless berichtigen und auf „Artikel lesen“ tippen.
+- Mit einem eingerichteten Bildanbieter prüft Kvit zuerst den Text. In Docker schließt `BONERKENNUNG=paperless` Bonbilder aus. Mit `BONERKENNUNG=aus` schaltest du die Erkennung ab.
+
 ## 0.8.7 (2026-12-31)
 
 - Mit `KI_NUR_BONS=an` liest Kvit Artikel auf Kassenbons für Styr. Die Texte anderer Dokumente bleiben bei Kvit. E-Rechnungen und GiroCodes liest Kvit weiter lokal.
