@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## 0.8.9 (2026-12-31)
+
+- Mit Styr liest Kvit Artikel und Mengen direkt aus dem Text von Paperless. Dafür brauchst du keinen KI-Schlüssel.
+- Bei einem bezahlten Bon zeigt Kvit den geprüften Endbetrag auch ohne KI an. Fehlende Beträge ergänzt Kvit beim nächsten Abgleich. Der Vorrat bleibt dabei unverändert.
+- In Docker schließt `BONERKENNUNG=paperless` Bonbilder aus. Die Voreinstellung `auto` nutzt einen eingerichteten Bildanbieter nur bei unklarem Text.
+
 ## 0.8.8 (2026-12-31)
 
 - Mit Styr liest Kvit Artikel, Stückzahlen und Gewichte aus dem Text von Paperless. Dafür brauchst du keinen KI-Schlüssel.

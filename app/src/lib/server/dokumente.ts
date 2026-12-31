@@ -772,7 +772,18 @@ const ZWEI_KONTEN = 'Diese Rechnung kam zweimal, mit verschiedenen Bankverbindun
 /** Gelesen, aber ob und wie viel bezahlt ist, war dem Text nicht zu entnehmen. */
 export const zahlung_unklar = and(
 	isNull(dokument.aufgabe),
-	or(eq(dokument.stand, 'ungelesen'), and(eq(dokument.stand, 'gelesen'), or(isNull(dokument.zahlweise), eq(dokument.zahlweise, 'unklar'))))
+	or(
+		eq(dokument.stand, 'ungelesen'),
+		and(
+			eq(dokument.stand, 'gelesen'),
+			or(
+				isNull(dokument.zahlweise),
+				eq(dokument.zahlweise, 'unklar'),
+				// Ohne Dokument-KI bedeutet „keine“ nur, dass keine Zahlungsanweisung gefunden wurde.
+				and(eq(dokument.gelesenMit, 'regel:keine-ki'), eq(dokument.zahlweise, 'keine'))
+			)
+		)
+	)
 )!;
 /**
  * Der Kassenbon ging auf den Cent auf (bons.ts): Dann ist er bezahlt, und den Betrag kennt Kvit auch, wenn die

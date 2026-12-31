@@ -96,6 +96,33 @@ describe('Artikel aus Paperless', () => {
 		expect(w.ki_anfragen).toBe(0);
 	});
 
+	test('bei einem Bon ohne Dokumenttyp übernimmt Kvit den geprüften Endbetrag aus dem Paperless-Text', async () => {
+		modus('paperless');
+		const content = 'Frischemarkt\nKassenbon\nBon-Nr 4321\nÄpfel 1,50 A\n0,750 kg x 2,00 EUR/kg\nPfand 0,25 B\nCoupon 0,10-\nSUMME EUR 1,65\nBar bezahlt';
+		const d = w.ablegen({ title: 'Scan', content, added: vorhin(4) });
+		await lauf();
+		expect(await gelesen(d.id)).toMatchObject({ summe: 1.65, bezahlt: true });
+		expect(await von(d.id)).toMatchObject({ betrag: 1.65, waehrung: 'EUR', zahlweise: 'bezahlt', kurz: 'Einkauf', aufgabe: null });
+	});
+
+	test('auch ein zuvor lokal gelesener Bon bekommt den fehlenden Betrag ohne zweite Buchung', async () => {
+		modus('paperless');
+		const d = einkaufen({}, { content: klar });
+		await lauf();
+		expect(await tippen('einraeumen', d.id)).toMatchObject({ status: 200 });
+		await db.update(dokument).set({ betrag: null, zahlweise: 'keine', kurz: 'Beleg' }).where(eq(dokument.id, d.id));
+		await lauf();
+		expect(await von(d.id)).toMatchObject({ betrag: 2, zahlweise: 'bezahlt' });
+		expect(befehle('einraeumen')).toHaveLength(1);
+	});
+
+	test('ein ungeklärter Bon bekommt keinen Betrag und gilt nicht als bezahlt', async () => {
+		modus('paperless');
+		const d = einkaufen({}, { content: unscharf });
+		await lauf();
+		expect(await von(d.id)).toMatchObject({ betrag: null, zahlweise: 'keine' });
+	});
+
 	test('eine fehlende Packungsgröße wird nicht als Literzahl geraten', async () => {
 		modus('paperless');
 		const d = einkaufen({}, { content: klar.replace('Milch 1L', 'Milch') });
