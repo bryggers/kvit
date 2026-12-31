@@ -299,7 +299,10 @@ Datum und Absender der zugelassenen Dokumente. Für Kassenbons muss das Modell B
 Wer [Styr](https://github.com/sty-re/styr) betreibt, kann Kassenbons damit in den Vorrat räumen. Es braucht dafür eine Fassung, die
 Kassenbons kennt, das prüft Kvit beim Verbinden.
 
-Auf einem Rechner genügt ein gemeinsamer Hostname
+Laufen Styr und Kvit als Apps auf demselben Home Assistant, finden sie
+sich unter „Gefunden“. Dafür musst du keine zusätzlichen Ports freigeben.
+
+In Docker genügt auf einem Rechner ein gemeinsamer Hostname
 oder eine IP mit den Standardports (Styr 3000, Pleje 3100, Vink 3300, Kvit 3400).
 Auch getrennte Namen wie `kvit.example.net` und `styr.example.net` gehen.
 Beide Adressen müssen aus den Containern erreichbar sein. Dann finden sich die beiden selbst:
