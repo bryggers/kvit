@@ -98,7 +98,7 @@ Wortteile genügen, auch mehrere: „versich“, „38,20“ oder „becker 2024
 | Nötig | Wofür |
 |---|---|
 | [Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) ab 3.1 | dort liegen die Dokumente. Für „Nur lesen“ genügt [ein eigenes Konto mit Leserechten und Freigaben](docs/betrieb.md#einrichten) |
-| Docker | Datenbank und Schlüssel bringt Kvit selbst mit |
+| [Home Assistant OS](https://github.com/bryggers/kvit-homeassistant) oder Docker | Datenbank und Schlüssel bringt Kvit selbst mit |
 | HTTPS, etwa über Caddy, Traefik oder [Tailscale](docker/beispiele/tailscale/LIESMICH.md) | ohne gibt es keine Mitteilungen, das verlangen die Browser |
 
 | Freiwillig | Dann |
@@ -109,11 +109,21 @@ Wortteile genügen, auch mehrere: „versich“, „38,20“ oder „becker 2024
 
 Mit KI gehen Text, Titel, Absender, Art und Datum an den gewählten Anbieter. Ist zusätzlich Styr verbunden, geht von allem, was nach Kassenbon aussieht, auch das Bild hinaus, dazu die Namen der Lebensmittel aus Styr. Lohnabrechnungen bleiben im Haus, weitere Typen nennt man in `KI_OHNE`. Fehlt der Typ in Paperless, geht auch eine Lohnabrechnung hinaus.
 
-In Paperless füllt Kvit die Felder Betrag, Fällig am und Erledigt am, wenn nötig legt es sie an. Das Eingangs-Tag nimmt es weg, sobald alle abgehakt haben, die jedes Dokument gemeldet bekommen. Nach neunzig Tagen geschieht das von selbst, außer Kvit konnte es nicht lesen. Sonst ändert es dort nur, was man selbst berichtigt, hinzufügt oder wegwirft. Weggeworfenes liegt dort im Papierkorb.
+Mit Schreibzugriff füllt Kvit in Paperless die Felder Betrag, Fällig am und Erledigt am, wenn nötig legt es sie an. Das Eingangs-Tag nimmt es weg, sobald alle abgehakt haben, die jedes Dokument gemeldet bekommen. Nach neunzig Tagen geschieht das von selbst, außer Kvit konnte es nicht lesen. Sonst ändert es dort nur, was man selbst berichtigt, hinzufügt oder wegwirft. Weggeworfenes liegt dort im Papierkorb.
 
 Eigene Dokumenttypen und Felder sind kein Problem: Kvit nimmt, was es in Paperless vorfindet, auch auf Englisch.
 
 ## Installieren
+
+### Home Assistant OS
+
+[![Kvit in Home Assistant öffnen](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=8a37b347_kvit&repository_url=https%3A%2F%2Fgithub.com%2Fbryggers%2Fkvit-homeassistant)
+
+Füge die Quelle hinzu und installiere Kvit. Starte die App und tippe auf **Benutzeroberfläche öffnen**.
+Kvit erkennt die Paperless-App auf demselben Gerät. Nach deiner Zustimmung richtet es ein eigenes Lesekonto ein.
+[So verbindest du Paperless und sicherst deine Daten](https://github.com/bryggers/kvit-homeassistant/blob/main/kvit/DOCS.md).
+
+### Docker
 
 Du brauchst Docker ab 24 mit Compose ab 2.20 auf amd64 oder arm64.
 Ersetze vor dem Kopieren `192.168.1.20` durch die Adresse des Rechners, auf dem Docker läuft.

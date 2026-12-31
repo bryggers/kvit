@@ -1,7 +1,8 @@
 # Änderungsverlauf
 
-## Unveröffentlicht
+## 0.8.6 (2026-12-31)
 
+- Mit der [App für Home Assistant OS](https://github.com/bryggers/kvit-homeassistant) kannst du Paperless verbinden, ohne einen Token zu kopieren.
 - Für „Nur lesen“ genügt ein Paperless-Konto mit Leserechten und Freigaben. Löschst du einen Beleg oder entziehst die Freigabe, verschwindet er beim nächsten Abgleich. Bei erneuter Freigabe bleiben deine Haken erhalten.
 - Unter Home Assistant öffnest du das Original auch ohne eigenen Paperless-Port. Der Link bleibt bei Rechnungen mit GiroCode und beim Einräumen sichtbar.
 - Beim Neustart wartet Kvit auf einen laufenden Abgleich, bevor die Datenbankverbindung schließt.
