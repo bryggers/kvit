@@ -1,4 +1,6 @@
 /** Ohne OpenID Connect: Anmelden mit dem Konto aus Paperless, samt zweitem Faktor, Bremse und Rauswurf. Dazu /metrics. */
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { anmeldung_konfig, konfig_setzen } from '#lib/server/anmeldung_konfig';
 import { person_aufnehmen, sitzung_anlegen, sitzung_pruefen } from '#lib/server/auth';
@@ -16,7 +18,7 @@ import { stammdaten } from '#lib/server/paperless';
 import { OHNE_FILTER } from '#lib/ablage';
 import { liste_laden } from '#lib/server/ablage';
 import { fangen, leeren, welt_an, welt_aus } from './hilfe';
-import { oidc_setzen, probewelt_unter, umgebung_setzen } from './umgebung';
+import { oidc_setzen, PAPERLESS_URL, probewelt_unter, umgebung_setzen } from './umgebung';
 
 let w: Welt;
 beforeEach(async () => {
@@ -60,6 +62,30 @@ describe('Anmelden mit dem Konto aus Paperless', () => {
 		// In Paperless hat sich dabei nichts geändert, und auf eine fremde Seite geht es nie.
 		expect(w.aenderungen).toEqual([]);
 		expect((await senden({ weiter: '//boese.test' })).ziel).toBe('/');
+	});
+
+	test('bei der internen Anmeldung folgt Kvit keiner Weiterleitung', async () => {
+		const alt = PAPERLESS_URL;
+		let weiter = false;
+		const server = createServer((req, res) => {
+			if (req.url === '/weiter') {
+				weiter = true;
+				res.writeHead(404).end();
+			} else res.writeHead(307, { location: '/weiter' }).end();
+		}).listen(0, '127.0.0.1');
+		try {
+			await once(server, 'listening');
+			const adresse = server.address();
+			if (!adresse || typeof adresse === 'string') throw new Error();
+			probewelt_unter(`http://127.0.0.1:${adresse.port}`);
+			vi.stubEnv('PAPERLESS_INTERN', PAPERLESS_URL);
+			await senden({ code: '123456' });
+			expect(weiter).toBe(false);
+		} finally {
+			probewelt_unter(alt);
+			vi.unstubAllEnvs();
+			server.close();
+		}
 	});
 
 	test('ein falsches Passwort lässt nichts zurück', async () => {

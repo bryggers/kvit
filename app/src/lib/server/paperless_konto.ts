@@ -39,6 +39,7 @@ async function fragen(pfad: string, kopf: Record<string, string>, koerper?: unkn
 	let r: Response;
 	try {
 		r = await fetch(`${url}${pfad}`, {
+			...(url === process.env.PAPERLESS_INTERN && { redirect: 'error' }),
 			method: koerper ? 'POST' : 'GET',
 			headers: { accept: 'application/json; version=10', ...(koerper ? { 'content-type': 'application/json' } : {}), ...kopf },
 			body: koerper ? JSON.stringify(koerper) : undefined,

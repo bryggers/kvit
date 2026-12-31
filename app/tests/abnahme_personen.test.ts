@@ -146,6 +146,7 @@ describe('Was jede Person zu sehen bekommt', () => {
 				() => seiten_laden(ereignis(`/dokument/${id}/seiten`, p, params)),
 				() => bild(ereignis(`/dokument/${id}/bild/1`, p, params)),
 				() => datei(ereignis(`/dokument/${id}/datei`, p, params)),
+				() => datei(ereignis(`/dokument/${id}/datei?original=1`, p, params)),
 				() => mini(ereignis(`/dokument/${id}/mini`, p, params)),
 				() => themen(ereignis(`/ablage/themen?ids=${id}`, p)),
 				() => ablage.papierkorb!(ereignis('/ablage', p, {}, formular({ ids: String(id) }))),

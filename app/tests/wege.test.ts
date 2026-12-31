@@ -146,6 +146,20 @@ describe('Der Beleg', () => {
 		expect(d.custom_fields).toEqual([]);
 	});
 
+	test('das Original kommt unverändert aus Paperless, aktive Inhalte nur als Download', async () => {
+		const d = rechnung();
+		await alles();
+		d.datei = { art: 'text/html', inhalt: Buffer.from('<p>Original</p>') };
+		const wege: string[] = [];
+		w.unterwegs = (weg) => void wege.push(weg);
+		const r = await datei(ereignis({ params: { id: String(d.id) }, url: new URL('https://kvit.test/datei?original=1') }));
+		expect(wege).toContain(`/api/documents/${d.id}/download/?original=true`);
+		expect(r.headers.get('content-disposition')).toMatch(/^attachment/);
+		expect(r.headers.get('content-type')).toBe('application/octet-stream');
+		expect(r.headers.get('cache-control')).toContain('no-store');
+		expect(await r.text()).toBe('<p>Original</p>');
+	});
+
 	test('Bild, Datei und Miniatur: falsche Seite 404, ohne Paperless 502', async () => {
 		const d = rechnung({ id: 9500 });
 		await alles();

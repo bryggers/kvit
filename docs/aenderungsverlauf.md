@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Unter Home Assistant öffnest du das Original auch ohne eigenen Paperless-Port. Der Link bleibt bei Rechnungen mit GiroCode und beim Einräumen sichtbar.
+- Beim Neustart wartet Kvit auf einen laufenden Abgleich, bevor die Datenbankverbindung schließt.
 - Legst du das erste Posteingangs-Tag in Paperless an, während Kvit läuft, bleiben abgehakte Briefe auch nach dem nächsten Abgleich abgehakt.
 - Was du mit „Nur lesen“ abhakst, bleibt in Paperless im Posteingang, auch wenn du Kvit später Schreibzugriff gibst.
 - Fehlt bei der Anmeldung ein Leserecht, nennt Kvit die passenden Felder unter „Benutzer & Gruppen“.

@@ -56,6 +56,7 @@ async function ruf(pfad: string, init: RequestInit = {}, ms = 15_000, an?: Zugan
 	try {
 		antwort = await fetch(`${url}${pfad}`, {
 			...init,
+			...(url === process.env.PAPERLESS_INTERN && { redirect: 'error' }),
 			headers: { accept: 'application/json; version=10', authorization: `Token ${schluessel}`, ...init.headers },
 			signal: AbortSignal.timeout(ms)
 		});
@@ -463,12 +464,14 @@ const datei = async (pfad: string): Promise<Datei> => {
 	return { daten: new Uint8Array(await r.arrayBuffer().catch(abgebrochen)), art: r.headers.get('content-type')?.split(';')[0] ?? 'application/octet-stream' };
 };
 
+export const original_antwort = (id: number) => ruf(`/api/documents/${id}/download/?original=true`, { headers: { accept: '*/*' }, redirect: 'error' }, 30_000);
+
 /** In der durchsuchbaren Kopie können die Anlagen einer E-Rechnung fehlen.
  * Nur für die automatische Suche, keine beliebig großen Dateien vorab laden. */
 export async function original(id: number): Promise<Uint8Array | null> {
 	let r: Response;
 	try {
-		r = await ruf(`/api/documents/${id}/download/?original=true`, { headers: { accept: '*/*' }, redirect: 'error' }, 30_000);
+		r = await original_antwort(id);
 	} catch (f) {
 		const status = f instanceof PaperlessFehler ? f.status : 0;
 		// Fehlt der Zugriff aufs Original, bleibt die bisherige Einordnung.
@@ -501,10 +504,18 @@ export async function original(id: number): Promise<Uint8Array | null> {
 export const vorschau = (id: number) => datei(`/api/documents/${id}/preview/`);
 export const miniatur = (id: number) => datei(`/api/documents/${id}/thumb/`);
 
-/** Adresse des Dokuments in Paperless, für den Browser. */
-export async function link(id: number): Promise<string> {
+/* Eine lokale Portfreigabe gilt nur am Gerät selbst. Hinter einem Proxy
+ * oder ohne Freigabe öffnet Kvit das Original über die eigene Anmeldung. */
+export async function link(id: number, kvit?: URL): Promise<string | null> {
 	const z = await paperless_zugang();
-	return `${z.link ?? z.url}/documents/${id}/details`;
+	const pfad = `/documents/${id}/details`;
+	if (z.link || z.url !== process.env.PAPERLESS_INTERN) return (z.link ?? z.url) + pfad;
+
+	const port = Number(process.env.PAPERLESS_LOKALER_PORT);
+	if (!Number.isInteger(port) || port < 1 || port > 65535 || kvit?.protocol !== 'http:') return null;
+	const host = kvit.hostname;
+	if (!host.endsWith('.local') && !/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)[0-9.]+$/.test(host)) return null;
+	return `http://${host}:${port}${pfad}`;
 }
 
 /* ------------------------------------------------------------------ */

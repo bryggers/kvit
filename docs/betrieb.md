@@ -48,6 +48,10 @@ Nutzt Kvit intern eine andere Adresse wie `http://host.docker.internal:8000`, tr
 Einstellungen › Verbindungen › Paperless bei „Im Browser“ die Adresse ein, unter der du Paperless selbst öffnest. Sonst
 führt der Knopf „Paperless“ an einem Beleg ins Leere.
 
+Unter Home Assistant erkennt Kvit die Paperless-App auf demselben Gerät. Ohne eigenen Paperless-Port öffnet „Original“
+die hochgeladene Datei über deine Kvit-Anmeldung. Bei einem freigegebenen Port führt „Paperless“ im Heimnetz zum
+Dokument in Paperless. Eine eigene Adresse unter „Im Browser“ hat Vorrang.
+
 Hat dein Paperless eine `PAPERLESS_URL`, etwa weil ein Proxy davor steht, nimmt es Anfragen nur noch unter deren Namen an, und
 Kvit sagt das beim Einrichten. Dann gehört in die Datei `docker-compose.env` von Paperless die Zeile
 `PAPERLESS_ALLOWED_HOSTS=localhost,host.docker.internal`, und dort führst du `docker compose up -d` aus.

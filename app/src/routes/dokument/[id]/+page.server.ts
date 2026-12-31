@@ -40,7 +40,7 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 	const wahl = { absender: namen(stamm && new Map([...stamm.absender].filter(([nr]) => bekannt.has(nr)))), arten: namen(stamm?.arten) };
 	// Die Maße der Seiten braucht der Ausschnitt; sie kommen nach, wenn die Seite schon steht.
 	const seiten = seiten_masse(id).catch(() => [] as number[]);
-	const gemeinsam = { id, von, wahl, seiten, liste, dazu, link: await pl.link(id) };
+	const gemeinsam = { id, von, wahl, seiten, liste, dazu, link: await pl.link(id, url) };
 
 	if (!d) {
 		// Von vor Kvit: Es zeigt, was im Register steht. Danach muss niemand Paperless fragen, die Seite bleibt also auch stehen, wenn es gerade nicht antwortet.

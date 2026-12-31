@@ -1,5 +1,5 @@
 /** Paperless in den Einstellungen: wer es ändern darf, was Kvit vorher prüft, und wann wieder die Umgebung gilt. */
-import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db';
 import { dokument, gesehen, zugang } from '#lib/server/db/schema';
@@ -42,6 +42,7 @@ beforeEach(async () => {
 	postfach.length = 0;
 });
 afterEach(async () => {
+	vi.unstubAllEnvs();
 	probewelt_unter(hier);
 	umgebung_setzen();
 	for (const zu of offen.splice(0)) await zu();
@@ -60,6 +61,29 @@ const gefuehrt = () => db.select({ id: dokument.id, titel: dokument.titel, erled
 const LINK = 'https://paper.example.org';
 /** Nichts gesichert, es gilt die Umgebung. */
 const aus_der_umgebung = async () => expect([await paperless_zugang(), await db.select().from(zugang)]).toEqual([{ url: hier, schluessel: 'test', link: LINK }, []]);
+
+describe('Paperless auf demselben Gerät', () => {
+	const hier_im_netz = new URL('http://homeassistant.local:3400/dokument/7');
+
+	test('ohne eigenen Port bleibt das Original in Kvit, mit Port geht es direkt zum Beleg', async () => {
+		vi.stubEnv('PAPERLESS_INTERN', hier);
+		await aendern(anna, { link: '' });
+		expect(await link(7, hier_im_netz)).toBeNull();
+		vi.stubEnv('PAPERLESS_LOKALER_PORT', '8000');
+		expect(await link(7, hier_im_netz)).toBe('http://homeassistant.local:8000/documents/7/details');
+		expect(await link(7, new URL('https://kvit.example.org'))).toBeNull();
+		expect(await link(7, new URL('http://kvit.example.org'))).toBeNull();
+	});
+
+	test('eine eigene Browseradresse oder ein anderer Zugang hat Vorrang', async () => {
+		vi.stubEnv('PAPERLESS_INTERN', hier);
+		vi.stubEnv('PAPERLESS_LOKALER_PORT', '8000');
+		expect(await link(7, hier_im_netz)).toBe('https://paper.example.org/documents/7/details');
+		const neu = await server(() => w);
+		await aendern(anna, { url: neu.url, token: 'test' });
+		expect(await link(7, hier_im_netz)).toBe(neu.url + '/documents/7/details');
+	});
+});
 
 describe('Umziehen', () => {
 	test('dasselbe Paperless unter einer neuen Adresse gilt sofort und nach einem Neustart', async () => {

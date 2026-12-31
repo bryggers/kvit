@@ -422,8 +422,6 @@
 			<button type="button" class="voll" use:spuerbar aria-disabled={ruht} onclick={() => ruht || void einraeumen()}><Symbol name="haken" groesse="1.15em" />Einräumen</button>
 			{#if !data.gesehen}
 				<button type="button" class="ton" use:spuerbar aria-disabled={ruht} onclick={() => ruht || gesehen_und_zurueck()}>Gesehen</button>
-			{:else}
-				<a class="ton" href={data.link} target="_blank" rel="noreferrer" onclick={nach_safari}><Symbol name="extern" groesse="1.15em" />Paperless</a>
 			{/if}
 		{:else if data.offen}
 			<button type="button" class="voll" use:spuerbar aria-disabled={ruht} onclick={() => ruht || abhaken('getan')}>
@@ -431,8 +429,6 @@
 			</button>
 			{#if code}
 				<button type="button" class="ton nur-schmal" disabled={gesperrt} onclick={code_zeigen}><Symbol name="code" groesse="1.15em" />GiroCode</button>
-			{:else}
-				<a class="ton" href={data.link} target="_blank" rel="noreferrer" onclick={nach_safari}><Symbol name="extern" groesse="1.15em" />Paperless</a>
 			{/if}
 		{:else}
 			{#if !data.gesehen}
@@ -440,7 +436,11 @@
 			{:else}
 				<a class="ton" href={ganz}><Symbol name="blatt" groesse="1.15em" />Ansehen</a>
 			{/if}
+		{/if}
+		{#if data.link}
 			<a class="ton" href={data.link} target="_blank" rel="noreferrer" onclick={nach_safari}><Symbol name="extern" groesse="1.15em" />Paperless</a>
+		{:else}
+			<a class="ton" href={`${hier}/datei?original=1`} target="_blank" rel="noreferrer"><Symbol name="extern" groesse="1.15em" />Original</a>
 		{/if}
 	</div>
 
@@ -717,11 +717,13 @@
 		cursor: pointer;
 	}
 	.knoepfe {
-		display: grid;
-		/* Zu zweit nebeneinander, bei großer Schrift untereinander: „Paperless“ läge sonst neben dem Schirm. */
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5em), 1fr));
+		display: flex;
+		flex-wrap: wrap;
 		gap: 10px;
 		margin: 14px 0 var(--raum-5);
+	}
+	.knoepfe > * {
+		flex: 1 1 7.5em;
 	}
 	.felder button.zeile {
 		cursor: pointer;
@@ -865,10 +867,6 @@
 		}
 		.knoepfe {
 			margin-top: 0;
-		}
-		.knoepfe :global(> :only-child),
-		.knoepfe:has(> .nur-schmal) > .voll {
-			grid-column: 1 / -1;
 		}
 		/* In der schmalen Spalte steht die Bezeichnung über dem Wert. */
 		.felder .zeile {
