@@ -71,6 +71,8 @@ export type Welt = {
 	absender: { id: number; name: string }[];
 	arten: { id: number; name: string }[];
 	felder: { id: number; name: string; data_type: string }[];
+	/** Bei der ersten Einrichtung gibt es noch kein Posteingangs-Tag. */
+	ohne_eingang?: boolean;
 	/** Tags, ohne den für den Posteingang. */
 	themen: { id: number; name: string }[];
 	/** Gelöscht, aber noch zurückzuholen. */
@@ -136,7 +138,7 @@ export function welt_bauen(): Welt {
 				created: tag(0),
 				added: jetzt,
 				modified: jetzt,
-				tags: [EINGANG],
+				tags: w.ohne_eingang ? [] : [EINGANG],
 				owner: null,
 				original_file_name: 'beleg.pdf',
 				page_count: 1,
@@ -410,7 +412,8 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 			w.aenderungen.push(`thema neu ${n.name}`);
 			return { status: 201, inhalt: n };
 		}
-		return seiten([{ id: EINGANG, name: 'Inbox', is_inbox_tag: true }, ...w.themen.map((t) => ({ ...t, is_inbox_tag: false }))]);
+		const eingang = w.ohne_eingang ? [] : [{ id: EINGANG, name: 'Inbox', is_inbox_tag: true }];
+		return seiten([...eingang, ...w.themen.map((t) => ({ ...t, is_inbox_tag: false }))]);
 	}
 	if (pfad === '/api/trash/' && q.method === 'POST') {
 		const b = JSON.parse(await lesen(q)) as { documents: number[]; action: string };
@@ -491,7 +494,7 @@ async function antworten(w: Welt, q: IncomingMessage): Promise<{ status?: number
 		if (arten) l = l.filter((d) => arten.includes(d.document_type ?? 0));
 		if (fremde) l = l.filter((d) => !fremde.includes(d.owner ?? 0));
 		if (von) l = l.filter((d) => d.correspondent === Number(von));
-		if (p.get('is_in_inbox') === 'true') l = l.filter((d) => d.tags.includes(EINGANG));
+		if (p.get('is_in_inbox') === 'true') l = l.filter((d) => !w.ohne_eingang && d.tags.includes(EINGANG));
 		const suche = p.get('query')?.toLowerCase();
 		if (suche) l = l.filter((d) => `${d.title} ${d.content}`.toLowerCase().includes(suche));
 		const text = p.get('text');

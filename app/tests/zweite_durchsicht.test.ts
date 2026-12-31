@@ -400,6 +400,21 @@ describe('Mitteilungen und Abhaken im selben Moment', () => {
 
 describe('Das Eingangs-Tag', () => {
 	const bulk = (weg: string) => weg.includes('bulk_edit');
+	test('ein Haken bleibt erhalten, wenn der Posteingang erst nach dem Start eingerichtet wurde', async () => {
+		lesemodus_setzen(true);
+		w.ohne_eingang = true;
+		await stammdaten(true);
+		w.ohne_eingang = false;
+		const d = w.ablegen({ title: 'Erster Brief', content: 'Einladung' });
+		await dok.aufnehmen();
+		await dok.gesehen_setzen([d.id], true, anna);
+
+		await stammdaten(true);
+		await dok.nachziehen(true);
+		expect(await haken(d.id)).toEqual([anna.id]);
+		expect(d.tags).toEqual([2]);
+	});
+
 	test.each(['gesehen', 'erledigt'])('nach dem Lesemodus bleibt ein lokaler Haken in Kvit (%s)', async (art) => {
 		lesemodus_setzen(true);
 		const d = rechnung();

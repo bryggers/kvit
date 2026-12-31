@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Legst du das erste Posteingangs-Tag in Paperless an, während Kvit läuft, bleiben abgehakte Briefe auch nach dem nächsten Abgleich abgehakt.
 - Was du mit „Nur lesen“ abhakst, bleibt in Paperless im Posteingang, auch wenn du Kvit später Schreibzugriff gibst.
 - Fehlt bei der Anmeldung ein Leserecht, nennt Kvit die passenden Felder unter „Benutzer & Gruppen“.
 

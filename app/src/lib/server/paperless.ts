@@ -171,14 +171,16 @@ export const UNBEKANNTER_TYP = 'Unbekannter Typ';
 /** Der Dokumenttyp beim Namen. Leer nur, wenn wirklich keiner gesetzt ist. */
 export const art_von = (d: Pick<PlDokument, 'document_type'>, s: Pick<Stammdaten, 'arten'>): string | null => (d.document_type ? (s.arten.get(d.document_type) ?? UNBEKANNTER_TYP) : null);
 
-type Nummern = Pick<PlDokument, 'correspondent' | 'document_type' | 'owner'>;
+type Nummern = Pick<PlDokument, 'correspondent' | 'document_type' | 'owner'> & Partial<Pick<PlDokument, 'tags'>>;
 /** Die Stammdaten samt den Namen für diese Dokumente. Fehlt einer, etwa der eines eben angelegten Absenders, holt Kvit sie einmal neu. */
 export async function stammdaten_fuer(dokumente: Nummern[]): Promise<Stammdaten> {
 	const fremd = (s: Stammdaten) =>
 		dokumente.flatMap((d) => [
 			...(d.correspondent && !s.absender.has(d.correspondent) ? [`a${d.correspondent}`] : []),
 			...(d.document_type && !s.arten.has(d.document_type) ? [`t${d.document_type}`] : []),
-			...(d.owner && !s.konten.has(d.owner) ? [`k${d.owner}`] : [])
+			...(d.owner && !s.konten.has(d.owner) ? [`k${d.owner}`] : []),
+			// Das erste Eingangs-Tag kann seit dem Start dazugekommen sein. Sonst gilt der Brief beim nächsten Abgleich wieder als neu.
+			...(s.eingang === null && d.tags ? d.tags.filter((id) => !s.themen.has(id)).map((id) => `m${id}`) : [])
 		]);
 	const da = await stammdaten();
 	if (fremd(da).every((x) => namenlos.has(x))) return da;
