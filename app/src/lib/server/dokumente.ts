@@ -635,7 +635,7 @@ async function lesen_und_sichern(w: Dokument, jetzt: Date): Promise<Ausgang> {
 			console.warn(`[lesen] ${w.id}: Fundstellen nicht gefunden:`, (f as Error).message);
 			return [];
 		});
-		const erledigt = w.gelesenMit === null ? await pl.schon_erledigt(d) : null;
+		const erledigt = await pl.schon_erledigt(d);
 		const e = await sichern(w, frisch, g, vergleich, stellen, erstes, ibans_finden(d.content ?? ''), erledigt);
 		nachlesen.delete(w.id);
 		if (g.gelesenMit === 'ki') {
@@ -723,7 +723,7 @@ async function sichern(w: Dokument, a: Angaben, g: Gelesen, vergleich: IbanVergl
 				gemeldetAm: neu.aufgabe && !da.aufgabe && w.id > erstes ? null : da.gemeldetAm,
 				// Und die neunzig Tage beginnen neu, auch wenn es seit eben jemand anders sehen darf.
 				...((neu.aufgabe && !da.aufgabe) || a.besitzer !== da.besitzer ? { neuSeit: new Date() } : {}),
-				// Zum ersten Mal hier, aber schon abgehakt: Es war in Paperless im Papierkorb. Stünde es wieder unter „Offen“, zahlte es jemand zweimal.
+				// Auch beim erneuten Lesen kann erstmals eine Aufgabe entstehen, die in Paperless schon erledigt ist.
 				...(erledigt && neu.aufgabe && !da.erledigtAm && !da.vonHand ? war_getan(erledigt) : {}),
 				stand: 'gelesen'
 			})
@@ -1013,16 +1013,17 @@ async function eingang_aufraeumen() {
 export type Erledigt = 'getan' | 'unnoetig';
 
 export async function erledigen(id: number, als: Erledigt, p: Person): Promise<Dokument | null> {
+	const erledigtAm = new Date();
 	const [d] = await db
 		.update(dokument)
-		.set({ erledigtAm: new Date(), erledigtVon: p.id, erledigtAls: als, erledigtGemeldet: false, dranVon: null, dranSeit: null })
+		.set({ erledigtAm, erledigtVon: p.id, erledigtAls: als, erledigtGemeldet: false, dranVon: null, dranSeit: null })
 		.where(and(eq(dokument.id, id), ist_offen, sichtbar(p)))
 		.returning();
 	if (!d) return null;
 	alle_dran.delete(id);
 	await db.insert(gesehen).values({ dokumentId: id, benutzerId: p.id }).onConflictDoNothing();
 	melden();
-	await dort_nachtragen(`erledigt ${id}`, eingang_nachziehen([id]), vermerken(id, als === 'getan' ? { erledigt: tag_schluessel(new Date()) } : { faellig: null }));
+	await dort_nachtragen(`erledigt ${id}`, eingang_nachziehen([id]), vermerken(id, als === 'getan' ? { erledigt: tag_schluessel(erledigtAm) } : { faellig: null }));
 	return d;
 }
 

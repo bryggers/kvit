@@ -81,10 +81,11 @@ eine zu wenig, deshalb:
   in derselben Woche kommt, ist die nächste Monatsrechnung.
 
 **Noch einmal lesen** ändert erst etwas, wenn das Ergebnis da ist, und rechnet mit dem Tag, an
-dem der Beleg kam. Abgehakt bleibt abgehakt. Was jemand berichtigt, während Kvit noch liest,
-gilt mehr als das Gelesene. Was jemand selbst unter „Offen“ gestellt hat, nimmt kein Lesen dort
-wieder weg (`von_hand`), und was Kvit dorthin gestellt hat, nur eines, das etwas Sicheres findet
-(`dokumente.ts › sichern`).
+dem der Beleg kam. Abgehakt bleibt abgehakt. Steht in Paperless „Erledigt am“, gilt das auch
+für eine Aufgabe, die Kvit erst beim erneuten Lesen erkennt. Was jemand berichtigt, während
+Kvit noch liest, gilt mehr als das Gelesene. Was jemand selbst unter „Offen“ gestellt hat,
+nimmt kein Lesen dort wieder weg (`von_hand`), und was Kvit dorthin gestellt hat, nur eines,
+das etwas Sicheres findet (`dokumente.ts › sichern`).
 
 **Fundstellen** (`seiten.ts`): Aus der durchsuchbaren PDF-Fassung von Paperless zeichnet
 pdf.js die Seiten und liefert die Textläufe mit Lage. Gesucht wird ohne Leerraum, weil
@@ -368,7 +369,8 @@ und bietet das Neueste an, das noch gilt und nicht mehr in der Mitteilungszentra
 
 `dokument` (was gelesen, gemeldet und erledigt ist), `gesehen`, `bon` (was auf einem Kassenbon steht), `merker`, `zugang`, dazu `benutzer`,
 `benutzer_bild`, `sitzung`, `push_anmeldung`. In Paperless führt Kvit drei Zusatzfelder:
-Betrag, Fällig am, Erledigt am. Antwortet es beim Eintragen nicht, holt der nächste Lauf es nach.
+Betrag, Fällig am, Erledigt am. Für „Erledigt am“ zählt der Tag des in Kvit gespeicherten
+Hakens. Antwortet Paperless beim Eintragen nicht, holt der nächste Lauf es nach.
 
 ## Offene Seiten
 
