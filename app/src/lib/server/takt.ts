@@ -14,6 +14,7 @@ import { zugang_bestaetigen, zugang_nummer } from './zugang';
 /** Über `globalThis`, damit ein Neuladen in `npm run dev` die alten Zeitgeber anhält, statt sie zu verdoppeln. */
 const halter = globalThis as { __kvit_takt?: NodeJS.Timeout[] };
 const laufend: NodeJS.Timeout[] = [];
+const aktiv = new Set<Promise<void>>();
 
 function regelmaessig(was: string, lauf: () => Promise<unknown>, abstand: number, erster = abstand) {
 	// Ein Lauf, der länger dauert als sein Abstand, wird nicht überholt.
@@ -29,8 +30,13 @@ function regelmaessig(was: string, lauf: () => Promise<unknown>, abstand: number
 			beschaeftigt = false;
 		}
 	};
-	const start = setTimeout(() => void tun(), erster);
-	const zeit = setInterval(() => void tun(), abstand);
+	const ausfuehren = () => {
+		const arbeit = tun();
+		aktiv.add(arbeit);
+		void arbeit.finally(() => aktiv.delete(arbeit));
+	};
+	const start = setTimeout(ausfuehren, erster);
+	const zeit = setInterval(ausfuehren, abstand);
 	for (const t of [start, zeit]) {
 		t.unref();
 		laufend.push(t);
@@ -87,6 +93,8 @@ export function starten() {
 	regelmaessig('metriken', metriken_schicken, MINUTE);
 }
 
-export function stoppen() {
+export async function stoppen() {
 	for (const t of laufend.splice(0)) clearTimeout(t);
+	// Ein laufender Abgleich kann sonst nach dem Schließen des Pools eine neue Verbindung öffnen.
+	await Promise.allSettled(aktiv);
 }

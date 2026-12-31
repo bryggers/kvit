@@ -45,8 +45,7 @@ export const init: ServerInit = async () => {
 	process.on('SIGTERM', alle_stroeme_schliessen);
 	process.on('SIGINT', alle_stroeme_schliessen);
 	process.on('sveltekit:shutdown', () => {
-		stoppen();
-		void db_schliessen().catch((f) => console.error('Kvit: Fehler beim Beenden:', f));
+		void stoppen().then(db_schliessen).catch((f) => console.error('Kvit: Fehler beim Beenden:', f));
 	});
 };
 
