@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { unlink, writeFile } from 'node:fs/promises';
 import { eq } from 'drizzle-orm';
 import { PAPERLESS_LINK, PAPERLESS_TOKEN, PAPERLESS_URL } from '$app/env/private';
-import { adressen_lesen } from '#lib/zugang';
+import { adressen_lesen, link_lesen } from '#lib/zugang';
 import { db } from './db';
 import { benutzer, dokument, merker, zugang } from './db/schema';
 import { EingabeFehler } from './fehler';
@@ -41,7 +41,16 @@ export async function erstmals(code: string, adresse: string, schluessel: string
 	const url = adressen_lesen(adresse)[0];
 	if (!url || !/^[\x21-\x7e]{1,1000}$/.test(schluessel)) throw new EingabeFehler('Bitte Adresse und API-Token prüfen.');
 	const z = { url, schluessel, link: PAPERLESS_LINK ?? null };
-	const befund = await pruefen(z, lesen || nur_lesen());
+	const lesend = lesen || nur_lesen();
+	let befund = await pruefen(z, lesend);
+	// Die Adresszeile von Paperless enthält oft /dashboard. Ein echter Installationspfad hat Vorrang.
+	if ('kein_paperless' in befund) {
+		const basis = link_lesen(url);
+		if (basis && basis !== url) {
+			z.url = basis;
+			befund = await pruefen(z, lesend);
+		}
+	}
 	if ('fehler' in befund) throw new EingabeFehler(befund.fehler, 422);
 	// Der eindeutige Merker und der Zugang werden gemeinsam gespeichert, auch bei zwei offenen Formularen.
 	await zugang_sichern(z, null, async (tx) => {

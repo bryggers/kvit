@@ -33,7 +33,7 @@
 			};
 		}}>
 			<input type="hidden" name="code" value={code} />
-			<Feld label="Adresse von Paperless" name="adresse" type="url" placeholder="https://papier.example.net" autocapitalize="none" required />
+			<Feld label="Adresse von Paperless" name="adresse" type="url" placeholder="https://papier.example.net" autocapitalize="none" hinweis="In Docker meint localhost den Kvit-Container. Nimm die Adresse, unter der du Paperless von einem anderen Gerät erreichst." required />
 			<Feld label="API-Token" name="token" type="password" autocomplete="off" hinweis="Er steht in Paperless unter „Mein Profil“. Ist das Feld leer, erzeugt ihn der runde Pfeil daneben. Nimm ein eigenes Konto für Kvit, am besten einen Superuser." required />
 			<div class="liste"><Schalter text="Nur lesen" bind:checked={lesen} /></div>
 			<input type="hidden" name="lesen" value={lesen ? 'an' : 'aus'} />

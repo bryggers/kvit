@@ -39,7 +39,12 @@ einen neuen.
 ein, sonst sieht Kvit nicht, was einer Person gehört. Melde dich damit an und öffne oben rechts unter dem Namen „Mein
 Profil“. Der runde Pfeil neben „API-Authentifizierungstoken“ erzeugt den Token, vorher ist das Feld leer.
 
-**Die Adresse** gibst du aus Sicht des Containers ein. Ist das `http://host.docker.internal:8000`, trägst du danach unter
+**Die Adresse** muss vom Kvit-Container aus erreichbar sein. Nimm zum Beispiel
+die Adresse, mit der du Paperless auf dem Handy öffnest. Ein mitkopiertes
+`/dashboard` am Ende darf stehen bleiben. In Docker verweist `localhost` auf
+Kvit selbst, auch wenn beide Apps auf demselben Rechner laufen.
+
+Nutzt Kvit intern eine andere Adresse wie `http://host.docker.internal:8000`, trägst du danach unter
 Einstellungen › Verbindungen › Paperless bei „Im Browser“ die Adresse ein, unter der du Paperless selbst öffnest. Sonst
 führt der Knopf „Paperless“ an einem Beleg ins Leere.
 
@@ -52,6 +57,8 @@ Kvit speichert den Zugang und die Wahl „Nur lesen“ in der Datenbank. Schütz
 „Nur lesen“ ist anfangs eingeschaltet. Kvit lässt das Archiv unverändert. Du kannst weiterhin
 Belege ansehen, teilen und abhaken. Bei Belegen, die Kvit selbst führt, kannst du auch Betrag und
 Fälligkeit in Kvit berichtigen. Bei älteren Archivbelegen bleibt der Betrag schreibgeschützt.
+„Nur lesen“ gilt für Paperless. Wenn du einen Kassenbon einräumst, kann Kvit in Styr
+den Vorrat ändern und Gekauftes von der Einkaufsliste nehmen.
 
 Zum späteren Freigeben in `.env` ausdrücklich
 `PAPERLESS_NUR_LESEN=aus` setzen und `docker compose up -d` ausführen. Die Einstellung in der Datei hat Vorrang.

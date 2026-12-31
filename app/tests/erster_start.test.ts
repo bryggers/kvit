@@ -17,7 +17,11 @@ afterEach(() => {
 	umgebung_setzen();
 });
 
-test.each([true, false])('Einmal verbinden, beim Neustart bleibt Nur lesen = %s', async (lesen) => {
+test.each([
+	{ lesen: true, pfad: '' },
+	{ lesen: false, pfad: '' },
+	{ lesen: true, pfad: '/dashboard/?ansicht=neu#oben' }
+])('Einmal verbinden über „$pfad“, beim Neustart bleibt Nur lesen = $lesen', async ({ lesen, pfad }) => {
 	await leeren();
 	const ordner = await mkdtemp(tmpdir() + '/kvit-');
 	const datei = ordner + '/link';
@@ -39,7 +43,7 @@ test.each([true, false])('Einmal verbinden, beim Neustart bleibt Nur lesen = %s'
 		const code = link.hash.slice(1);
 		await expect(erstmals(code, '', 'test', lesen)).rejects.toMatchObject({ status: 400 });
 		expect(einmalig()).toBe(true);
-		await erstmals(code, url, 'test', lesen);
+		await erstmals(code, url + pfad, 'test', lesen);
 		expect(einmalig()).toBe(false);
 		expect(start).toHaveBeenCalledOnce();
 		await expect(stat(datei)).rejects.toMatchObject({ code: 'ENOENT' });

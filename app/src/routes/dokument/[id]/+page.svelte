@@ -527,7 +527,10 @@
 			{@render angabe('Themen', data.dazu.themen.map((t) => t.name).join(', ') || null, 'keins', data.nur_lesen ? null : () => (themen_offen = true))}
 		</ul>
 		{#if data.nur_lesen}
-			<p class="fuss">Nur lesen ist eingeschaltet. {data.fuehrt ? 'Änderungen bleiben in Kvit.' : 'Das Dokument bleibt in Paperless unverändert.'}</p>
+			<p class="fuss">
+				Nur lesen ist eingeschaltet. Das Dokument bleibt in Paperless unverändert.
+				{#if data.einkauf}Beim Einräumen kann Kvit den Vorrat und die Einkaufsliste in Styr ändern.{/if}
+			</p>
 		{:else}
 			<p class="fuss">Stimmt etwas nicht, tippst du es an. Paperless bekommt die Korrektur gleich mit.</p>
 		{/if}
