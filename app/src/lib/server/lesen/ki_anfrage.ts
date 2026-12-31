@@ -1,4 +1,5 @@
 /** Eine Leitung für Belegtext und Bonbilder. Antworten werden bei allen Anbietern am selben Schema geprüft. */
+import { KI_NUR_BONS } from '$app/env/private';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
@@ -152,7 +153,7 @@ async function fragen(k: Lesekonfig, f: Frage, schema: object) {
 let client: Anthropic | undefined;
 
 export async function anfragen<T extends z.ZodObject>(fund: T, f: Frage): Promise<z.output<T>> {
-	const k = ki_konfig();
+	const k = ki_konfig(f.name);
 	if (!k) throw new KiFehler('Es ist keine KI eingerichtet.', false);
 	try {
 		const format = zodOutputFormat(fund);
@@ -180,7 +181,10 @@ export async function anfragen<T extends z.ZodObject>(fund: T, f: Frage): Promis
 		return a.parsed_output;
 	} catch (g) {
 		// Ein Kassenbon ist ein Bild. Versteht die KI keine Bilder, liest sie Dokumente trotzdem.
-		if (f.name === 'dokument') stoerung_merken(g, k.anbieter === 'kompatibel');
+		if (KI_NUR_BONS || f.name === 'dokument') {
+			stoerung_merken(g, k.anbieter === 'kompatibel');
+			if (KI_NUR_BONS && !ki_stoerung.grund) ki_stoerung.grund = 'Prüfe, ob das Modell Bilder lesen kann und die Artikel auf dem Bon lesbar sind.';
+		}
 		if (g instanceof KiFehler) throw g;
 		throw fehler(g instanceof Anthropic.APIError ? g.status : undefined);
 	}

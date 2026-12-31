@@ -1,7 +1,7 @@
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { json, redirect, type RequestEvent } from '@sveltejs/kit';
 import { building, dev } from '$app/env';
-import { PAPERLESS_URL, SCHEIN_BENUTZER } from '$app/env/private';
+import { KI_NUR_BONS, PAPERLESS_URL, SCHEIN_BENUTZER } from '$app/env/private';
 import { abgleich_wenn_faellig, alle_wenn_faellig } from '#lib/server/abgleich';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { SITZUNGS_COOKIE, benutzer_nach_namen, person_aufnehmen, sitzung_pruefen, sitzungs_cookie_setzen, sitzungs_hash } from '#lib/server/auth';
@@ -29,7 +29,7 @@ export const init: ServerInit = async () => {
 	console.log(`Kvit: ${anmeldung}.`);
 	if (oidc && !oidc.gruppen.length) console.warn(`Kvit: OIDC_GRUPPEN ist leer. Wer bei ${oidc.name} ein Konto hat, sieht alle Belege, die in Paperless niemandem gehören.`);
 	const ki = ki_konfig();
-	console.log(ki ? `Kvit: Belege liest ${ki.anbieter}.` : 'Kvit: Belege werden ohne KI gelesen.');
+	console.log(ki ? `Kvit: ${KI_NUR_BONS ? 'Kassenbons' : 'Belege'} liest ${ki.anbieter}.` : 'Kvit: Belege werden ohne KI gelesen.');
 	if (!push_bereit()) console.warn('Kvit: Keine Mitteilungen, es fehlt VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY oder VAPID_SUBJECT.');
 	await vorbereiten(() => {
 		void paperless_zugang().then(

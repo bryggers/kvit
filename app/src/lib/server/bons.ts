@@ -16,6 +16,7 @@
  */
 import { and, asc, eq, exists, gte, inArray, isNotNull, isNull, lt, ne, not, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { KI_NUR_BONS } from '$app/env/private';
 import { tag_mit_monat } from '#lib/dokument';
 import { menge_text, type Einkauf, type EinkaufZeile, type Wissen } from '#lib/styr';
 import { tag_schluessel, zeitpunkt } from '#lib/zeit';
@@ -74,6 +75,9 @@ function der_reihe_nach<T>(id: number, tun: () => Promise<T>): Promise<T> {
 
 const LADEN = /\b(?:edeka|e[ -]?center|rewe|nahkauf|aldi|lidl|netto|penny|kaufland|norma|famila|combi|marktkauf|globus|tegut|hit|real|budni|rossmann|dm|alnatura|denns?|spar|billa|hofer|migros|coop|getränkemarkt|supermarkt|drogerie(?:markt)?)\b/i;
 const HEISST_SO = /kassen(?:bon|beleg|zettel)|\bbon\b|\beinkauf\b|supermarkt|lebensmittel/i;
+/** Im Bonmodus reicht ein schmaler Scan oder „Einkauf“ im Titel allein nicht aus. */
+const BONNAME = /\b(?:kassen(?:bons?|beleg|zettel)|bon)\b/i;
+const KASSE = /\bkassen(?:bon|beleg|zettel)\b|\bbon[- ]?(?:nr|nummer)|\btse\b|\bsumme\s+(?:eur|€)|dank f(?:ü|u|ue)r (?:ihren|deinen|den) einkauf|\d,\d{2}\s*(?:€\s*)?[AB]\b/i;
 /** Was auf fast jedem Bon steht und auf kaum einer Rechnung alles zugleich. */
 const MERKMALE = [
 	/\bkassen(?:bon|beleg|zettel)\b/i,
@@ -88,6 +92,7 @@ const MERKMALE = [
 	/\d,\d{2}\s*(?:€\s*)?[AB12]\b/
 ];
 const GENUG = 3;
+const bontext = (text: string) => MERKMALE.filter((m) => m.test(text)).length >= GENUG;
 
 /** Eine Rechnung, die noch zu überweisen ist, ist keiner, und PayPal schickt nur Zahlungen. */
 const sicher_keiner = (d: Pick<Dokument, 'aufgabe' | 'gelesenMit'>) => d.aufgabe !== null || (!!d.gelesenMit?.startsWith('regel:') && !['regel:ohne-text', 'regel:keine-ki'].includes(d.gelesenMit));
@@ -101,12 +106,14 @@ export function vielleicht_bon(d: Pick<Dokument, 'titel' | 'kurz' | 'absender' |
 	if (sicher_keiner(d)) return false;
 	// Schmal wie ein Bon, oder viel länger als ein Blatt: Eine Scan-App schneidet auf das Papier zu, und dann stimmen die Maße nicht.
 	if (seite && (seite.verhaeltnis > 1.7 || (seite.breite_mm !== null && seite.breite_mm < 100 && seite.verhaeltnis > 1))) return true;
-	if (MERKMALE.filter((m) => m.test(text)).length >= GENUG) return true;
+	if (bontext(text)) return true;
 	return HEISST_SO.test(`${d.titel} ${d.kurz ?? ''} ${d.art ?? ''}`) || (ist_beleg(d.art) && LADEN.test(`${d.absender ?? ''} ${d.titel}`));
 }
 
-/** Davon steht auf keinem Kassenbon etwas. Dann mag es wie einer aussehen, bezahlt ist es deshalb noch nicht. */
-const NOCH_ZU_ZAHLEN = /\biban\b|überweis|ueberweis|zahlbar (?:bis|innerhalb)|zahlungsziel|fällig am/i;
+/** Eine IBAN steht auch bei Lastschrift auf dem Bon. Die Artikel darf Kvit lesen, als bezahlt gilt er dadurch nicht. */
+const ZAHLUNGSAUFFORDERUNG = /überweis|ueberweis|zahlbar (?:bis|innerhalb)|zahlungsziel|fällig am/i;
+const iban = (text: string) => /\biban\b/i.test(text);
+const noch_zu_zahlen = (text: string) => iban(text) || ZAHLUNGSAUFFORDERUNG.test(text);
 
 /* ------------------------------------------------------------------ */
 /* Lesen                                                               */
@@ -176,6 +183,12 @@ const bon_zu = async (id: number): Promise<Bon | undefined> => (await db.select(
 /** Sieht der Beleg nach einem Kassenbon aus? Seine Datei holt Kvit nur, wenn es darauf ankommt. */
 async function sieht_so_aus(d: Dokument, p: PlDokument, art: string | null): Promise<boolean> {
 	if (sicher_keiner(d) || (p.page_count ?? 1) > HOECHSTENS_BONSEITEN) return false;
+	if (KI_NUR_BONS) {
+		const text = p.content ?? '';
+		if (p.page_count !== 1) return false;
+		const eindeutig = KASSE.test(text) && bontext(text);
+		return eindeutig || (!iban(text) && (BONNAME.test(p.title) || BONNAME.test(art ?? '')));
+	}
 	const form = await seite_form(d.id).catch((f) => {
 		// Gibt Paperless sie gerade nicht her, ist es später noch einmal dran. Lässt sie sich nicht öffnen, entscheidet der Text.
 		if (f instanceof PaperlessFehler) throw f;
@@ -209,13 +222,17 @@ async function lesen_und_sichern(d: Dokument, jetzt: Date, verlangt: boolean, wi
 		if (!p) return gut ? 'behalten' : 'keiner';
 		const { art } = await namen(p);
 		if (vertraulich(d.art) || vertraulich(art)) return await keiner();
+		if (KI_NUR_BONS) {
+			if (sicher_keiner(d) || (art && !ist_beleg(art)) || (d.art && !ist_beleg(d.art))) return await keiner();
+			if (ZAHLUNGSAUFFORDERUNG.test(p.content ?? '')) return await keiner();
+		}
 		if (!gefragt && !(await sieht_so_aus(d, p, art))) return await keiner();
 		sicher_einer = true;
 		if (wissen === null) return await wartet();
 		const w = wissen ?? (await kassenbon<Wissen>('wissen'));
 		// Eben getrennt: Dann geht auch kein Bild mehr hinaus.
 		if (!w || !(await styr_zugang())) throw new StyrFehler('Styr ist nicht mehr verbunden.', 0);
-		const g = await bon_lesen(await streifen(d.id), d.titel, w.lebensmittel.map((l) => l.name));
+		const g = await bon_lesen(await streifen(d.id), p.title, w.lebensmittel.map((l) => l.name));
 		if (!g || g.posten.length === 0) return await keiner();
 
 		// Ein verlesenes Jahr ließe Styr am falschen Tag nach dem Einkauf suchen.
@@ -233,7 +250,7 @@ async function lesen_und_sichern(d: Dokument, jetzt: Date, verlangt: boolean, wi
 				summe: g.summe,
 				waehrung: g.waehrung,
 				stimmt: g.stimmt,
-				bezahlt: g.stimmt && g.summe !== null && g.waehrung !== null && !ist_rechnung(art) && !NOCH_ZU_ZAHLEN.test(p.content ?? ''),
+				bezahlt: g.stimmt && g.summe !== null && g.waehrung !== null && !ist_rechnung(art) && !noch_zu_zahlen(p.content ?? ''),
 				posten: g.posten,
 				stornoOffen: g.unklar,
 				vonSelbst: bisher?.vonSelbst ?? true,
@@ -679,7 +696,7 @@ export async function bon_marken(ids: number[]): Promise<Map<number, Bonmarke>> 
 /** Lässt sich an diesem Beleg „Artikel lesen“ anbieten? Nur, wo ein Bon sein könnte und Kvit keinen erkannt hat. */
 export async function koennte_bon_sein(d: Dokument): Promise<boolean> {
 	if (d.aufgabe !== null || vertraulich(d.art) || !ki_bereit() || !(await styr_zugang())) return false;
-	if (d.gelesenMit?.startsWith('regel:') && d.gelesenMit !== 'regel:ohne-text') return false;
+	if (sicher_keiner(d) || (KI_NUR_BONS && d.art && !ist_beleg(d.art))) return false;
 	if (!(ist_beleg(d.art) || d.art === null || d.zahlweise === 'unklar')) return false;
 	const b = await bon_zu(d.id);
 	return !b || (b.stand !== 'gelesen' && !wartet_noch(b));

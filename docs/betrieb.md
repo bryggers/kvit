@@ -288,6 +288,11 @@ Artikel auf Kassenbons erkennt Kvit nur mit KI.
 `.env` mit `KI_ANBIETER`, wer Dokumente und Bons lesen darf. Was Kvit schon ohne sie gelesen
 hat, bleibt, wie es ist. Am Beleg hilft dann „Noch einmal lesen“.
 
+**Nur Kassenbons lesen lassen.** Setze zusätzlich `KI_NUR_BONS=an` und verbinde [Styr](#kassenbons-in-den-vorrat-styr).
+Kvit liest die Dokumenttexte dann lokal. E-Rechnungen und GiroCodes funktionieren weiterhin.
+Die [App für Home Assistant](https://github.com/bryggers/kvit-homeassistant/blob/main/kvit/DOCS.md#kassenbons-automatisch-erkennen)
+verwendet immer diesen Modus. Dort wählst du den Anbieter in der App-Konfiguration.
+
 | `KI_ANBIETER` | Weitere Angaben | Vorgabe für `KI_MODELL` |
 |---|---|---|
 | `aus` | Auch ein vorhandener Schlüssel bleibt unbenutzt | – |
@@ -342,8 +347,14 @@ dort. Sonst geht es von Hand:
 2. In Kvit unter Einstellungen › Verbindungen › Styr Adresse und Schlüssel eintragen. Steht Styr schon unter „Gefunden“, führt „Andere
    Adresse …“ dorthin.
 
-Mit KI liest Kvit danach neue Bons und die der letzten sieben Tage. **Das Bild des Bons und die Namen
-der Lebensmittel aus Styr gehen an den gewählten KI-Anbieter.** An Styr gehen Laden, Tag, Artikel und Mengen, keine Preise.
+Mit KI liest Kvit danach neue Bons und die der letzten sieben Tage. **Bilder möglicher Kassenbons, ihre Titel und die Namen
+der Lebensmittel aus Styr gehen an den gewählten Anbieter.** Dazu gehören persönliche Bons. Verwechslungen und Kosten sind
+möglich. An Styr gehen Laden, Tag, Artikel und Mengen, keine Preise.
+
+Mit `KI_NUR_BONS=an` prüft Kvit automatisch nur einzelne Seiten ohne Dokumenttyp oder mit einem Belegtyp wie
+„Kassenbon“ oder „Quittung“. Hinweise auf eine ausstehende Zahlung schließen den Scan aus.
+Öffne einen übersehenen Bon und tippe auf „Artikel lesen“. Prüfe vor dem Bestätigen alle Seiten.
+Hat Paperless den Bon als „Rechnung“ abgelegt, ändere dort zuerst den Typ auf „Kassenbon“ und warte den Abgleich ab.
 
 Trennen lässt es sich auf beiden Seiten. Was eingeräumt ist, bleibt in Styr. Wer bisher einen kopierten Schlüssel hat, bekommt den engeren,
 wenn er trennt und neu anklopft.

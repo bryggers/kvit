@@ -271,6 +271,12 @@ fragt, Styr antwortet (`styr.ts`, dort `docs/kassenbon.md`).
 „Einkauf“. Lieber einmal zu oft, ob es einer ist, sagt danach die KI. Was zu überweisen ist oder was eine feste Regel gelesen hat, ist nie einer.
 Verkennt Kvit einen, gibt es am Beleg „Artikel lesen“.
 
+Mit `KI_NUR_BONS=an` sperrt `ki_konfig` Dokumentanfragen bei der Auswahl des Lesewegs und vor dem Versand.
+Die App für Home Assistant setzt das auch dann, wenn noch kein Anbieter gewählt ist. Zur automatischen Erkennung
+braucht Kvit eine einzelne Seite ohne Typ oder mit Belegtyp und einen eindeutigen Bonhinweis im Titel oder Typ
+oder drei Textmerkmale, darunter ein Kassenmerkmal. Bei einer IBAN genügen Titel und Typ allein nicht.
+Zahlungsaufforderungen bleiben lokal. Bei „Artikel lesen“ bestätigt man den Versand auch für mehrseitige Bons.
+
 **Lesen** (`lesen/bon.ts`) vom **Bild**, nicht aus dem Text: Bei Thermopapier wirft die Texterkennung Spalten und Zeilen
 durcheinander. Ein langer Bon geht in Streifen hinaus, die sich überlappen, denn die Claude-API verkleinerte ihn sonst auf
 unleserlich (`seiten.ts › streifen_teilen`). Geprüft wird durch Nachrechnen: Alle Preise zusammen müssen die Summe ergeben, auf den

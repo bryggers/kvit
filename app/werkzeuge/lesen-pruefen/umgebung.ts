@@ -8,6 +8,7 @@ export const ANTHROPIC_API_KEY = e.ANTHROPIC_API_KEY;
 export const ANTHROPIC_BASE_URL: string | undefined = undefined;
 export const KI_MODELL = e.KI_MODELL;
 export const KI_ANBIETER = e.KI_ANBIETER;
+export const KI_NUR_BONS = e.KI_NUR_BONS === 'an';
 export const KI_ADRESSE = e.KI_ADRESSE;
 export const KI_SCHLUESSEL = e.KI_SCHLUESSEL;
 export const KI_OHNE = (e.KI_OHNE ?? '').split(',').map((x) => x.trim()).filter(Boolean);

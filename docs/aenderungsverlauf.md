@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## 0.8.7 (2026-12-31)
+
+- Mit `KI_NUR_BONS=an` liest Kvit Artikel auf Kassenbons für Styr. Die Texte anderer Dokumente bleiben bei Kvit. E-Rechnungen und GiroCodes liest Kvit weiter lokal.
+- Kvit prüft den Dokumenttyp und die Bonmerkmale, bevor es ein Bild sendet. Über „Artikel lesen“ kannst du einen übersehenen Bon bestätigen.
+- In den Einstellungen siehst du, wer die Bilder liest und ob die letzte Anfrage geklappt hat.
+
 ## 0.8.6 (2026-12-31)
 
 - Mit der [App für Home Assistant OS](https://github.com/bryggers/kvit-homeassistant) kannst du Paperless verbinden, ohne einen Token zu kopieren.

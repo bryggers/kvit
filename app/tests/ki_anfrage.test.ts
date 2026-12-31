@@ -4,9 +4,10 @@ import { KiFehler, ki_bereit, ki_stoerung, mit_ki, verbrauch } from '#lib/server
 import { ki_bilden } from '#lib/server/lesen/ki_konfig';
 import { pruefen } from '#lib/server/lesen/pruefen';
 import { LEER } from '../werkzeuge/probewelt/welt';
-import { ki_setzen } from './umgebung';
+import { ki_setzen, umgebung_setzen } from './umgebung';
 
 afterEach(() => {
+	umgebung_setzen();
 	ki_setzen();
 	vi.unstubAllGlobals();
 });
@@ -55,6 +56,23 @@ function abfangen(...antworten: Response[]) {
 	});
 	return anfragen;
 }
+
+test('im Bonmodus blockiert auch die letzte Stelle Dokumenttext vor dem Versand', async () => {
+	umgebung_setzen({ KI_NUR_BONS: true });
+	ki_setzen('openai', undefined, 'probe', 'test-openai');
+	const anfragen = abfangen(openai(fund));
+	await expect(mit_ki(text, o)).rejects.toBeInstanceOf(KiFehler);
+	expect(anfragen).toHaveLength(0);
+});
+
+test('im Bonmodus sieht man auch einen abgelehnten Schlüssel beim Lesen des Bildes', async () => {
+	umgebung_setzen({ KI_NUR_BONS: true });
+	ki_setzen('kompatibel', 'http://ki.example.net/v1', 'probe');
+	abfangen(new Response('', { status: 401 }));
+	await expect(bon_lesen([{ daten: new Uint8Array([1]), art: 'image/png' }], 'Bon', [])).rejects.toBeInstanceOf(KiFehler);
+	expect(ki_stoerung.grund).toMatch(/Schlüssel/);
+	ki_stoerung.grund = null;
+});
 
 describe('Warum die KI nicht liest, steht in den Einstellungen', () => {
 	test.each([[401, /Schlüssel/], [403, /Schlüssel/], [404, /Modell/], [429, /Guthaben/], [503, /HTTP 503/]])('HTTP %i', async (status, satz) => {

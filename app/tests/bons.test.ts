@@ -1,5 +1,5 @@
 /** Kassenbons an der Probewelt: lesen, melden, in Styr einräumen und zurück, auch wenn etwas klemmt. */
-import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from '#lib/server/db';
 import { bon, dokument, type Bon } from '#lib/server/db/schema';
@@ -15,6 +15,7 @@ import { GET as wissen } from '../src/routes/dokument/wissen/+server';
 import { load as neu_laden } from '../src/routes/neu/+page.server';
 import { IBANS, kassenbon, LEER, posten, type Welt } from '../werkzeuge/probewelt/welt';
 import { an, fangen, leeren, person, postfach, styr_an, welt_an, welt_aus } from './hilfe';
+import { umgebung_setzen } from './umgebung';
 
 let w: Welt;
 let anna: dok.Person;
@@ -76,6 +77,76 @@ async function tippen(was: 'einraeumen' | 'ausraeumen' | 'zuordnen' | 'vergessen
 	const { wert, wurf } = await fangen(() => (beleg[was] as (e: never) => Promise<any>)(ereignis(id, p, { ...text, ...felder })));
 	return wurf ? { status: wurf.status } : wert?.status ? { status: wert.status, fehler: wert.data.fehler } : { status: 200, ...wert };
 }
+
+describe('KI nur für Kassenbons', () => {
+	beforeEach(() => umgebung_setzen({ KI_NUR_BONS: true }));
+	afterEach(() => umgebung_setzen());
+
+	test('ohne Styr geht auch vom Bon nichts an die KI', async () => {
+		einkaufen();
+		await lauf();
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('nur das Bonbild geht hinaus, Brief und Dokumenttexte bleiben im Haus', async () => {
+		await styr_an();
+		const bilder: number[] = [];
+		w.ki_stoerung = (f) => { bilder.push(f.bilder); return undefined; };
+		const d = einkaufen({}, { title: 'Scan', art: undefined });
+		w.ablegen({ title: 'Brief', content: 'Die Vereinsversammlung findet wie geplant am Freitag statt.', added: vorhin(4) });
+		await lauf();
+		expect(bilder).toEqual([1]);
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', summe: 10.8, bereit: 2, eingeraeumt: false });
+	});
+
+	test('weder der Name Einkauf noch ein schmales Blatt allein geben ein Bild frei', async () => {
+		await styr_an();
+		einkaufen({}, { title: 'Einkauf', content: 'Erinnerung an den nächsten Einkauf im September.', art: undefined });
+		einkaufen({}, { title: 'Kassenbon', art: 'Rechnung' });
+		einkaufen({}, { title: 'Kassenbon', art: 'Lohnabrechnung' });
+		await lauf();
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('ein Rücksendebrief mit drei allgemeinen Merkmalen bleibt im Haus', async () => {
+		await styr_an();
+		einkaufen({}, { art: undefined, title: 'Rücksendung', content: 'Bitte senden Sie die Artikel zurück. Bei Kartenzahlung erstatten wir den Betrag.' });
+		await lauf();
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('auf einem Lastschriftbon darf eine IBAN stehen', async () => {
+		await styr_an();
+		const d = einkaufen({}, { title: 'Scan', content: 'Bon-Nr 1234\nSUMME EUR 10,80\nGirocard\nLastschrift IBAN DE*****1234' });
+		await lauf();
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', summe: 10.8, bezahlt: false });
+	});
+
+	test('ein Anhang mit weiteren Seiten geht nicht automatisch mit dem Bon hinaus', async () => {
+		await styr_an();
+		einkaufen({}, { title: 'Kassenbon', page_count: 2 });
+		await lauf();
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('bei einer Zahlungsaufforderung hilft auch der Titel Kassenbon nicht', async () => {
+		await styr_an();
+		const d = einkaufen({}, { title: 'Kassenbon', content: 'Bitte überweisen Sie 10,80 EUR bis nächsten Freitag.' });
+		await lauf();
+		await tippen('artikel', d.id);
+		expect(w.ki_anfragen).toBe(0);
+	});
+
+	test('einen übersehenen Bon kann man am Beleg selbst lesen lassen', async () => {
+		await styr_an();
+		const d = einkaufen({}, { title: 'Scan', art: undefined, content: 'Das Foto ist schwer lesbar. Keine weiteren Angaben zum Dokument.' });
+		await lauf();
+		expect(await bons.koennte_bon_sein(await von(d.id))).toBe(true);
+		expect(w.ki_anfragen).toBe(0);
+		expect(await tippen('artikel', d.id)).toMatchObject({ status: 200 });
+		expect(await gelesen(d.id)).toMatchObject({ stand: 'gelesen', bereit: 2 });
+	});
+});
 
 describe('Ohne Styr', () => {
 	test('bleibt alles, wie es war: keine Anfrage mehr, kein Wort davon', async () => {

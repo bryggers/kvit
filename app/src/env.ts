@@ -154,6 +154,14 @@ export const variables = defineEnvVars({
 
 	/* --- Lesen mit KI (freiwillig) -------------------------------------- */
 	KI_ANBIETER: { description: 'claude, openai, kompatibel oder aus. Ohne Angabe wie bisher Claude mit ANTHROPIC_API_KEY, sonst ohne KI.', schema: freiwillig },
+	KI_NUR_BONS: {
+		description: 'Mit „an“ darf nur die Bonerkennung Bilder an den Anbieter schicken. Dokumenttexte liest Kvit lokal.',
+		schema: (wert) => {
+			const w = freiwillig(wert);
+			if (w && w !== 'an' && w !== 'aus') throw new Error('Für KI_NUR_BONS gilt an oder aus.');
+			return w === 'an';
+		}
+	},
 	KI_SCHLUESSEL: { description: 'Schlüssel für den gewählten Anbieter. Bei einem eigenen Server freiwillig.', schema: freiwillig },
 	KI_ADRESSE: { description: 'Nur für kompatibel, etwa http://ollama:11434/v1.', schema: freiwillig },
 	KI_MODELL: { description: 'Modell für Dokumente und Bons. Ohne Angabe gilt die Vorgabe des Anbieters in ki_konfig.ts.', schema: freiwillig },

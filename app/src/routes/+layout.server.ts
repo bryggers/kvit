@@ -1,5 +1,6 @@
 import type { LayoutServerLoad } from './$types';
 import { eq } from 'drizzle-orm';
+import { KI_NUR_BONS } from '$app/env/private';
 import { bild_adresse } from '#lib/server/benutzerbild';
 import { db } from '#lib/server/db';
 import { benutzerBild } from '#lib/server/db/schema';
@@ -28,6 +29,7 @@ export const load: LayoutServerLoad = async ({ locals, depends, cookies }) => {
 	return {
 		nur_lesen: nur_lesen(),
 		ki: empfaenger(),
+		ki_nur_bons: KI_NUR_BONS,
 		benutzer: {
 			bild: bild_adresse(b.id, bild?.geholtAm),
 			id: b.id,

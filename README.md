@@ -107,7 +107,9 @@ Wortteile genügen, auch mehrere: „versich“, „38,20“ oder „becker 2024
 | [Styr](https://github.com/sty-re/styr), neuer als 0.2.0 | räumt Kvit dort Kassenbons in den Vorrat ([so verbindet man beide](docs/betrieb.md#kassenbons-in-den-vorrat-styr)). Dafür braucht Kvit eine KI, die Bilder lesen kann |
 | Anmeldedienst mit OpenID Connect, etwa Authentik, Keycloak oder Pocket ID | meldet man sich darüber an, sonst mit dem Konto aus Paperless |
 
-Mit KI gehen Text, Titel, Absender, Art und Datum an den gewählten Anbieter. Ist zusätzlich Styr verbunden, geht von allem, was nach Kassenbon aussieht, auch das Bild hinaus, dazu die Namen der Lebensmittel aus Styr. Lohnabrechnungen bleiben im Haus, weitere Typen nennt man in `KI_OHNE`. Fehlt der Typ in Paperless, geht auch eine Lohnabrechnung hinaus.
+Soll die KI nur Kassenbons für Styr lesen, setze `KI_NUR_BONS=an`. Die [App für Home Assistant](https://github.com/bryggers/kvit-homeassistant/blob/main/kvit/DOCS.md#kassenbons-automatisch-erkennen) nutzt nur diesen Modus. Die Erkennung ist dort anfangs aus. Nach der Freigabe gehen Bilder möglicher Kassenbons, deren Titel und die Lebensmittelnamen aus Styr an den Anbieter. Das betrifft auch persönliche Bons und die letzten sieben Tage. Kvit kann einen Beleg verwechseln.
+
+Mit KI für alle Dokumente gehen Text, Titel, Absender, Art und Datum an den gewählten Anbieter. Ist zusätzlich Styr verbunden, geht von allem, was nach Kassenbon aussieht, auch das Bild hinaus, dazu die Namen der Lebensmittel aus Styr. Lohnabrechnungen bleiben im Haus, weitere Typen nennt man in `KI_OHNE`. Fehlt der Typ in Paperless, geht auch eine Lohnabrechnung hinaus.
 
 Mit Schreibzugriff füllt Kvit in Paperless die Felder Betrag, Fällig am und Erledigt am, wenn nötig legt es sie an. Das Eingangs-Tag nimmt es weg, sobald alle abgehakt haben, die jedes Dokument gemeldet bekommen. Nach neunzig Tagen geschieht das von selbst, außer Kvit konnte es nicht lesen. Sonst ändert es dort nur, was man selbst berichtigt, hinzufügt oder wegwirft. Weggeworfenes liegt dort im Papierkorb.
 

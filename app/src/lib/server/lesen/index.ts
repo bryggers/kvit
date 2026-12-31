@@ -40,7 +40,7 @@ export async function lesen(d: PlDokument, heute = tag_schluessel(new Date())): 
 	const regel = nach_regel(text, d.created);
 	if (regel) return pruefen(regel.fund, text, { tag: d.created, heute, gelesenMit: `regel:${regel.name}` });
 	if (!geht_an_ki(art)) return ohne(art!, 'keine', 'regel:ohne-ki');
-	const mit_ki_lesen = ki_bereit();
+	const mit_ki_lesen = ki_bereit('dokument');
 	if (!mit_ki_lesen) {
 		const struktur = await strukturiert(d, art, text);
 		if (struktur) return zahlung_pruefen(struktur.zahlung, struktur.text, { tag: d.created, heute, gelesenMit: `regel:${struktur.quelle}` });

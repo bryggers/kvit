@@ -36,14 +36,16 @@ export let KI_MODELL: string | undefined;
 export function ki_setzen(anbieter?: string, adresse?: string, modell?: string, schluessel?: string) {
 	[KI_ANBIETER, KI_ADRESSE, KI_MODELL, KI_SCHLUESSEL] = [anbieter, adresse, modell, schluessel];
 }
+export let KI_NUR_BONS = false;
 export let KI_OHNE: string[] = [];
 export let [FELD_BETRAG, FELD_FAELLIG, FELD_ERLEDIGT]: (string | undefined)[] = ['Betrag', 'Fällig am', 'Erledigt am'];
 export let EIGENE_ADRESSE: string | undefined = undefined;
 export const METRIK_URL: string | undefined = undefined;
 export let METRIK_SCHLUESSEL: string | undefined = undefined;
 /** Einzelne Werte anders als oben. Ohne Angabe gilt wieder, was oben steht. */
-export function umgebung_setzen(o: { KI_OHNE?: string[]; FELD_BETRAG?: string | null; FELD_FAELLIG?: string | null; FELD_ERLEDIGT?: string | null; METRIK_SCHLUESSEL?: string; PAPERLESS_TOKEN?: string; PAPERLESS_LINK?: string; EIGENE_ADRESSE?: string } = {}) {
+export function umgebung_setzen(o: { KI_NUR_BONS?: boolean; KI_OHNE?: string[]; FELD_BETRAG?: string | null; FELD_FAELLIG?: string | null; FELD_ERLEDIGT?: string | null; METRIK_SCHLUESSEL?: string; PAPERLESS_TOKEN?: string; PAPERLESS_LINK?: string; EIGENE_ADRESSE?: string } = {}) {
 	const feld = (wert: string | null | undefined, sonst: string) => (wert === undefined ? sonst : (wert ?? undefined));
+	KI_NUR_BONS = o.KI_NUR_BONS ?? false;
 	KI_OHNE = o.KI_OHNE ?? [];
 	METRIK_SCHLUESSEL = o.METRIK_SCHLUESSEL;
 	EIGENE_ADRESSE = o.EIGENE_ADRESSE;

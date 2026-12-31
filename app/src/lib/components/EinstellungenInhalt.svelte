@@ -392,11 +392,11 @@
 		{:else if data.styr}
 			<li><div class="zeile" {...EIN_SATZ}><span class="haupt">Styr</span><span class="wert" class:fehler={data.styr === 'gestört'}>{data.styr}</span></div></li>
 		{/if}
-		<li><div class="zeile" {...EIN_SATZ}><span class="haupt">{data.ki ? 'Belege liest' : 'Belege lesen'}</span><span class="wert" class:fehler={data.ki && data.ki_stoerung}>{data.ki ?? 'Ohne KI'}{data.ki && data.ki_stoerung ? ', zuletzt gestört' : ''}</span></div></li>
+		<li><div class="zeile" {...EIN_SATZ}><span class="haupt">{data.ki_nur_bons ? 'Kassenbons' : data.ki ? 'Belege liest' : 'Belege lesen'}</span><span class="wert" class:fehler={data.ki && data.ki_stoerung}>{data.ki ?? (data.ki_nur_bons ? 'Aus' : 'Ohne KI')}{data.ki && data.ki_stoerung ? ', zuletzt gestört' : ''}</span></div></li>
 	</ul>
-	{#if data.ki && data.ki_stoerung}<p class="fuss">{data.ki_stoerung} Was Kvit deshalb nicht lesen kann, heißt „bitte ansehen“. Es versucht es von selbst wieder.</p>{/if}
+	{#if data.ki && data.ki_stoerung}<p class="fuss">{data.ki_stoerung} {data.ki_nur_bons ? 'Kvit versucht später noch einmal, die Artikel zu lesen.' : 'Was Kvit deshalb nicht lesen kann, heißt „bitte ansehen“. Es versucht es von selbst wieder.'}</p>{/if}
 	{#if data.kein_superuser}<p class="fuss">Kvits Konto ist in Paperless kein Superuser. Für private Belege braucht es eine Freigabe.</p>{/if}
-	{#if !nebenan.length && (!data.ki || data.ki === 'Eigener Server')}<p class="fuss">{bonhinweis(data.ki)}</p>{/if}
+	{#if !nebenan.length && (data.ki_nur_bons || !data.ki || data.ki === 'Eigener Server')}<p class="fuss">{bonhinweis(data.ki)}</p>{/if}
 </section>
 
 <section class="gruppe">
