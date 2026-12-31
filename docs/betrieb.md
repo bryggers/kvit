@@ -337,7 +337,7 @@ Beide Adressen müssen aus den Containern erreichbar sein. Dann finden sich die 
 Aus Styr geht es genauso (Einstellungen › Verbindungen). Die Adresse steht dabei: Verbinde und erlaube nur, was du kennst. Der Schlüssel,
 den Kvit so bekommt, öffnet in Styr nur die Kassenbons.
 
-Fehlt „Gefunden“, prüfe Namen, Ports und Erreichbarkeit aus beiden Containern. Auf einem Rechner hilft ein gemeinsames Docker-Netz,
+Startet Styr noch, öffne die Einstellungen erneut, sobald es läuft. Kvit sucht dann sofort wieder. Fehlt „Gefunden“ weiter, prüfe Namen, Ports und Erreichbarkeit aus beiden Containern. Auf einem Rechner hilft ein gemeinsames Docker-Netz,
 [ohne](https://github.com/bryggers/.github/blob/main/ZUSAMMEN.md#eine-app-läuft-schon) oder
 [im alten Aufbau mit `kvit-ts`](../docker/beispiele/tailscale/ALTE-FASSUNG.md#mit-styr-verbinden). Dazu gehört in beiden Apps `EIGENE_ADRESSE` in der
 `.env`, hier `http://kvit:3000` und in Styr `http://styr:3000`, im alten Aufbau `http://kvit-ts:3000` und `http://styr-ts:3000`: Kvit sucht dann auch
