@@ -227,7 +227,9 @@ export const gesehen = pgTable(
 		benutzerId: uuid('benutzer_id')
 			.notNull()
 			.references(() => benutzer.id, { onDelete: 'cascade' }),
-		am: zeit('am').notNull().defaultNow()
+		am: zeit('am').notNull().defaultNow(),
+		/** Im Lesemodus gesetzte Haken ändern auch bei späterer Schreibfreigabe kein Eingangs-Tag. */
+		nurLokal: boolean('nur_lokal').notNull().default(false)
 	},
 	(t) => [primaryKey({ columns: [t.dokumentId, t.benutzerId] })]
 );

@@ -5,6 +5,7 @@ import { db } from '#lib/server/db';
 import { person_aufnehmen } from '#lib/server/auth';
 import { benutzer, dokument, gesehen, merker } from '#lib/server/db/schema';
 import * as dok from '#lib/server/dokumente';
+import { lesemodus_setzen } from '#lib/server/lesemodus';
 import { anmelden } from '#lib/server/live';
 import { metriken_text } from '#lib/server/metriken';
 import { umfang_setzen } from '#lib/server/umfang';
@@ -54,6 +55,20 @@ test('erst nach neunzig Tagen, dann für beide, und in Paperless ist der Postein
 	expect([await neu(anna), await neu(ben), await haken(alt), await haken(jung), gehoert > 0]).toEqual([[jung.id], [jung.id], beide(), [], true]);
 	expect([alt.tags, jung.tags].map((t) => t.length > 0)).toEqual([false, true]);
 	expect((await dok.zahlen(anna)).neu).toBe(1);
+});
+
+test('im Lesemodus gealterte Dokumente bleiben nach der Freigabe im Posteingang', async () => {
+	const d = await ablegen();
+	await seit_tagen(d, 91);
+	lesemodus_setzen(true);
+	try {
+		await stuendlich();
+		expect(await haken(d)).toEqual(beide());
+	} finally {
+		lesemodus_setzen(false);
+	}
+	await stuendlich();
+	expect(d.tags).toEqual([2]);
 });
 
 test('eine Überweisung bleibt offen, und ihre Mitteilung bleibt liegen', async () => {

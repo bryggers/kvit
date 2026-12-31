@@ -400,6 +400,39 @@ describe('Mitteilungen und Abhaken im selben Moment', () => {
 
 describe('Das Eingangs-Tag', () => {
 	const bulk = (weg: string) => weg.includes('bulk_edit');
+	test.each(['gesehen', 'erledigt'])('nach dem Lesemodus bleibt ein lokaler Haken in Kvit (%s)', async (art) => {
+		lesemodus_setzen(true);
+		const d = rechnung();
+		await alles();
+		if (art === 'gesehen') await dok.gesehen_setzen([d.id], true, anna);
+		else await dok.erledigen(d.id, 'getan', anna);
+		expect(d.tags).toEqual([2]);
+
+		dok.eingang_vergessen();
+		lesemodus_setzen(false);
+		await dok.nachziehen(true);
+		expect(await haken(d.id)).toEqual([anna.id]);
+		expect(d.tags).toEqual([2]);
+
+		await dok.gesehen_setzen([d.id], false, anna);
+		await dok.gesehen_setzen([d.id], true, anna);
+		expect(d.tags).toEqual([]);
+	});
+
+	test('der letzte Haken im Lesemodus löst nach einem Neustart keine Änderung für den Haushalt aus', async () => {
+		const bo = await person('bo');
+		const d = rechnung();
+		await alles();
+		await dok.gesehen_setzen([d.id], true, anna);
+		expect(d.tags).toEqual([2]);
+		lesemodus_setzen(true);
+		await dok.gesehen_setzen([d.id], true, bo);
+		dok.eingang_vergessen();
+		lesemodus_setzen(false);
+		await dok.nachziehen();
+		expect(d.tags).toEqual([2]);
+	});
+
 	test('Bestätigung verloren, dann den Haken zurückgenommen: Das Tag kommt wieder', async () => {
 		const d = rechnung();
 		await alles();

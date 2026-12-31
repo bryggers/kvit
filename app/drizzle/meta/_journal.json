@@ -43,6 +43,13 @@
       "when": 1798455461691,
       "tag": "0005_alles_ab",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798718827061,
+      "tag": "0006_lokale_haken",
+      "breakpoints": true
     }
   ]
 }

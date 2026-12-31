@@ -226,6 +226,7 @@ const anzusehen = new Set<number>();
 let gleicht_an: Promise<void> | undefined;
 
 function eingang_nachziehen(ids: number[]): Promise<void> {
+	if (nur_lesen()) return Promise.resolve();
 	for (const id of ids) anzusehen.add(id);
 	return (gleicht_an ??= eingang_angleichen().finally(() => (gleicht_an = undefined)));
 }
@@ -330,7 +331,15 @@ export async function nachziehen(alles = false, auch: number[] = []): Promise<vo
 		if (drin_jetzt) {
 			await db.update(dokument).set({ neuSeit: new Date() }).where(eq(dokument.id, b.id));
 			await db.delete(gesehen).where(eq(gesehen.dokumentId, b.id));
-		} else await db.insert(gesehen).select(db.select({ dokumentId: sql<number>`${b.id}`.as('dokument_id'), benutzerId: benutzer.id, am: sql<Date>`now()`.as('am') }).from(benutzer)).onConflictDoNothing();
+		} else {
+			const alle = db.select({
+				dokumentId: sql<number>`${b.id}`.as('dokument_id'),
+				benutzerId: benutzer.id,
+				am: sql<Date>`now()`.as('am'),
+				nurLokal: sql<boolean>`${nur_lesen()}::boolean`.as('nur_lokal')
+			}).from(benutzer);
+			await db.insert(gesehen).select(alle).onConflictDoNothing();
+		}
 		anders = true;
 	}
 	// Mit dem Dokument gingen hier auch Haken und „erledigt“ verloren. Deshalb fragt Kvit nach jedem einzeln nach, ehe es eins vergisst.
@@ -394,7 +403,12 @@ async function altes_abhaken(): Promise<boolean> {
 		const abgehakt = new Set<number>();
 		for (const p of await tx.select().from(benutzer).where(lt(benutzer.angelegtAm, vorbei))) {
 			const seine = tx
-				.select({ dokumentId: dokument.id, benutzerId: sql<string>`${p.id}::uuid`.as('benutzer_id'), am: sql<Date>`now()`.as('am') })
+				.select({
+					dokumentId: dokument.id,
+					benutzerId: sql<string>`${p.id}::uuid`.as('benutzer_id'),
+					am: sql<Date>`now()`.as('am'),
+					nurLokal: sql<boolean>`${nur_lesen()}::boolean`.as('nur_lokal')
+				})
 				.from(dokument)
 				.where(and(ist_neu(p), verstanden, lt(dokument.neuSeit, vorbei)));
 			for (const g of await tx.insert(gesehen).select(seine).onConflictDoNothing().returning({ id: gesehen.dokumentId })) abgehakt.add(g.id);
@@ -964,7 +978,7 @@ export async function eines(id: number, p: Person): Promise<Dokument | null> {
 export async function gesehen_setzen(ids: number[], an: boolean, p: Person, am?: Date): Promise<number[]> {
 	const da = await db.select({ id: dokument.id }).from(dokument).where(and(inArray(dokument.id, ids), sichtbar(p)));
 	if (da.length === 0) return [];
-	const zeilen = da.map((x) => ({ dokumentId: x.id, benutzerId: p.id, am }));
+	const zeilen = da.map((x) => ({ dokumentId: x.id, benutzerId: p.id, am, nurLokal: nur_lesen() }));
 	if (an) await db.insert(gesehen).values(zeilen).onConflictDoNothing();
 	else
 		// Beides zugleich: Dazwischen hakte es sonst vielleicht gleich wieder der Lauf ab, der Altes abräumt.
@@ -1002,7 +1016,9 @@ const wartet_auf_haken = () => exists(
 async function eingang_aufraeumen() {
 	if (nur_lesen()) return;
 	const abgehakt = exists(db.select({ eins: sql`1` }).from(gesehen).where(eq(gesehen.dokumentId, dokument.id)));
-	const l = await db.select({ id: dokument.id }).from(dokument).where(and(eq(dokument.eingang, true), abgehakt, sql`not ${wartet_auf_haken()}`)).limit(200);
+	// Das automatische Aufräumen darf keine im Lesemodus gesetzten Haken nachtragen.
+	const freigegeben = notExists(db.select({ eins: sql`1` }).from(gesehen).where(and(eq(gesehen.dokumentId, dokument.id), eq(gesehen.nurLokal, true))));
+	const l = await db.select({ id: dokument.id }).from(dokument).where(and(eq(dokument.eingang, true), abgehakt, freigegeben, sql`not ${wartet_auf_haken()}`)).limit(200);
 	const laeuft = gleicht_an !== undefined;
 	const fertig = eingang_nachziehen(l.map((x) => x.id));
 	// Räumt schon jemand auf, nimmt der diese mit, und der Lauf braucht nicht darauf zu warten.
@@ -1021,7 +1037,7 @@ export async function erledigen(id: number, als: Erledigt, p: Person): Promise<D
 		.returning();
 	if (!d) return null;
 	alle_dran.delete(id);
-	await db.insert(gesehen).values({ dokumentId: id, benutzerId: p.id }).onConflictDoNothing();
+	await db.insert(gesehen).values({ dokumentId: id, benutzerId: p.id, nurLokal: nur_lesen() }).onConflictDoNothing();
 	melden();
 	await dort_nachtragen(`erledigt ${id}`, eingang_nachziehen([id]), vermerken(id, als === 'getan' ? { erledigt: tag_schluessel(erledigtAm) } : { faellig: null }));
 	return d;

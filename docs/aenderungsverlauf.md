@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## Unveröffentlicht
+
+- Was du mit „Nur lesen“ abhakst, bleibt in Paperless im Posteingang, auch wenn du Kvit später Schreibzugriff gibst.
+- Fehlt bei der Anmeldung ein Leserecht, nennt Kvit die passenden Felder unter „Benutzer & Gruppen“.
+
 ## 0.8.5 (2026-12-30)
 
 - Holst du ein Dokument in Paperless aus dem Papierkorb oder spielst eine Sicherung von Kvit zurück, bleibt erledigt, was dort unter „Erledigt am“ ein

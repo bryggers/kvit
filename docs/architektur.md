@@ -152,6 +152,8 @@ Connect zählt die Großschreibung nicht.
   Warteschlange, und liest es gerade einen Stapel ein, steht das alte Tag noch minutenlang da.
   Erst danach heißt ein Unterschied, dass es jemand in Paperless war. Änderungen am Tag gehen
   einzeln nacheinander hinaus, damit sich „abhaken“ und „zurücknehmen“ nicht überholen.
+  Im Lesemodus bleibt der Haken lokal. Der automatische Abgleich lässt das Eingangs-Tag auch
+  nach einer Schreibfreigabe in Ruhe. Wer den Haken zurücknimmt und erneut setzt, entscheidet neu.
 - **Nach neunzig Tagen** (`dokument.neu_seit`) setzt der stündliche Lauf den Haken selbst
   (`altes_abhaken`), für jeden, bei dem etwas noch „Neu“ ist. Es ist ein gewöhnlicher Haken, das
   Eingangs-Tag geht also mit weg.
