@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## 0.8.10 (2026-12-31)
+
+- Startet Styr später als Kvit, öffne die Einstellungen in Kvit erneut, sobald Styr läuft. Kvit sucht sofort wieder nach Styr.
+- Zum Verbinden tippst du unter **Gefunden** bei Styr auf **Verbinden**. Vergleiche die Zahl in beiden Apps und bestätige in Styr, wenn sie übereinstimmt.
+
 ## 0.8.9 (2026-12-31)
 
 - Mit Styr liest Kvit Artikel und Mengen direkt aus dem Text von Paperless. Dafür brauchst du keinen KI-Schlüssel.
