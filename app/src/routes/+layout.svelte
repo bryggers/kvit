@@ -80,7 +80,7 @@
 		{ href: '/suche', text: 'Suche', symbol: 'suche' }
 	];
 
-	const ohne_leiste = $derived(['/abgemeldet'].includes(page.url.pathname) || !data.benutzer);
+	const ohne_leiste = $derived(['/abgemeldet', '/home-assistant'].includes(page.url.pathname) || !data.benutzer);
 
 	/** Zu welchem Tab gehört eine Adresse? Ein Beleg zu dem, von dem man kam. */
 	const tab_von = (url: { pathname: string; search: string }): string | undefined => bereich_von(url.pathname + url.search) ?? undefined;

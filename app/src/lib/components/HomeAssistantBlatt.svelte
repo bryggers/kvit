@@ -64,10 +64,12 @@
 <Formblatt {offen} titel="Home Assistant" {onschliessen}>
 	{#snippet rechts()}<button type="button" class="kopfknopf fett" onclick={onschliessen}>Fertig</button>{/snippet}
 	<p class="blatt-fussnote">Home Assistant darf lesen, wie viele gemeinsame Rechnungen und Antworten offen sind und wann sie fällig werden. Persönliche und vertrauliche Belege bleiben in Kvit.</p>
-	<div class="blatt-karte">
-		<Schalter text="Summen je Währung teilen" bind:checked={betraege} disabled={sendet} onchange={(an) => freigabe ? senden('betraege', an) : true} />
-	</div>
-	<p class="blatt-fussnote">Home Assistant kann die Werte im Verlauf speichern. Wenn du die Freigabe beendest, bleiben frühere Werte dort erhalten.</p>
+	{#if freigabe}
+		<div class="blatt-karte">
+			<Schalter text="Summen je Währung teilen" bind:checked={betraege} disabled={sendet} onchange={(an) => senden('betraege', an)} />
+		</div>
+		<p class="blatt-fussnote">Home Assistant kann die Werte im Verlauf speichern. Wenn du die Freigabe beendest, bleiben frühere Werte dort erhalten.</p>
+	{/if}
 	{#if schluessel}
 		<div class="blatt-karte">
 			<label class="blatt-zeile">
@@ -79,8 +81,16 @@
 		<p class="blatt-fussnote">Kvit zeigt den Schlüssel nur einmal. Füge in Home Assistant unter „Geräte & Dienste“ die Integration „Kvit“ hinzu. Gib die Kvit-Adresse und diesen Schlüssel ein.</p>
 	{:else if !freigabe}
 		<div class="blatt-karte">
-			<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => senden('anlegen', betraege)}>Schlüssel erstellen</button>
+			<a class="blatt-zeile einrichten" href="/home-assistant">Integration einrichten</a>
 		</div>
+		<p class="blatt-fussnote">Vergleiche die Zahl in beiden Apps und erlaube den Zugriff. Summen kannst du danach hier freigeben.</p>
+		<details>
+			<summary>Mit Schlüssel verbinden</summary>
+			<p class="blatt-fussnote">Für ältere Versionen oder wenn Home Assistant einen Ersatzschlüssel verlangt.</p>
+			<div class="blatt-karte">
+				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => senden('anlegen', false)}>Schlüssel erstellen</button>
+			</div>
+		</details>
 	{:else}
 		<p class="blatt-fussnote">Für einen neuen Schlüssel widerrufe zuerst den bisherigen.</p>
 	{/if}
@@ -91,3 +101,18 @@
 		</div>
 	{/if}
 </Formblatt>
+
+<style>
+	a.einrichten {
+		color: var(--akzent);
+		text-decoration: none;
+		font-weight: 600;
+	}
+	details { margin-top: var(--raum-4); }
+	summary {
+		padding: var(--raum-3) var(--raum-4);
+		cursor: pointer;
+		font-size: var(--unterzeile);
+		color: var(--text-zweit);
+	}
+</style>

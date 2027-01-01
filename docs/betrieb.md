@@ -322,12 +322,16 @@ Für die optionale Bildprüfung muss das Modell Bilder lesen können.
 Die [Kvit-Integration](https://github.com/bryggers/kvit-homeassistant#integration) funktioniert mit Kvit in Docker und mit der App auf Home Assistant OS. Home Assistant liest einmal pro Minute, wie viele Rechnungen und Antworten offen sind und wann sie fällig werden. Der Kalender fasst alle Fristen eines Tages zusammen.
 
 1. Melde dich in Kvit mit einem Konto an, das in Paperless Superuser ist. Öffne **Einstellungen › Verbindungen › Home Assistant**.
-2. Tippe auf **Schlüssel erstellen**. Kopiere den Schlüssel, bevor du das Fenster schließt. Kvit zeigt ihn nur einmal.
-3. Füge in Home Assistant unter **Einstellungen › Geräte & Dienste** die Integration **Kvit** hinzu. Gib die Kvit-Adresse ohne Pfad und den Schlüssel ein. Nutze möglichst HTTPS.
+2. Wähle **Integration einrichten › Im Marketplace öffnen**. [Installiere Kvit im Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=bryggers&repository=kvit-homeassistant&category=integration). Starte Home Assistant neu, falls es dich darum bittet.
+3. Öffne bei Bedarf in Home Assistant **Einstellungen › Geräte & Dienste › Integration hinzufügen › Kvit**. Gib die Adresse ein, unter der Home Assistant Kvit erreicht, etwa `https://haus.example.net:3400`. Lass **Kvit-Schlüssel** leer und tippe auf **Weiter**.
+4. Öffne den Link in Home Assistant. Falls er auf deinem Gerät nicht funktioniert, gib die sechsstellige Zahl in Kvit unter **Integration einrichten** ein. Tippe nur auf **Erlauben**, wenn du selbst die Einrichtung gestartet hast und die Zahlen übereinstimmen.
+5. Tippe innerhalb von fünf Minuten in Home Assistant auf **Weiter**. Wartet Kvit noch auf Paperless, lass den Dialog offen und versuche es nach einer Minute erneut.
 
 Nur gemeinsame Belege ohne Besitzer zählen mit. Persönliche und vertrauliche Belege, Titel, Absender und Kontodaten bleiben außen vor. Mit **Summen je Währung teilen** gibst du auch die bekannten offenen Beträge je Währung und die Anzahl der Rechnungen ohne Betrag frei. Das ist anfangs ausgeschaltet. Bei nur einer offenen Rechnung ist die Summe ihr Einzelbetrag.
 
-Du kannst den Schalter jederzeit ausschalten oder **Schlüssel widerrufen** wählen. Home Assistant kann frühere Werte im Verlauf und in Sicherungen behalten. Für eine neue Verbindung zum selben Haushalt erstelle einen neuen Schlüssel und gib ihn in Home Assistant ein, sobald es danach fragt.
+Du kannst den Schalter jederzeit ausschalten oder **Schlüssel widerrufen** wählen. Home Assistant kann frühere Werte im Verlauf und in Sicherungen behalten.
+
+Kvit erlaubt eine Freigabe pro Haushalt. Eine neue Einrichtung ersetzt sie nicht. Für ältere Versionen oder einen Ersatzschlüssel wähle nach dem Widerruf **Mit Schlüssel verbinden › Schlüssel erstellen**. Kvit zeigt den Schlüssel nur einmal. Gib ihn in Home Assistant ein, sobald es danach fragt.
 
 ## Kassenbons in den Vorrat (Styr)
 

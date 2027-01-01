@@ -147,6 +147,8 @@ docker compose exec kvit cat /tmp/kvit-einrichten
 2. Lass **Nur lesen** an und tippe auf **Verbindung prüfen**.
 3. Melde dich mit deinem persönlichen Paperless-Konto an. Öffne unter **Ablage** einen bekannten Beleg. Du siehst deine eigenen Dokumente und die ohne Besitzer. **Neu** kann anfangs leer sein.
 
+Für Sensoren und den Fristenkalender [installiere die Integration im Home-Assistant-Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=bryggers&repository=kvit-homeassistant&category=integration). [So verbindest du Kvit per Bestätigung](docs/betrieb.md#home-assistant).
+
 Was schon in Paperless liegt, meldet Kvit nicht nach. Nur was dort noch das Eingangs-Tag hat, liest es gleich nach dem Verbinden und stellt es still unter **Neu**. Trägt dort fast alles noch das Tag, [nimm es vorher weg](docs/betrieb.md#einrichten). Wenn du den Token in der Umgebung setzt, schaltest du „Nur lesen“ mit `PAPERLESS_NUR_LESEN=an` ein.
 
 Für Mitteilungen muss Kvit auf dem iPhone auf dem Home-Bildschirm liegen, das will Apple so. Ins offene Internet gehört es nicht.

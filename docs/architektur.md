@@ -356,6 +356,8 @@ und Vink dieselbe Datei, ebenso `lib/nachbar.ts`, `lib/server/kurz.ts` und ihre 
 
 ## Home Assistant
 
+Unter `POST /api/v1/home-assistant` fordert die Integration eine sechsstellige Zahl und einen geheimen Abrufcode an. Kvit hält Anfragen fünf Minuten im Speicher und speichert nur den Hash des Abrufcodes. Unter `/home-assistant` vergleicht ein angemeldeter Paperless-Superuser die Zahl und bestätigt per Formular. Beim einmaligen Abruf prüft Kvit die Rechte erneut und legt die Lesefreigabe ohne Summen an. Widerruf, Neustart und Wechsel des Paperless-Zugangs beenden offene Anfragen. Eine bestehende Freigabe bleibt beim Versuch einer zweiten Einrichtung erhalten.
+
 `GET /api/v1/homeassistant` akzeptiert ausschließlich den eigenen Bearer-Schlüssel. Die Sitzung und der Schlüssel für Styr gelten hier nicht. Der Merker `homeassistant` hält einen SHA-256-Abdruck des zufälligen Schlüssels, die Freigabe der Summen und eine Kennung der Installation. Beim Widerruf bleibt nur die Kennung. Vor dem Anlegen und Erweitern prüft Kvit die Superuser-Rechte frisch in Paperless.
 
 `homeassistant.ts` zählt nur offene Aufgaben ohne Besitzer in der Datenbank und im Register. Fehlende, weggelegte, doppelte und vertrauliche Belege fallen heraus. Bei einer Störung oder nach fünf Minuten ohne erfolgreichen Abgleich antwortet Kvit mit HTTP 503. Ein fehlender oder ungültiger Schlüssel ergibt HTTP 401.

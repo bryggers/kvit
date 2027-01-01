@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## Noch nicht veröffentlicht
+
+- Unter **Einstellungen › Verbindungen › Home Assistant › Integration einrichten** öffnest du den Marketplace und verbindest Kvit über eine sechsstellige Zahl. Du brauchst keinen Schlüssel zu kopieren.
+
 ## 0.9.0 (2027-01-01)
 
 - Unter **Einstellungen › Verbindungen › Home Assistant** kannst du offene Rechnungen, Antworten und Fristen gemeinsamer Belege freigeben. Summen je Währung bleiben ausgeschaltet, bis du sie freigibst.

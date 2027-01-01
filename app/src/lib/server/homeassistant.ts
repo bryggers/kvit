@@ -1,11 +1,12 @@
-/** Eine widerrufbare Lesefreigabe für den Haushalt. Nur beim Anlegen sieht der Browser den Schlüssel. */
+/** Eine widerrufbare Lesefreigabe für den Haushalt. Nur beim manuellen Anlegen sieht der Browser den Schlüssel. */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { tag_schluessel } from '#lib/zeit';
 import { vertraulich } from './arten';
 import { db } from './db';
 import { dokument, merker } from './db/schema';
-import { ist_offen, merker_lesen, vorhanden } from './dokumente';
+import { ist_offen, merker_lesen, vorhanden, type Wer } from './dokumente';
+import { darf_einrichten, superuser_merken } from './einrichten';
 import { EingabeFehler } from './fehler';
 import { paperless_stand } from './metriken';
 import { betrag_hier, gemeinsam_im_register } from './register';
@@ -26,10 +27,24 @@ export async function ha_einstellung() {
 	return f ? { id: f.id, betraege: f.betraege } : null;
 }
 
+let widerrufe = 0;
+export const ha_stand = () => zugang_nummer() + '/' + widerrufe;
+
+/** Neue Rechte nur mit aktueller Auskunft. Einschränken und widerrufen geht auch bei einem Ausfall. */
+export async function ha_rechte(p: Wer, frisch: boolean) {
+	if (frisch) {
+		await superuser_merken(true).catch(() => {
+			throw new EingabeFehler('Kvit kann deine Rechte in Paperless gerade nicht prüfen. Versuche es später erneut.', 503);
+		});
+	}
+	if (!(await darf_einrichten(p))) throw new EingabeFehler('Das kann nur, wer in Paperless Superuser ist.', 403);
+}
+
 const geaendert = () => new EingabeFehler('Die Freigabe hat sich geändert. Öffne die Einstellungen noch einmal.', 409);
 
-export async function ha_aendern(was: 'anlegen' | 'trennen' | 'betraege', id: string, betraege: boolean) {
+export async function ha_aendern(was: 'anlegen' | 'trennen' | 'betraege', id: string, betraege: boolean, stand = ha_stand()) {
 	const vorher = await lesen();
+	if (stand !== ha_stand()) throw geaendert();
 	const neu: Stand = { instanz: vorher?.instanz ?? randomUUID(), freigabe: null };
 	let schluessel: string | undefined;
 	if (was === 'anlegen') {
@@ -46,6 +61,7 @@ export async function ha_aendern(was: 'anlegen' | 'trennen' | 'betraege', id: st
 		? await db.update(merker).set({ wert, am: new Date() }).where(and(eq(merker.name, NAME), eq(merker.wert, JSON.stringify(vorher)))).returning({ name: merker.name })
 		: await db.insert(merker).values({ name: NAME, wert }).onConflictDoNothing().returning({ name: merker.name });
 	if (!erfolg.length) throw geaendert();
+	if (was === 'trennen') widerrufe++;
 	return { schluessel };
 }
 
