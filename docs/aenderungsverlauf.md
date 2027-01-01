@@ -1,6 +1,6 @@
 # Änderungsverlauf
 
-## Noch nicht veröffentlicht
+## 0.9.1 (2027-01-01)
 
 - Unter **Einstellungen › Verbindungen › Home Assistant › Integration einrichten** öffnest du den Marketplace und verbindest Kvit über eine sechsstellige Zahl. Du brauchst keinen Schlüssel zu kopieren.
 
