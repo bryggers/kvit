@@ -1,6 +1,6 @@
 # Änderungsverlauf
 
-## Noch nicht veröffentlicht
+## 0.9.2 (2027-01-01)
 
 - Beim Verbinden mit Home Assistant kannst du Summen je Währung ausdrücklich freigeben. Du kannst die Auswahl später in Kvit ändern.
 - Die Integration bekommt getrennte Fristen für gemeinsame Rechnungen und Antworten sowie die Uhrzeit des letzten erfolgreichen Paperless-Abgleichs. Ein Zeitstempel in der Zukunft gilt als unbestätigt.
