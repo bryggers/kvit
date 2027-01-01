@@ -12,7 +12,7 @@
 	<div class="mitte">
 		<Symbol name="person" groesse="2.6em" />
 		<h1>Abgemeldet</h1>
-		<p>Kvit ist auf diesem Gerät abgemeldet. Mitteilungen kommen hier nicht mehr an.</p>
+		<p>{data.ueberall ? 'Alle Kvit-Sitzungen dieses Kontos sind beendet. Mitteilungen sind auf allen Geräten ausgeschaltet.' : 'Kvit ist auf diesem Gerät abgemeldet. Mitteilungen kommen hier nicht mehr an.'}</p>
 		<a class="haupt" href="/anmelden" data-sveltekit-reload>{data.anbieter ? `Mit ${data.anbieter} anmelden` : 'Anmelden'}</a>
 	</div>
 </Seite>

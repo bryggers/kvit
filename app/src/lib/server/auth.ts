@@ -329,7 +329,22 @@ export async function sitzung_beenden_hash(hash: string) {
 		.where(eq(sitzung.id, hash))
 		.returning({ refreshToken: sitzung.refreshToken });
 	sitzungen_verstummen([{ id: hash }]);
-	const token = weg?.refreshToken;
+	await refresh_token_widerrufen(weg?.refreshToken);
+}
+
+/** Alle Kvit-Sitzungen einer Person beenden, auch laufende Seiten und Geräte. */
+export async function benutzer_sitzungen_beenden(benutzer_id: string) {
+	const weg = await db
+		.delete(sitzung)
+		.where(eq(sitzung.benutzerId, benutzer_id))
+		.returning({ id: sitzung.id, refreshToken: sitzung.refreshToken });
+	sitzungen_verstummen(weg);
+	await Promise.all(weg.map((s) => refresh_token_widerrufen(s.refreshToken)));
+	return weg.length;
+}
+
+/** Best effort: Kvit hat die Sitzung schon beendet, falls der Anbieter nicht antwortet. */
+async function refresh_token_widerrufen(token: string | null | undefined) {
 	if (!token || !anmeldung_konfig().oidc) return;
 	try {
 		const konfig = await hole_konfiguration();

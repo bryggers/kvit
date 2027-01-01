@@ -34,6 +34,7 @@
 		ruhe_einstellen,
 		umfang_einstellen,
 		vom_konto_abmelden,
+		vom_konto_ueberall_abmelden,
 		zustand_lesen,
 		zustand_vermutet
 	} from '#lib/push';
@@ -194,6 +195,7 @@
 	}
 
 	let meldet_ab = false;
+	let meldet_ueberall_ab = $state(false);
 	async function abmelden_vom_konto() {
 		if (meldet_ab) return;
 		meldet_ab = true;
@@ -204,6 +206,17 @@
 			return;
 		}
 		meldet_ab = false;
+		keine_verbindung();
+	}
+	async function abmelden_ueberall_vom_konto() {
+		if (meldet_ueberall_ab) return;
+		meldet_ueberall_ab = true;
+		const ab = await vom_konto_ueberall_abmelden();
+		if (ab) {
+			location.replace('/abgemeldet?ueberall=1');
+			return;
+		}
+		meldet_ueberall_ab = false;
 		keine_verbindung();
 	}
 </script>
@@ -416,8 +429,14 @@
 		<li>
 			<button class="zeile knopf zerstoerend" type="button" onclick={abmelden_vom_konto}>Abmelden</button>
 		</li>
+		<li>
+			<button class="zeile knopf zerstoerend" type="button" disabled={meldet_ueberall_ab} onclick={abmelden_ueberall_vom_konto}>
+				{meldet_ueberall_ab ? 'Meldet auf allen Geräten ab …' : 'Auf allen Geräten abmelden'}
+			</button>
+		</li>
 	</ul>
 	<p class="fuss">Abmelden trägt dieses Gerät auch für Mitteilungen aus.</p>
+	<p class="fuss">Auf allen Geräten abmelden beendet alle Kvit-Sitzungen dieses Kontos und schaltet dessen Mitteilungen aus.</p>
 </section>
 
 <p class="fassung">Kvit {data.version}</p>
