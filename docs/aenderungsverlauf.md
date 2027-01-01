@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## Noch nicht veröffentlicht
+
+- Unter **Einstellungen › Verbindungen › Home Assistant** kannst du offene Rechnungen, Antworten und Fristen gemeinsamer Belege freigeben. Summen je Währung bleiben ausgeschaltet, bis du sie freigibst.
+
 ## 0.8.10 (2026-12-31)
 
 - Startet Styr später als Kvit, öffne die Einstellungen in Kvit erneut, sobald Styr läuft. Kvit sucht sofort wieder nach Styr.

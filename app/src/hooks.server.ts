@@ -69,14 +69,16 @@ const unter = (pfad: string, wurzel: string) => pfad === wurzel || pfad.startsWi
 const SCHUTZ = { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
 
 /**
- * Unter `/api/` spricht nur Styr von nebenan, ohne Anmeldung (lib/server/klopfen.ts). Zwei Dinge gehen ganz ohne Schlüssel: anklopfen, und der
+ * Unter `/api/` spricht Styr von nebenan, ohne Anmeldung (lib/server/klopfen.ts). Zwei Dinge gehen ganz ohne Schlüssel: anklopfen, und der
  * Wink, dass dort jemand getrennt hat. Geglaubt wird beides nicht, Kvit fragt in Styr nach. Der Schlüssel vom Anklopfen öffnet drei Wege. Alles
- * andere ist zu, auch für Angemeldete.
+ * andere ist auch für Angemeldete zu. Für Home Assistant gilt eine eigene Lesefreigabe.
  */
 const OHNE_SCHLUESSEL = /^((GET|POST|DELETE) \/api\/v1\/anklopfen|DELETE \/api\/v1\/verbund\/styr)$/;
 const MIT_KLOPFSCHLUESSEL = /^(GET \/api\/v1\/info|POST \/api\/v1\/verbund|DELETE \/api\/v1\/verbund\/styr)$/;
 function abweisen(event: RequestEvent): Response | null {
 	const nein = (status: number, fehler: string) => json({ fehler }, { status });
+	// Dieser eine Leseweg prüft seinen eigenen Schlüssel. Keine Sitzung und kein Schlüssel von Styr gilt dafür.
+	if (event.request.method === 'GET' && event.url.pathname === '/api/v1/homeassistant' && event.route.id === '/api/v1/homeassistant') return null;
 	const weg = `${event.request.method} ${event.url.pathname}`;
 	// Etwas anderes als „Bearer“ meint nicht Kvit, das setzt vielleicht ein Proxy davor.
 	const schluessel = /^Bearer\s+(\S+)$/i.exec(event.request.headers.get('authorization') ?? '')?.[1];

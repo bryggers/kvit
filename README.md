@@ -105,6 +105,7 @@ Wortteile genügen, auch mehrere: „versich“, „38,20“ oder „becker 2024
 |---|---|
 | [Claude, OpenAI oder ein eigener KI-Server](docs/betrieb.md#lesen-mit-und-ohne-ki) | liest Kvit freie Texte, etwa Fristen in Briefen. Zahlungsdaten aus XRechnungen, ZUGFeRD und GiroCodes in PDFs erkennt Kvit auch ohne KI |
 | [Styr](https://github.com/sty-re/styr), neuer als 0.2.0 | liest Kvit Artikel aus dem Text von Paperless und räumt sie mit dir in den Vorrat. [So verbindest du beide](docs/betrieb.md#kassenbons-in-den-vorrat-styr) |
+| [Integration für Home Assistant](docs/betrieb.md#home-assistant) | erscheinen offene Rechnungen, Antworten und Fristen gemeinsamer Belege als Sensoren und Kalender. Summen gibst du bei Bedarf frei |
 | Anmeldedienst mit OpenID Connect, etwa Authentik, Keycloak oder Pocket ID | meldet man sich darüber an, sonst mit dem Konto aus Paperless |
 
 Für Kassenbons genügt die Texterkennung von Paperless. In der [App für Home Assistant](https://github.com/bryggers/kvit-homeassistant/blob/main/kvit/DOCS.md#kassenbons-automatisch-erkennen) ist **Paperless** voreingestellt. Wenn du einen Bildanbieter wählst, bekommt er nur bei unklarem Text das Bild eines möglichen Bons, den Titel und die Lebensmittelnamen aus Styr. Das betrifft auch persönliche Bons und die letzten sieben Tage. Kvit kann einen Beleg verwechseln.

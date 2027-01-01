@@ -231,6 +231,15 @@ function eigenes_lesen(): Promise<Map<number, Eigenes>> {
 /* Wer was sieht                                                       */
 /* ------------------------------------------------------------------ */
 
+/** Nur gemeinsame, unvertrauliche Belege. Auch wenn die lokale Tabelle einen Besitzerwechsel noch nicht kennt. */
+export async function gemeinsam_im_register() {
+	const { alle } = await aktuell();
+	return (id: number) => {
+		const e = alle.get(id);
+		return e?.besitzer === null && !e.vertraulich && !im_papierkorb(id);
+	};
+}
+
 /** Alles, was diese Person sehen darf, das Jüngste zuerst, und die Namen dazu. Ein Besitzer, den Kvit nicht kennt, sperrt. */
 export async function sichtbare(p: Wer): Promise<{ liste: Eintrag[]; s: pl.Stammdaten }> {
 	const { liste } = await aktuell();

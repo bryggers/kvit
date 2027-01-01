@@ -8,8 +8,9 @@ import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { db } from '#lib/server/db';
 import { benutzer, pushAnmeldung } from '#lib/server/db/schema';
 import { kein_superuser, vorname, type Person } from '#lib/server/dokumente';
-import { darf_einrichten, darf_jetzt, verbinden } from '#lib/server/einrichten';
+import { darf_einrichten, darf_jetzt, superuser_merken, verbinden } from '#lib/server/einrichten';
 import { EingabeFehler } from '#lib/server/fehler';
+import { ha_aendern, ha_einstellung } from '#lib/server/homeassistant';
 import { ki_stoerung } from '#lib/server/lesen/ki';
 import { paperless_stand } from '#lib/server/metriken';
 import { push_bereit } from '#lib/server/push';
@@ -54,6 +55,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		/** Für alle, `null`: nicht verbunden. */
 		styr: styr && (styr.fehler ? 'gestört' : 'verbunden'),
 		/** Auch nur für den, der es ändern darf, und ohne den Schlüssel. */
+		homeassistant: darf ? await ha_einstellung() : null,
 		styr_zugang: darf ? { stand: styr } : null,
 		anbieter: anmeldung_konfig().oidc?.name ?? 'Paperless',
 		version: VERSION
@@ -85,6 +87,23 @@ const am_klopfen = (tun: (d: { app: Partner; nr: number; url: string }, ich: Per
 };
 
 export const actions: Actions = {
+	homeassistant: async ({ request, locals, setHeaders }) => {
+		setHeaders({ 'cache-control': 'no-store' });
+		const f = await request.formData();
+		const was = f.get('was');
+		if (was !== 'anlegen' && was !== 'trennen' && was !== 'betraege') return fail(400, { fehler: 'Diese Einstellung gibt es nicht.' });
+		return als_antwort(async () => {
+			const betraege = f.get('betraege') === 'an';
+			// Mehr freigeben nur mit aktuellen Rechten. Einschränken und widerrufen geht auch bei einem Ausfall.
+			if (was === 'anlegen' || (was === 'betraege' && betraege)) {
+				await superuser_merken(true).catch(() => {
+					throw new EingabeFehler('Kvit kann deine Rechte in Paperless gerade nicht prüfen. Versuche es später erneut.', 503);
+				});
+			}
+			await darf_sein(locals.benutzer!);
+			return ha_aendern(was, String(f.get('id') ?? ''), betraege);
+		});
+	},
 	klopfen: am_klopfen(({ app, url }, ich) => klopfen(app, url, ich)),
 	klopfen_zurueck: am_klopfen(({ app }) => zuruecknehmen(app)),
 	klopfen_erlauben: am_klopfen(({ app, nr }, ich) => erlauben(app, nr, ich)),

@@ -353,7 +353,14 @@ und Vink dieselbe Datei, ebenso `lib/nachbar.ts`, `lib/server/kurz.ts` und ihre 
   einmal.
 - **Gefragt wird nur, wer es auch erlauben kann,** in der App und mit der Mitteilung. Hat dieselbe Person in Styr auf „Verbinden“ getippt,
   klingelt es auch in der Nachtruhe: Sie sitzt davor.
-- Unter `/api/` ist sonst alles zu, auch für Angemeldete (`hooks.server.ts`).
+
+## Home Assistant
+
+`GET /api/v1/homeassistant` akzeptiert ausschließlich den eigenen Bearer-Schlüssel. Die Sitzung und der Schlüssel für Styr gelten hier nicht. Der Merker `homeassistant` hält einen SHA-256-Abdruck des zufälligen Schlüssels, die Freigabe der Summen und eine Kennung der Installation. Beim Widerruf bleibt nur die Kennung. Vor dem Anlegen und Erweitern prüft Kvit die Superuser-Rechte frisch in Paperless.
+
+`homeassistant.ts` zählt nur offene Aufgaben ohne Besitzer in der Datenbank und im Register. Fehlende, weggelegte, doppelte und vertrauliche Belege fallen heraus. Bei einer Störung oder nach fünf Minuten ohne erfolgreichen Abgleich antwortet Kvit mit HTTP 503. Ein fehlender oder ungültiger Schlüssel ergibt HTTP 401.
+
+Die Antwort enthält `app`, `instanz_id`, den Kalendertag `heute` in Kvits Zeitzone, die Anzahlen `rechnungen` und `antworten` sowie `fristen` mit der Anzahl je Datum. Nur bei Freigabe kommt `betraege` dazu. Darin stehen `summen` in Hundertsteln je Währung und `ohne_betrag` für offene Überweisungen ohne bekannten Betrag.
 
 ## Mitteilungen
 

@@ -317,6 +317,18 @@ Danach `docker compose up -d`. In den Einstellungen unter „Verbindungen“ ste
 Wenn du die KI für Dokumenttexte nutzt, erhält der Anbieter Text, Titel, Art, Datum und Absender der zugelassenen Dokumente.
 Für die optionale Bildprüfung muss das Modell Bilder lesen können.
 
+## Home Assistant
+
+Die [Kvit-Integration](https://github.com/bryggers/kvit-homeassistant#integration) funktioniert mit Kvit in Docker und mit der App auf Home Assistant OS. Home Assistant liest einmal pro Minute, wie viele Rechnungen und Antworten offen sind und wann sie fällig werden. Der Kalender fasst alle Fristen eines Tages zusammen.
+
+1. Melde dich in Kvit mit einem Konto an, das in Paperless Superuser ist. Öffne **Einstellungen › Verbindungen › Home Assistant**.
+2. Tippe auf **Schlüssel erstellen**. Kopiere den Schlüssel, bevor du das Fenster schließt. Kvit zeigt ihn nur einmal.
+3. Füge in Home Assistant unter **Einstellungen › Geräte & Dienste** die Integration **Kvit** hinzu. Gib die Kvit-Adresse ohne Pfad und den Schlüssel ein. Nutze möglichst HTTPS.
+
+Nur gemeinsame Belege ohne Besitzer zählen mit. Persönliche und vertrauliche Belege, Titel, Absender und Kontodaten bleiben außen vor. Mit **Summen je Währung teilen** gibst du auch die bekannten offenen Beträge je Währung und die Anzahl der Rechnungen ohne Betrag frei. Das ist anfangs ausgeschaltet. Bei nur einer offenen Rechnung ist die Summe ihr Einzelbetrag.
+
+Du kannst den Schalter jederzeit ausschalten oder **Schlüssel widerrufen** wählen. Home Assistant kann frühere Werte im Verlauf und in Sicherungen behalten. Für eine neue Verbindung zum selben Haushalt erstelle einen neuen Schlüssel und gib ihn in Home Assistant ein, sobald es danach fragt.
+
 ## Kassenbons in den Vorrat (Styr)
 
 Wer [Styr](https://github.com/sty-re/styr) betreibt, kann Kassenbons damit in den Vorrat räumen. Es braucht dafür eine Fassung, die

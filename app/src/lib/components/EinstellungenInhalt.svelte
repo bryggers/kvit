@@ -13,6 +13,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Anklopfen from './Anklopfen.svelte';
+	import HomeAssistantBlatt from './HomeAssistantBlatt.svelte';
 	import PaperlessBlatt from './PaperlessBlatt.svelte';
 	import Plakette from './Plakette.svelte';
 	import Symbol from './Symbol.svelte';
@@ -150,6 +151,7 @@
 		}
 	}
 
+	let ha_offen = $state(false);
 	let paperless_offen = $state(false);
 	let styr_offen = $state(false);
 
@@ -392,6 +394,15 @@
 		{:else if data.styr}
 			<li><div class="zeile" {...EIN_SATZ}><span class="haupt">Styr</span><span class="wert" class:fehler={data.styr === 'gestört'}>{data.styr}</span></div></li>
 		{/if}
+		{#if data.zugang}
+			<li>
+				<button class="zeile" type="button" onclick={() => (ha_offen = true)}>
+					<span class="haupt">Home Assistant</span>
+					<span class="wert">{data.homeassistant ? 'freigegeben' : 'nicht freigegeben'}</span>
+					<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+				</button>
+			</li>
+		{/if}
 		<li><div class="zeile" {...EIN_SATZ}><span class="haupt">{data.ki_nur_bons ? 'Kassenbons' : data.ki ? 'Belege liest' : 'Belege lesen'}</span><span class="wert" class:fehler={data.ki && data.ki_stoerung}>{data.ki_nur_bons ? data.bonquelle : data.ki ?? 'Ohne KI'}{data.ki && data.ki_stoerung ? ', zuletzt gestört' : ''}</span></div></li>
 	</ul>
 	{#if data.ki && data.ki_stoerung}<p class="fuss">{data.ki_stoerung} {data.ki_nur_bons ? 'Kvit versucht später noch einmal, die Artikel zu lesen.' : 'Was Kvit deshalb nicht lesen kann, heißt „bitte ansehen“. Es versucht es von selbst wieder.'}</p>{/if}
@@ -411,6 +422,7 @@
 
 <p class="fassung">Kvit {data.version}</p>
 
+{#if data.zugang}<HomeAssistantBlatt offen={ha_offen} freigabe={data.homeassistant} onschliessen={() => (ha_offen = false)} ongeaendert={neu_laden} />{/if}
 {#if data.zugang}<PaperlessBlatt offen={paperless_offen} zugang={data.zugang} onschliessen={() => (paperless_offen = false)} ongeaendert={neu_laden} />{/if}
 {#if data.styr_zugang}<StyrBlatt bonquelle={data.bonquelle} offen={styr_offen} {vorschlag} styr={data.styr_zugang.stand} onschliessen={() => (styr_offen = false)} ongeaendert={styr_geaendert} />{/if}
 <Anklopfen bei={klopft_an} onschliessen={() => (klopft_an = null)} onverbunden={umsehen} onvonhand={() => von_hand(nebenan[0]?.url ?? '')} />

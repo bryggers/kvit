@@ -3,8 +3,7 @@
  * dazu, sich zu verbinden (hooks.server.ts), und endet nach fünf Minuten.
  *
  * Nur im Speicher. Wer klopft, steht auch nur dort: Nach einem Neustart
- * wüsste niemand mehr etwas mit ihm anzufangen. Einen, der länger gilt,
- * stellt Kvit niemandem aus.
+ * wüsste niemand mehr etwas mit ihm anzufangen.
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Partner } from '#lib/klopfen';
