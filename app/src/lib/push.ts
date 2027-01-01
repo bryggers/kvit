@@ -220,6 +220,15 @@ export async function vom_konto_abmelden(): Promise<boolean> {
 	return ab;
 }
 
+/** Beendet alle Kvit-Sitzungen des Kontos und trägt dieses Gerät bei Mitteilungen aus. */
+export async function vom_konto_ueberall_abmelden(): Promise<boolean> {
+	const anmeldung = await hoechstens(anmeldung_holen());
+	const ab = await fetch('/abmelden/alle', { method: 'POST', signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
+	if (ab && anmeldung) await hoechstens(anmeldung.unsubscribe());
+	if (ab) merken(null);
+	return ab;
+}
+
 /** Eine Probemitteilung an alle Geräte dieser Person. */
 export async function probe_senden(): Promise<number> {
 	const antwort = await schicken('/push/probe', undefined, PROBE_FRIST_MS);

@@ -180,9 +180,11 @@ nicht, es fragt jedes Mal dort nach und merkt sich nur, wer es war.
 - Wer in Paperless gesperrt oder gelöscht wird, ist nach wenigen Minuten auch hier abgemeldet und
   bekommt keine Mitteilungen mehr.
 - Ein neues Passwort in Paperless meldet hier niemanden ab. Kannte es jemand, oder ist ein Telefon
-  weg, schalte das Konto in Paperless ab („Aktiv“) und nach zehn Minuten wieder an. Danach ist es
-  in Kvit überall abgemeldet, und die Mitteilungen sind aus. Schalte sie wieder ein, und wähle in
-  den Einstellungen bei „Was du mitbekommst“ wieder „Jedes neue Dokument“, wenn du das hattest.
+  weg, melde das Konto in Kvit unter **Einstellungen › Konto › Auf allen Geräten abmelden** ab.
+  Das beendet alle Kvit-Sitzungen dieses Kontos und schaltet seine Mitteilungen aus. Schalte sie
+  danach auf den Geräten wieder ein, die du weiter nutzt, und wähle bei „Was du mitbekommst“ wieder
+  „Jedes neue Dokument“, wenn du das hattest. Bei OpenID Connect bleibt die Anmeldung beim Anbieter
+  bestehen.
 
 **Mit OpenID Connect**, etwa Authentik, Authelia, Keycloak oder Pocket ID: beim Anbieter einen Client
 anlegen, Redirect-URI `<ORIGIN>/anmelden/rueckruf`, und `OIDC_ISSUER`, `OIDC_CLIENT_ID` und

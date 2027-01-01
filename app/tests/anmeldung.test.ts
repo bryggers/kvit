@@ -8,6 +8,7 @@ import { db } from '#lib/server/db';
 import { benutzer, pushAnmeldung, sitzung } from '#lib/server/db/schema';
 import { handle } from '../src/hooks.server';
 import { POST as abmelden } from '../src/routes/abmelden/+server';
+import { POST as alle_abmelden } from '../src/routes/abmelden/alle/+server';
 import { GET as beginnen } from '../src/routes/anmelden/oidc/+server';
 import { GET as rueckruf } from '../src/routes/anmelden/rueckruf/+server';
 import { anbieter } from './anbieter';
@@ -129,6 +130,31 @@ describe('Sitzung', () => {
 		expect(sso.refresh.has(s.refreshToken!)).toBe(true);
 		await sitzung_beenden(b.dose.get('kvit_sitzung')!);
 		expect(sso.widerrufen).toEqual([s.refreshToken]);
+	});
+
+	test('auf allen Geräten abmelden beendet nur die Sitzungen und Mitteilungen dieses Kontos', async () => {
+		const erste = await hinein();
+		const zweite = await hinein();
+		const anna = (await sitzung_pruefen(erste.b.dose.get('kvit_sitzung')!))!.benutzer;
+		sso.stand.person = { ...ANNA, sub: 'sub-bo', preferred_username: 'bo', name: 'Bo Muster' };
+		const bo = await hinein();
+		const bo_benutzer = (await sitzung_pruefen(bo.b.dose.get('kvit_sitzung')!))!.benutzer;
+		await db.insert(pushAnmeldung).values([
+			{ benutzerId: anna.id, endpunkt: 'anna-telefon', p256dh: 'x', auth: 'x' },
+			{ benutzerId: anna.id, endpunkt: 'anna-tablet', p256dh: 'x', auth: 'x' },
+			{ benutzerId: bo_benutzer.id, endpunkt: 'bo-telefon', p256dh: 'x', auth: 'x' }
+		]);
+		const annas_sitzungen = await db.select().from(sitzung).where(eq(sitzung.benutzerId, anna.id));
+		const cookies = { delete: vi.fn() };
+		const antwort = await alle_abmelden({ cookies, locals: { benutzer: anna } } as never);
+
+		expect(antwort.status).toBe(204);
+		expect(await sitzung_pruefen(erste.b.dose.get('kvit_sitzung')!)).toBeNull();
+		expect(await sitzung_pruefen(zweite.b.dose.get('kvit_sitzung')!)).toBeNull();
+		expect(await sitzung_pruefen(bo.b.dose.get('kvit_sitzung')!)).not.toBeNull();
+		expect((await db.select().from(pushAnmeldung)).map((p) => p.endpunkt)).toEqual(['bo-telefon']);
+		expect(sso.widerrufen).toEqual(expect.arrayContaining(annas_sitzungen.map((s) => s.refreshToken)));
+		expect(cookies.delete).toHaveBeenCalledWith('kvit_sitzung', { path: '/' });
 	});
 
 	test('nicht mehr in der Gruppe: am nächsten Tag abgemeldet und keine Mitteilungen mehr', async () => {

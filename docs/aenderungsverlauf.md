@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 0.9.3 (2027-01-02)
+
+- Unter **Einstellungen › Konto** kannst du jetzt alle Kvit-Sitzungen deines Kontos beenden. Kvit schaltet dessen Mitteilungen aus und widerruft vorhandene OpenID-Connect-Refresh-Tokens, wenn der Anbieter das unterstützt. Die Anmeldung beim Anbieter bleibt bestehen.
+
 ## 0.9.2 (2027-01-01)
 
 - Beim Verbinden mit Home Assistant kannst du Summen je Währung ausdrücklich freigeben. Du kannst die Auswahl später in Kvit ändern.

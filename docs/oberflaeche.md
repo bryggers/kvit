@@ -11,12 +11,16 @@ Seitenleiste. Rahmen, Blätter und Wischzeile kommen aus Vink.
 | **Ausgaben** | ein Jahr oder ein Monat, was regelmäßig abgeht und wohin das meiste ging |
 | **Suche** | jedes Wort, auch Wortteile, in Angaben und Text, mit der Stelle, an der es steht. Auf dem Papier ist sie dann gelb |
 | **Beleg** | Ausschnitt mit den gelben Stellen, was zu tun ist, Überweisung zum Kopieren, GiroCode, Angaben zum Berichtigen, auch bei Dokumenten von vor Kvit. Darunter „Mehr davon“: alles vom selben Absender und zum selben Thema. Am Kassenbon, was in den Vorrat kommt. Ab 1100 px Liste, Original und Daten nebeneinander, mit den Pfeiltasten durch die Liste |
-| **Einstellungen** | was man mitbekommt, Mitteilungen und Nachtruhe je Gerät, und wo Paperless steht. Antippen kann das nur, wer dort Superuser ist |
+| **Einstellungen** | was man mitbekommt, Mitteilungen und Nachtruhe je Gerät, Verbindungen und Konto. Mitteilungen und Verbindungen ändern kann nur, wer in Paperless Superuser ist |
 
 **Anmelden** gibt es nur ohne OpenID Connect: Name und Passwort aus Paperless, danach das Feld für
 den Code, wenn das Konto einen zweiten Faktor hat.
 
 ## Wie es sich anfühlt
+
+Unter **Einstellungen › Konto** beendet **Abmelden** nur die Sitzung dieses Geräts.
+**Auf allen Geräten abmelden** beendet alle Sitzungen dieses Kvit-Kontos und schaltet
+seine Mitteilungen aus.
 
 Blätter, Zeilen und Seitenwechsel sollen sich verhalten wie in iOS. Dafür gibt es eigene Bausteine, die Begründung steht im
 Kopf jeder Datei:
