@@ -68,7 +68,7 @@
 		<div class="blatt-karte">
 			<Schalter text="Summen je Währung teilen" bind:checked={betraege} disabled={sendet} onchange={(an) => senden('betraege', an)} />
 		</div>
-		<p class="blatt-fussnote">Home Assistant kann die Werte im Verlauf speichern. Wenn du die Freigabe beendest, bleiben frühere Werte dort erhalten.</p>
+		<p class="blatt-fussnote">Bei einer einzelnen Rechnung verrät die Summe ihren Betrag. Home Assistant kann die Werte im Verlauf speichern. Wenn du die Freigabe beendest, bleiben frühere Werte dort erhalten.</p>
 	{/if}
 	{#if schluessel}
 		<div class="blatt-karte">
@@ -83,7 +83,7 @@
 		<div class="blatt-karte">
 			<a class="blatt-zeile einrichten" href="/home-assistant">Integration einrichten</a>
 		</div>
-		<p class="blatt-fussnote">Vergleiche die Zahl in beiden Apps und erlaube den Zugriff. Summen kannst du danach hier freigeben.</p>
+		<p class="blatt-fussnote">Vergleiche die Zahl in beiden Apps und erlaube den Zugriff. Summen kannst du beim Verbinden oder später hier freigeben.</p>
 		<details>
 			<summary>Mit Schlüssel verbinden</summary>
 			<p class="blatt-fussnote">Für ältere Versionen oder wenn Home Assistant einen Ersatzschlüssel verlangt.</p>

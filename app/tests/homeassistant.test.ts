@@ -59,7 +59,7 @@ test('Nur der eigene Schlüssel öffnet genau diesen Leseweg, keine Sitzung', as
 	expect((await abruf(schluessel, 'GET', '/api/v1/info')).status).toBe(401);
 	const r = await abruf(schluessel);
 	expect(r.headers.get('cache-control')).toBe('no-store');
-	expect(await r.json()).toEqual({ app: 'kvit', instanz_id: expect.any(String), heute: tag_schluessel(new Date()), rechnungen: 0, antworten: 0, fristen: {} });
+	expect(await r.json()).toEqual({ app: 'kvit', instanz_id: expect.any(String), heute: tag_schluessel(new Date()), abgleich_am: paperless_stand().am!.toISOString(), rechnungen: 0, antworten: 0, fristen: {}, rechnungsfristen: {}, antwortfristen: {} });
 });
 
 test('Ein neuer Schlüssel behält die Instanz, aber keine Freigabe des alten', async () => {
@@ -84,7 +84,7 @@ test('Private, vertrauliche, fehlende und erledigte Belege zählen auch bei abwe
 	await belegen({ erledigtAm: new Date() });
 	await belegen();
 	welt.dokumente.pop();
-	expect(await ha_uebersicht(true)).toMatchObject({ rechnungen: 0, antworten: 0, fristen: {}, betraege: { summen: {}, ohne_betrag: 0 } });
+	expect(await ha_uebersicht(true)).toMatchObject({ rechnungen: 0, antworten: 0, fristen: {}, rechnungsfristen: {}, antwortfristen: {}, betraege: { summen: {}, ohne_betrag: 0 } });
 });
 
 test('Wechselt der Besitzer in Paperless, verschwindet die Frist auch vor dem lokalen Nachziehen', async () => {
@@ -103,12 +103,29 @@ test('Erst nach Freigabe kommen Summen je Währung, nie Namen, Inhalte oder Betr
 	await belegen({ aufgabe: 'antworten', faellig: '2027-01-21' });
 	const { schluessel } = await ha_aendern('anlegen', '', false);
 	const { id } = (await ha_einstellung())!;
-	const stand = { app: 'kvit', instanz_id: expect.any(String), heute: tag_schluessel(new Date()), rechnungen: 4, antworten: 1, fristen: { '2027-01-18': 3, '2027-01-21': 1 } };
+	const stand = { app: 'kvit', instanz_id: expect.any(String), heute: tag_schluessel(new Date()), abgleich_am: paperless_stand().am!.toISOString(), rechnungen: 4, antworten: 1, fristen: { '2027-01-18': 3, '2027-01-21': 1 }, rechnungsfristen: { '2027-01-18': 3 }, antwortfristen: { '2027-01-21': 1 } };
 	expect(await (await abruf(schluessel)).json()).toEqual(stand);
 	await einstellen(anna, { was: 'betraege', id, betraege: 'an' });
 	expect(await (await abruf(schluessel)).json()).toEqual({ ...stand, betraege: { summen: { EUR: 30, CHF: 701 }, ohne_betrag: 1 } });
 	await einstellen(anna, { was: 'betraege', id, betraege: 'aus' });
 	expect(await (await abruf(schluessel)).json()).toEqual(stand);
+});
+
+test('Am selben Tag zählt jede gemeinsame Frist auch für ihre Art', async () => {
+	await belegen();
+	await belegen({ aufgabe: 'antworten' });
+	await belegen({ aufgabe: 'antworten', faellig: null });
+	await belegen({ besitzer: 'anna' });
+	await belegen({ aufgabe: 'antworten' }, 3);
+	expect(await ha_uebersicht(false)).toMatchObject({
+		rechnungen: 1, antworten: 2, fristen: { '2027-01-18': 2 },
+		rechnungsfristen: { '2027-01-18': 1 }, antwortfristen: { '2027-01-18': 1 }
+	});
+});
+
+test('Ein Abgleich aus der Zukunft bestätigt keine Aufgaben', async () => {
+	paperless_stand(true).am!.setTime(Date.now() + 60_000);
+	expect(await ha_uebersicht(false)).toBeNull();
 });
 
 test('Ein gestörter oder veralteter Abgleich liefert keine scheinbar leere Übersicht', async () => {

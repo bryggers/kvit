@@ -47,8 +47,8 @@ describe('Kvit mit Home Assistant verbinden', () => {
 		expect(expires_in).toBe(300);
 		const a = integration.ansehen(user_code)!;
 		expect(a).toEqual({ zahl: user_code, id: expect.any(String) });
-		const waehlen = (wer: Person | undefined, wahl = 'ja') => {
-			const request = new Request('https://haus.test/home-assistant', { method: 'POST', body: new URLSearchParams({ ...a, wahl }) });
+		const waehlen = (wer: Person | undefined, wahl = 'ja', betraege = '') => {
+			const request = new Request('https://haus.test/home-assistant', { method: 'POST', body: new URLSearchParams({ ...a, wahl, betraege }) });
 			return actions.default({ request, locals: { benutzer: wer } } as never);
 		};
 		return { waehlen, holen: () => api(abholen(device_code)) };
@@ -60,7 +60,7 @@ describe('Kvit mit Home Assistant verbinden', () => {
 		expect((await api(new Request(url, { method: 'POST', body: 'action=start' }))).status).toBe(415);
 	});
 
-	it('nur ein Abruf erhält nach der Bestätigung den Schlüssel, immer ohne Beträge', async () => {
+	it('nur ein Abruf erhält nach der Bestätigung den Schlüssel, anfangs ohne Beträge', async () => {
 		const a = await anmelden();
 		expect((await a.holen()).status).toBe(202);
 		expect(await a.waehlen(anna)).toEqual({ erlaubt: true });
@@ -71,6 +71,21 @@ describe('Kvit mit Home Assistant verbinden', () => {
 		const r = antworten.find((r) => r.ok)!;
 		expect(r.headers.get('cache-control')).toBe('no-store');
 		const { api_key } = await r.json();
+		expect(await ha_freigabe(api_key)).toMatchObject({ betraege: false });
+	});
+
+	it('nur der Schalter in Kvit gibt beim Koppeln Summen frei', async () => {
+		const a = await anmelden();
+		await a.waehlen(anna, 'ja', 'on');
+		const { api_key } = await (await a.holen()).json();
+		expect(await ha_freigabe(api_key)).toMatchObject({ betraege: true });
+	});
+
+	it('eine Anforderung von Home Assistant gibt keine Summen frei', async () => {
+		const { user_code, device_code } = await (await api(post({ action: 'start', betraege: true }))).json();
+		const a = integration.ansehen(user_code)!;
+		integration.entscheiden(a.id, a.zahl, anna.id);
+		const { api_key } = await (await api(post({ action: 'redeem', device_code, betraege: true }))).json();
 		expect(await ha_freigabe(api_key)).toMatchObject({ betraege: false });
 	});
 

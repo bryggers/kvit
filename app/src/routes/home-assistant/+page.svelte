@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Anmeldeseite from '#lib/components/Anmeldeseite.svelte';
+	import Schalter from '#lib/components/Schalter.svelte';
 	import { nach_safari } from '#lib/nach_safari';
 	import type { ActionData, PageData } from './$types';
 
@@ -35,7 +36,7 @@
 		<a class="neben" href="/">Zurück zu Kvit</a>
 	</Anmeldeseite>
 {:else if data.anfrage}
-	<Anmeldeseite symbol="kvit" titel="Home Assistant verbinden?" text="Home Assistant sieht, wie viele gemeinsame Rechnungen und Antworten offen sind und wann sie fällig werden. Beträge bleiben privat.">
+	<Anmeldeseite symbol="kvit" titel="Home Assistant verbinden?" text="Home Assistant sieht, wie viele gemeinsame Rechnungen und Antworten offen sind und wann sie fällig werden. Persönliche und vertrauliche Belege bleiben in Kvit.">
 		<strong class="zahl">{data.anfrage.zahl}</strong>
 		<p>Erlaube den Zugriff nur, wenn du die Einrichtung selbst gestartet hast und Home Assistant dieselbe Zahl zeigt.</p>
 		<form method="POST" use:enhance={() => {
@@ -46,6 +47,8 @@
 		}}>
 			<input type="hidden" name="id" value={data.anfrage.id} />
 			<input type="hidden" name="zahl" value={data.anfrage.zahl} />
+			<Schalter name="betraege" text="Summen je Währung teilen" disabled={sendet} />
+			<p class="klein">Bei einer einzelnen Rechnung verrät die Summe ihren Betrag. Home Assistant kann frühere Werte im Verlauf behalten.</p>
 			<button class="haupt" name="wahl" value="ja" disabled={sendet}>Erlauben</button>
 			<button class="neben" name="wahl" value="nein" disabled={sendet}>Ablehnen</button>
 		</form>

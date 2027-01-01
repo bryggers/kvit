@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## Noch nicht veröffentlicht
+
+- Beim Verbinden mit Home Assistant kannst du Summen je Währung ausdrücklich freigeben. Du kannst die Auswahl später in Kvit ändern.
+- Die Integration bekommt getrennte Fristen für gemeinsame Rechnungen und Antworten sowie die Uhrzeit des letzten erfolgreichen Paperless-Abgleichs. Ein Zeitstempel in der Zukunft gilt als unbestätigt.
+
 ## 0.9.1 (2027-01-01)
 
 - Unter **Einstellungen › Verbindungen › Home Assistant › Integration einrichten** öffnest du den Marketplace und verbindest Kvit über eine sechsstellige Zahl. Du brauchst keinen Schlüssel zu kopieren.

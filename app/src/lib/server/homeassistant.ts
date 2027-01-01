@@ -73,13 +73,16 @@ export async function ha_freigabe(schluessel: string) {
 }
 
 /** Bei einem fehlenden oder alten Abgleich ist unbekannt, was noch gemeinsam ist. */
-function aktuell() {
-	const s = paperless_stand();
-	return s.am && !s.fehler && Date.now() - s.am.getTime() < 5 * 60_000;
+function aktueller_abgleich() {
+	const { am, fehler } = paperless_stand();
+	if (!am || fehler !== null) return null;
+	const alter = Date.now() - am.getTime();
+	return alter >= 0 && alter < 5 * 60_000 ? am : null;
 }
 
 export async function ha_uebersicht(betraege: boolean) {
-	if (!aktuell()) return null;
+	const abgleich = aktueller_abgleich();
+	if (!abgleich) return null;
 	const verbindung = zugang_nummer();
 	const gemeinsam = await gemeinsam_im_register();
 	const liste = await db
@@ -94,13 +97,19 @@ export async function ha_uebersicht(betraege: boolean) {
 		})
 		.from(dokument)
 		.where(and(ist_offen, vorhanden, isNull(dokument.besitzer), isNull(dokument.doppeltVon)));
-	if (verbindung !== zugang_nummer() || !aktuell()) return null;
+	if (verbindung !== zugang_nummer() || !aktueller_abgleich()) return null;
 	let rechnungen = 0, antworten = 0, ohne_betrag = 0;
 	const fristen = new Map<string, number>();
+	const rechnungsfristen = new Map<string, number>();
+	const antwortfristen = new Map<string, number>();
 	const summen = new Map<string, number>();
 	for (const d of liste) {
 		if (!gemeinsam(d.id) || vertraulich(d.art) || (d.aufgabe !== 'antworten' && d.aufgabe !== 'ueberweisen')) continue;
-		if (d.faellig) fristen.set(d.faellig, (fristen.get(d.faellig) ?? 0) + 1);
+		if (d.faellig) {
+			const gruppe = d.aufgabe === 'antworten' ? antwortfristen : rechnungsfristen;
+			gruppe.set(d.faellig, (gruppe.get(d.faellig) ?? 0) + 1);
+			fristen.set(d.faellig, (fristen.get(d.faellig) ?? 0) + 1);
+		}
 		if (d.aufgabe === 'antworten') {
 			antworten++;
 			continue;
@@ -118,8 +127,10 @@ export async function ha_uebersicht(betraege: boolean) {
 		summen.set(geld.waehrung, summe);
 	}
 	return {
-		heute: tag_schluessel(new Date()), rechnungen, antworten,
+		heute: tag_schluessel(new Date()), abgleich_am: abgleich.toISOString(), rechnungen, antworten,
 		fristen: Object.fromEntries(fristen),
+		rechnungsfristen: Object.fromEntries(rechnungsfristen),
+		antwortfristen: Object.fromEntries(antwortfristen),
 		...(betraege ? { betraege: { summen: Object.fromEntries(summen), ohne_betrag } } : {})
 	};
 }

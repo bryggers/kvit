@@ -327,11 +327,15 @@ Die [Kvit-Integration](https://github.com/bryggers/kvit-homeassistant#integratio
 4. Öffne den Link in Home Assistant. Falls er auf deinem Gerät nicht funktioniert, gib die sechsstellige Zahl in Kvit unter **Integration einrichten** ein. Tippe nur auf **Erlauben**, wenn du selbst die Einrichtung gestartet hast und die Zahlen übereinstimmen.
 5. Tippe innerhalb von fünf Minuten in Home Assistant auf **Weiter**. Wartet Kvit noch auf Paperless, lass den Dialog offen und versuche es nach einer Minute erneut.
 
-Nur gemeinsame Belege ohne Besitzer zählen mit. Persönliche und vertrauliche Belege, Titel, Absender und Kontodaten bleiben außen vor. Mit **Summen je Währung teilen** gibst du auch die bekannten offenen Beträge je Währung und die Anzahl der Rechnungen ohne Betrag frei. Das ist anfangs ausgeschaltet. Bei nur einer offenen Rechnung ist die Summe ihr Einzelbetrag.
+Nur gemeinsame Belege ohne Besitzer zählen mit. Persönliche und vertrauliche Belege, Titel, Absender und Kontodaten bleiben außen vor. Mit **Summen je Währung teilen** gibst du auch die bekannten offenen Beträge je Währung und die Anzahl der Rechnungen ohne Betrag frei. Das ist anfangs ausgeschaltet. Du kannst es beim Bestätigen der Zahl oder später in den Einstellungen einschalten. Bei nur einer offenen Rechnung ist die Summe ihr Einzelbetrag.
 
 Du kannst den Schalter jederzeit ausschalten oder **Schlüssel widerrufen** wählen. Home Assistant kann frühere Werte im Verlauf und in Sicherungen behalten.
 
-Kvit erlaubt eine Freigabe pro Haushalt. Eine neue Einrichtung ersetzt sie nicht. Für ältere Versionen oder einen Ersatzschlüssel wähle nach dem Widerruf **Mit Schlüssel verbinden › Schlüssel erstellen**. Kvit zeigt den Schlüssel nur einmal. Gib ihn in Home Assistant ein, sobald es danach fragt.
+Die Sensoren zeigen, wie viele Aufgaben offen, überfällig, heute oder morgen fällig sind. Die nächsten sieben Tage umfassen heute und die sechs folgenden Kalendertage. Für heute und für überfällige Aufgaben siehst du Rechnungen und Antworten auch getrennt. Frag Assist zum Beispiel „Was ist bei Kvit offen?“ oder „Wann ist die nächste Frist in Kvit?“. Assist nennt keine Geldbeträge.
+
+Bei einem Ausfall geht **Bestätigter Datenstand** aus. Die Zähler und der Kalender sind dann nicht verfügbar. Eine Automation sollte nur bei bestätigtem Datenstand Entwarnung geben.
+
+Kvit erlaubt eine Freigabe pro Haushalt. Eine neue Einrichtung ersetzt sie nicht. Nach einem Widerruf kannst du bei der erneuten Anmeldung in Home Assistant das Schlüsselfeld leer lassen und eine neue Zahl bestätigen. Für ältere Versionen oder einen Ersatzschlüssel wähle nach dem Widerruf **Mit Schlüssel verbinden › Schlüssel erstellen**. Kvit zeigt den Schlüssel nur einmal. Gib ihn in Home Assistant ein, sobald es danach fragt.
 
 ## Kassenbons in den Vorrat (Styr)
 

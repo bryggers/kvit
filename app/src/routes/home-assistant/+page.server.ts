@@ -31,7 +31,7 @@ export const actions: Actions = {
 			throw e;
 		}
 		if (wahl === 'ja' && await ha_einstellung()) return fail(409, { fehler: 'Es gibt schon eine Freigabe für Home Assistant.' });
-		if (!integration.entscheiden(id, zahl, wahl === 'ja' ? von.id : null)) {
+		if (!integration.entscheiden(id, zahl, wahl === 'ja' ? von.id : null, form.get('betraege') === 'on')) {
 			return fail(410, { fehler: 'Diese Anfrage gilt nicht mehr. Beginne in Home Assistant noch einmal.' });
 		}
 		return { erlaubt: wahl === 'ja' };
