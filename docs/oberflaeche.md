@@ -105,7 +105,8 @@ Akzent ist ein Blauviolett wie Stempeltinte (`#4A42B0`, dunkel `#B3AEF5`). Orang
 Zeichen erklärt den Zustand. Gelb gibt es nur auf dem Papier, als Textmarker.
 
 Hauptknöpfe tragen weiße Schrift auf kräftiger Stempeltinte, auch im Blatt und ohne Netz.
-Bei erhöhtem Kontrast im Dunkeln kehrt sich das um. Solange ein Knopf wartet, steht graue
+Bei erhöhtem Kontrast im Dunkeln kehrt sich das um. Die Wischknöpfe in „Neu“ und „Offen“
+behalten weiße Schrift auf dunkler Stempeltinte. Solange ein Knopf wartet, steht graue
 Schrift auf Grau. Dieselben Grautöne tragen die Lupe, der Platzhalter und das Kreuz in der Suche.
 
 ## Entscheidungen

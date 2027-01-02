@@ -44,6 +44,8 @@
 	   der helle Akzent leuchtet dort als Flaeche zu grell. */
 	--akzent-voll: #4a42b0;
 	--text-auf-voll: #ffffff;
+	/* Wischzeile setzt auf eine eigene Fläche immer weiße Schrift. */
+	--wischen: var(--akzent-voll);
 
 	/* Grund zerstörender Aktionen (Wischen → Löschen), Schrift weiß:
 	   4.9:1. Gilt auch im Dunkeln – das hellere Rot der Signale trüge
@@ -182,6 +184,7 @@
 			--akzent: #f2f2f7; /* 15.0:1 auf --flaeche */
 			--akzent-voll: #f2f2f7;
 			--text-auf-voll: #1c1c1e;
+			--wischen: #2f2885;
 		}
 	}
 }

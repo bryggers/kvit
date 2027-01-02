@@ -78,7 +78,7 @@
 			<ul class="liste" style:--trenner-links="64px">
 				{#each t.liste as d (d.id)}
 					<li transition:slide={gleiten}>
-						<Wischzeile doppelt rechts={{ beschriftung: 'Gesehen', farbe: 'var(--akzent-voll)', ausfuehren: () => gesehen([d]) }}>
+						<Wischzeile doppelt rechts={{ beschriftung: 'Gesehen', farbe: 'var(--wischen)', ausfuehren: () => gesehen([d]) }}>
 							<DokumentZeile z={d} von="/neu" haken="Gesehen" stand={gesehen_stand(d.id)} onhaken={() => gesehen([d], { zeigen: HAKEN_MS })} />
 						</Wischzeile>
 					</li>

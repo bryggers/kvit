@@ -4,6 +4,7 @@
 
 - ⌘F und Strg+F springen auch im Blatt „Absender“ zur Suche. Ein Rahmen zeigt, wo du tippen kannst.
 - Die Suche und wartende Knöpfe sind leichter zu lesen. Im Dunkeln haben Hauptknöpfe auch beim Anmelden und im Blatt weiße Schrift auf Blauviolett.
+- Bei erhöhtem Kontrast im Dunkeln kannst du die Wischknöpfe in „Neu“ und „Offen“ wieder lesen.
 - Mit „Bewegung reduzieren“ bleiben die Zeichen der Leiste beim Drücken gleich groß.
 
 ## 0.9.3 (2027-01-02)

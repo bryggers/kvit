@@ -85,7 +85,7 @@
 				<ul class="liste" style:--trenner-links="64px">
 					{#each g.zeilen as d (d.id)}
 						<li transition:slide={gleiten}>
-							<Wischzeile doppelt rechts={{ beschriftung: wort(d), farbe: 'var(--akzent-voll)', ausfuehren: () => erledigen(d) }}>
+							<Wischzeile doppelt rechts={{ beschriftung: wort(d), farbe: 'var(--wischen)', ausfuehren: () => erledigen(d) }}>
 								<DokumentZeile z={d} von="/offen" haken={wort(d)} stand={erledigt_stand(d.id)} onhaken={() => erledigen(d, { zeigen: HAKEN_MS })} />
 							</Wischzeile>
 						</li>
