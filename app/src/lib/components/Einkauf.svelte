@@ -192,12 +192,12 @@
 		color: var(--text-zweit);
 	}
 	.or {
-		color: var(--orange);
+		color: var(--schwere-warnung);
 		font-weight: 600;
 	}
 	.drin {
 		flex: none;
-		color: var(--gut);
+		color: var(--schwere-behoben);
 	}
 	.mit-plus {
 		display: flex;

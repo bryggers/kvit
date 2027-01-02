@@ -185,11 +185,11 @@
 		color: var(--text-zweit);
 	}
 	.or {
-		color: var(--orange);
+		color: var(--schwere-warnung);
 		font-weight: 600;
 	}
 	.rot {
-		color: var(--rot);
+		color: var(--schwere-kritisch);
 		font-weight: 600;
 	}
 	/* Ein Stück Text um den Fund, höchstens zwei Zeilen. Fett und nicht gelb: Den Marker gibt es nur auf dem Papier. */

@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## Noch nicht veröffentlicht
+
+- ⌘F und Strg+F springen auch im Blatt „Absender“ zur Suche. Ein Rahmen zeigt, wo du tippen kannst.
+- Die Suche und wartende Knöpfe sind leichter zu lesen. Im Dunkeln haben Hauptknöpfe auch beim Anmelden und im Blatt weiße Schrift auf Blauviolett.
+- Mit „Bewegung reduzieren“ bleiben die Zeichen der Leiste beim Drücken gleich groß.
+
 ## 0.9.3 (2027-01-02)
 
 - Unter **Einstellungen › Konto** kannst du jetzt alle Kvit-Sitzungen deines Kontos beenden. Kvit schaltet dessen Mitteilungen aus und widerruft vorhandene OpenID-Connect-Refresh-Tokens, wenn der Anbieter das unterstützt. Die Anmeldung beim Anbieter bleibt bestehen.

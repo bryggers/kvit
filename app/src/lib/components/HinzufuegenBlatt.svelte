@@ -149,12 +149,12 @@
 		cursor: pointer;
 		-webkit-tap-highlight-color: transparent;
 	}
-	.weg-knopf:active {
+	.wege:not(.ruht) .weg-knopf:active {
 		opacity: 0.6;
 	}
 	.ruht .weg-knopf {
 		background: var(--ruhend);
-		color: var(--ruhend-inhalt);
+		color: var(--text-zweit);
 		cursor: default;
 	}
 	.weg-knopf:has(:focus-visible) {

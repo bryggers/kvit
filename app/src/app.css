@@ -2,7 +2,7 @@
  * Kvit – Gestaltungsgrundlage
  *
  * Begruendung und Nachweise: ../../docs/oberflaeche.md
- * Kurz: Akzent Graphit, Groessen nach den Human Interface Guidelines (HIG),
+ * Kurz: Akzent Stempeltinte, Groessen nach den Human Interface Guidelines (HIG),
  * Dynamic Type ueber `font: -apple-system-body`, nur auf iOS und iPadOS.
  *
  * Regel aus color.md > Best practices: "Make sure all your app's colors
@@ -23,7 +23,7 @@
 	   --flaeche-gedrueckt); #6c6c70 haette dort nur 4,32:1. */
 	--text-zweit: #66666a; /* 5.7:1 auf --flaeche, 5.1:1 auf --flaeche-tief */
 	--text-dritt: #8e8e93; /* 3.5:1 – nur ab 18px oder fett */
-	--text-auf-akzent: #ffffff; /* 11.6:1 auf --akzent */
+	--text-auf-akzent: #ffffff; /* 7.8:1 auf --akzent */
 
 	/* --- Linien ------------------------------------------------------ */
 	--linie: #d1d1d6;
@@ -34,11 +34,10 @@
 	   Akzent sieht nach defektem Knopf aus statt nach "noch nichts zu
 	   tun" – und der Kontrast reicht fuer das Symbol nicht. */
 	--ruhend: #e9e9ee;
-	--ruhend-inhalt: #8e8e93;
 
 	/* --- Akzent: Stempeltinte ------------------------------------------ */
 	/* Farbe tragen sonst nur Dinge, bei denen etwas zu tun ist. */
-	--akzent: #4a42b0; /* 7.9:1 auf weiss, 7.1:1 auf --flaeche-tief */
+	--akzent: #4a42b0; /* 7.8:1 auf weiss, 7.1:1 auf --flaeche-tief */
 	--akzent-leise: #e9e8f7; /* Flaeche hinter aktiven Elementen, Akzent darauf 6.5:1 */
 	/* Die eine kraeftige Flaeche je Ansicht: Hauptknopf, Haken, gewaehlter
 	   Eintrag der Seitenleiste. Auch im Dunkeln die gesaettigte Fassung;
@@ -46,20 +45,6 @@
 	--akzent-voll: #4a42b0;
 	--text-auf-voll: #ffffff;
 
-	/* --- Signale ----------------------------------------------------- */
-	/* Nie allein tragend. color.md > Inclusive color: "Avoid relying
-	   solely on color to differentiate between objects, indicate
-	   interactivity, or communicate essential information." */
-	--signal-gut: #17541f; /* 8.1:1 – in Ordnung */
-	--signal-knapp: #8a4200; /* 6.1:1 – Achtung */
-	--signal-leer: #9b1c1c; /* 7.5:1 – Fehler */
-	--signal-gut-flaeche: #2f9e44;
-	--signal-knapp-flaeche: #e57000;
-	--signal-leer-flaeche: #d13438;
-	/* Schrift auf den Flächen. Grau darauf wäre kaum lesbar. Knapp
-	   5.4:1, leer 4.9:1. */
-	--text-auf-knapp: #1c1c1e;
-	--text-auf-leer: #ffffff;
 	/* Grund zerstörender Aktionen (Wischen → Löschen), Schrift weiß:
 	   4.9:1. Gilt auch im Dunkeln – das hellere Rot der Signale trüge
 	   Weiß dort nur mit 2.8:1. */
@@ -164,31 +149,16 @@
 		--text: #f2f2f7; /* 15.0:1 auf --flaeche */
 		--text-zweit: #98989f; /* 5.9:1 auf --flaeche */
 		--text-dritt: #8e8e93; /* 5.2:1 */
-		--text-auf-akzent: #1c1c1e; /* 12.6:1 auf --akzent */
+		--text-auf-akzent: #1c1c1e; /* 8.3:1 auf --akzent */
 
 		--linie: #38383a;
 		--linie-stark: #48484a;
 
-		/* Helles Graphit. Als Flaeche ein mittleres Grau, sonst
-		   verschwaende die gefuellte Zeile neben --flaeche-gedrueckt. */
-		--akzent: #b3aef5; /* 8.4:1 auf --flaeche, 6.9:1 auf --flaeche-hoch */
+		--akzent: #b3aef5; /* 8.3:1 auf --flaeche, 6.9:1 auf --flaeche-hoch */
 		--akzent-leise: #2b2946; /* Akzent darauf 6.9:1 */
-		--akzent-voll: #5a52c4; /* Weiss darauf 6.0:1 */
+		--akzent-voll: #5a52c4; /* Weiss darauf 6.1:1 */
 
 		--ruhend: #2c2c2e;
-		--ruhend-inhalt: #8e8e93;
-
-		--signal-gut: #6fd97e;
-		--signal-knapp: #ffab4d;
-		--signal-leer: #ff6b6b;
-		/* Die Flaechen (Fuellstandsbalken) brauchen im Dunkeln mehr
-		   Helligkeit als auf Weiss, sonst verschwinden sie im Grund. */
-		--signal-gut-flaeche: #51cf66;
-		--signal-knapp-flaeche: #ff922b;
-		--signal-leer-flaeche: #ff6b6b;
-		--text-auf-knapp: #1c1c1e; /* 7.6:1 */
-		--text-auf-leer: #1c1c1e; /* 6.1:1 */
-
 		--schatten-schwebend: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
 	}
 }
@@ -246,11 +216,6 @@
 	--linse: rgb(118 118 128 / 0.15);
 	/* Grund der Seitenleiste ab 768 px, eine Stufe neben der Seite. */
 	--seitengrund: #e9e9ef;
-	/* Grau hinter der gewählten Zeile einer Liste, die zum Inhalt daneben
-	   führt (Rezeptspalte am iPad). focus-and-selection.md: ohne Fokus
-	   „standard text color and a gray background highlight“, den Akzent
-	   bekommt die Zeile erst, wenn die Liste den Fokus hat. */
-	--auswahl: rgb(118 118 128 / 0.2);
 	/* Lichtkante: Glanz oben, Gegenglanz unten, außen eine hauchfeine Kante. */
 	--glanz: rgb(255 255 255 / 1);
 	--glanz-leise: rgb(255 255 255 / 0.45);
@@ -278,7 +243,6 @@
 		--glas-dick: rgb(30 30 32 / 0.8);
 		--linse: rgb(255 255 255 / 0.13);
 		--seitengrund: #141416;
-		--auswahl: rgb(255 255 255 / 0.17);
 		--glanz: rgb(255 255 255 / 0.45);
 		--glanz-leise: rgb(255 255 255 / 0.1);
 		--woelbung: rgb(255 255 255 / 0.06);
@@ -451,29 +415,25 @@ a[href^='/'] img {
 	}
 }
 
-/* --- Zu tun, überfällig, gut --------------------------------------- */
-/* Nie allein tragend: Jede Schwere hat dazu ihr eigenes Symbol
-   (Achteck, Dreieck, Kreis) und steht als Wort im Vorlesetext. */
+/* Zustände haben neben der Farbe immer ein Zeichen oder einen Text. */
 :root {
-	/* Stummschalten, Indigo wie der Fokus-Modus von iOS; Weiß darauf 5.6:1. */
-	--rot: #c0161b; /* 6.3:1 auf weiss: ueberfaellig */
-	--orange: #9a4a00; /* 6.2:1: zu tun */
-	--gut: #1e6b34; /* 6.4:1 */
+	--erledigt: #237e37; /* Weiß darauf 5,1:1, auch im Dunkeln. */
+	--schwere-kritisch: #c4161c; /* 6.0:1 auf weiss */
+	--schwere-warnung: #a14d00; /* 5.6:1 */
+	--schwere-behoben: #17541f; /* 8.1:1 */
 	/* Textmarker, nur auf Papier. */
 	--marker: #ffe14d;
 	/* Säulen und Balken: der Akzent, im Dunkeln eine Stufe heller, damit er sich mit 4:1 abhebt. */
 	--diagramm: #4a42b0;
-	--rot-leise: #fde8e8;
-	--orange-leise: #fdf0e1;
+	--schwere-warnung-leise: #fdf0e1;
 }
 @media (prefers-color-scheme: dark) {
 	:root {
-		--rot: #ff6b6b;
-		--orange: #ffab4d;
-		--gut: #6fd97e;
+		--schwere-kritisch: #ff6961;
+		--schwere-warnung: #ffb340;
+		--schwere-behoben: #6fd97e;
 		--diagramm: #7d75e0;
-		--rot-leise: #3a1517;
-		--orange-leise: #3a2810;
+		--schwere-warnung-leise: #3a2810;
 	}
 }
 
@@ -525,7 +485,7 @@ button {
 
 /* Unter dem Finger werden Zeilen grau (siehe dort), alle übrigen Knöpfe blasser,
    überall gleich stark. Was hier ausgenommen ist, wird selbst grau. */
-button:active:not(:disabled, .zeile, .kern, .blatt-zeile, .blatt-knopfzeile, .segmente > *, .gruppe-knoepfe > *, [role='menuitem'], [role='checkbox']),
+button:active:not(:disabled, [aria-disabled='true'], .zeile, .kern, .blatt-zeile, .blatt-knopfzeile, .segmente > *, .gruppe-knoepfe > *, [role='menuitem'], [role='checkbox']),
 a:is(.zurueck, .voll, .ton, .haupt, .neben, .knopf-voll, .mehr, .verweis):active,
 p a:active {
 	opacity: 0.6;
@@ -553,7 +513,9 @@ html.zeiger :focus-visible:not(input, textarea, select) {
 	outline: none;
 }
 
-:focus-visible {
+:focus-visible,
+html:not(.zeiger) .suchfeld:has(input:focus),
+html:not(.zeiger) .blatt-feld[enterkeyhint='search']:focus {
 	outline: 3px solid var(--akzent);
 	outline-offset: 2px;
 }
@@ -814,11 +776,11 @@ button.zeile:active,
 }
 
 .zeile.knopf.zerstoerend {
-	color: var(--rot); /* --zerstoerend ist die Fläche, als Schrift im Dunkeln zu schwach */
+	color: var(--schwere-kritisch); /* --zerstoerend ist die Fläche, als Schrift im Dunkeln zu schwach */
 }
 
 .zeile.knopf:disabled {
-	color: var(--ruhend-inhalt);
+	color: var(--text-zweit);
 }
 
 /* --- Große Schrift --------------------------------------------------------- */
@@ -1125,7 +1087,7 @@ search.suchfeld[class] input[type='search'] {
 	inset: -6px;
 }
 
-/* Hinweisband oben (Alertmanager nicht erreichbar, kein Gerät). */
+/* Hinweisband über den Dokumenten. */
 .band {
 	display: flex;
 	gap: var(--raum-3);
@@ -1139,11 +1101,7 @@ search.suchfeld[class] input[type='search'] {
 }
 
 .band.warnung {
-	background: var(--orange-leise);
-}
-
-.band.kritisch {
-	background: var(--rot-leise);
+	background: var(--schwere-warnung-leise);
 }
 
 .band a {
@@ -1557,9 +1515,9 @@ html.einstellungen-offen body {
 	color: var(--akzent);
 }
 .voll:is(:disabled, [aria-disabled='true']),
-.ton:disabled {
+.ton:is(:disabled, [aria-disabled='true']) {
 	background: var(--ruhend);
-	color: var(--ruhend-inhalt);
+	color: var(--text-zweit);
 }
 .textknopf {
 	display: block;
@@ -1597,7 +1555,7 @@ html.einstellungen-offen body {
 	margin-bottom: var(--raum-4);
 	padding: 0 0 0 var(--raum-4);
 	border-radius: var(--radius-rund);
-	background: color-mix(in srgb, var(--text) 8%, transparent);
+	background: var(--ruhend);
 	color: var(--text-zweit);
 }
 
@@ -1618,7 +1576,8 @@ html.einstellungen-offen body {
 	appearance: none;
 }
 
-.suchfeld input::placeholder {
+.suchfeld input::placeholder,
+.blatt-feld[enterkeyhint='search']::placeholder {
 	color: var(--text-zweit);
 	opacity: 1;
 }
@@ -1636,7 +1595,7 @@ html.einstellungen-offen body {
 	padding: 0;
 	border: none;
 	background: none;
-	color: var(--text-dritt);
+	color: var(--text-zweit);
 	cursor: pointer;
 }
 

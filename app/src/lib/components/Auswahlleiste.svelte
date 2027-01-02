@@ -87,10 +87,10 @@
 		-webkit-tap-highlight-color: transparent;
 	}
 	.papierkorb {
-		color: var(--rot);
+		color: var(--schwere-kritisch);
 	}
 	button[aria-disabled='true'] {
-		color: var(--ruhend-inhalt);
+		color: var(--text-zweit);
 		cursor: default;
 	}
 	p {

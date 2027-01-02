@@ -700,15 +700,15 @@
 		overflow-wrap: anywhere;
 	}
 	.or {
-		color: var(--orange);
+		color: var(--schwere-warnung);
 		font-weight: 600;
 	}
 	.rot {
-		color: var(--rot);
+		color: var(--schwere-kritisch);
 		font-weight: 600;
 	}
 	.gut {
-		color: var(--gut);
+		color: var(--schwere-behoben);
 	}
 	.gut span {
 		color: var(--text);
@@ -791,10 +791,10 @@
 		align-items: flex-start;
 	}
 	.pruefung.gleich :global(svg) {
-		color: var(--gut);
+		color: var(--schwere-behoben);
 	}
 	.pruefung.anders {
-		color: var(--orange);
+		color: var(--schwere-warnung);
 		font-weight: 600;
 	}
 	.warten {

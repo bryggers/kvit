@@ -187,7 +187,7 @@
 		display: inline-block;
 	}
 	.teurer {
-		color: var(--orange);
+		color: var(--schwere-warnung);
 		font-weight: 600;
 	}
 	.inhalt > .kopfzeile {

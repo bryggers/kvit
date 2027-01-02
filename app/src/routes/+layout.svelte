@@ -46,6 +46,7 @@
 	import { auswahl } from '#lib/auswahl.svelte';
 	import { aufgesetzt, doppelklick, gehalten } from '#lib/doppelklick';
 	import { nicht_oeffnen } from '#lib/fallen';
+	import { suchziel } from '#lib/eingabe';
 	import { fokus_bewahren } from '#lib/fokus';
 	import { bereich_getippt, bewegung_zu_ende, laeuft, tipp_weiterreichen, uebergang } from '#lib/uebergang';
 	import { verlasse, wieder_da, wo_war, zurueck_zur_liste } from '#lib/wo_war';
@@ -240,11 +241,12 @@
 
 	/*
 	 * Am Mac und am iPad mit Tastatur: 1 bis 5 und ⌘1 bis ⌘5 wechseln die
-	 * Bereiche, / führt in die Suche, ⌘F in die Suche der Seite, wo es
-	 * eine gibt (sonst bleibt es die Suche des Browsers). ctrl ⌘ S blendet
+	 * Bereiche, / führt in die Suche, ⌘F in die Suche im Blatt
+	 * oder auf der Seite (sonst bleibt es die Suche des Browsers). ctrl ⌘ S blendet
 	 * die Seitenleiste ein und aus.
 	 */
 	function ins_suchfeld() {
+		document.documentElement.classList.remove('zeiger');
 		const feld = document.querySelector<HTMLInputElement>('main input[type="search"]');
 		feld?.focus();
 		feld?.select();
@@ -258,6 +260,15 @@
 	function taste(e: KeyboardEvent) {
 		// „/“ liegt auf einer deutschen Tastatur auf ⇧7.
 		if (e.altKey || (e.shiftKey && e.key !== '/') || e.defaultPrevented || ohne_leiste) return;
+		if (e.metaKey !== e.ctrlKey && e.key.toLowerCase() === 'f') {
+			const feld = suchziel(!page.state.einstellungen);
+			if (!feld) return;
+			e.preventDefault();
+			document.documentElement.classList.remove('zeiger');
+			feld.focus();
+			feld.select();
+			return;
+		}
 		if (document.querySelector('dialog[open]') || page.state.einstellungen) return;
 		if (e.metaKey && e.ctrlKey) {
 			if (e.key.toLowerCase() === 's' && breit()) {
@@ -271,12 +282,6 @@
 			if (i >= 0) {
 				e.preventDefault();
 				zum_bereich(i);
-			} else if (e.key.toLowerCase() === 'f') {
-				const feld = document.querySelector<HTMLInputElement>('main input[type="search"]');
-				if (!feld) return;
-				e.preventDefault();
-				feld.focus();
-				feld.select();
 			}
 			return;
 		}
@@ -690,8 +695,10 @@
 			outline-offset: -2px;
 		}
 
-		.tabs a:active .symbol {
-			transform: scale(0.9);
+		@media (prefers-reduced-motion: no-preference) {
+			.tabs a:active .symbol {
+				transform: scale(0.9);
+			}
 		}
 
 		/* Ohne Wort größer (rund 26 px). */

@@ -487,7 +487,7 @@
 	/* Mit `.wert` davor, sonst gewinnt das Grau aus app.css, und „Token gilt nicht mehr“ sieht aus wie „verbunden“. */
 	.fehler,
 	.wert.fehler {
-		color: var(--rot);
+		color: var(--schwere-kritisch);
 	}
 
 	.meldung {

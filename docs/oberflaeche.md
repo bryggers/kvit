@@ -101,15 +101,21 @@ Was man dabei leicht wieder kaputtmacht:
 ## Farbe
 
 Akzent ist ein Blauviolett wie Stempeltinte (`#4A42B0`, dunkel `#B3AEF5`). Orange heißt
-„zu tun“, Rot „überfällig“, immer mit Wort. Alles andere bleibt grau. Gelb gibt es nur auf
-dem Papier, als Textmarker.
+„zu tun“, Rot „überfällig“ oder „Fehler“, Grün „stimmt“ oder „erledigt“. Ein Wort oder
+Zeichen erklärt den Zustand. Gelb gibt es nur auf dem Papier, als Textmarker.
+
+Hauptknöpfe tragen weiße Schrift auf kräftiger Stempeltinte, auch im Blatt und ohne Netz.
+Bei erhöhtem Kontrast im Dunkeln kehrt sich das um. Solange ein Knopf wartet, steht graue
+Schrift auf Grau. Dieselben Grautöne tragen die Lupe, der Platzhalter und das Kreuz in der Suche.
 
 ## Entscheidungen
 
 - **Der Titel eines Bereichs steht auf der Höhe des Profilbilds,** auf Unterseiten unter „‹ …“ (`Seite.svelte`). Links oben steht in den
   Bereichen deshalb kein Knopf, „Auswählen“ steht rechts. Passt der Titel nicht neben die Knöpfe, steht er darunter.
 - **Vier Bereiche und daneben ein runder Knopf für die Suche,** wie in iOS. Ein zweiter Tipp darauf springt ins Feld. Am Mac geht es mit
-  den Tasten 1 bis 5 und `/`.
+  den Tasten 1 bis 5 und `/`. ⌘F oder Strg+F springt zur Suche im offenen Blatt oder auf der Seite.
+  Ohne Suchfeld im Blatt bleibt die Taste beim Browser. Bei Tastaturbedienung umrandet Kvit das ganze Suchfeld.
+  Mit „Bewegung reduzieren“ bleiben die Zeichen der Leiste beim Drücken gleich groß.
 - **Ein Filter bietet nur an, was etwas findet,** und sagt, wie viel. Ist 2026 gewählt, stehen bei den Absendern nur die mit Post aus
   2026.
 - **Tags heißen in Kvit Themen.** Heißt einer wie ein Dokumenttyp, zeigt Kvit ihn nicht an, er sagt dann nichts Neues. In Paperless
