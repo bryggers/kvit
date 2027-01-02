@@ -1,6 +1,6 @@
 # Änderungsverlauf
 
-## Noch nicht veröffentlicht
+## 0.9.4 (2027-01-02)
 
 - ⌘F und Strg+F springen auch im Blatt „Absender“ zur Suche. Ein Rahmen zeigt, wo du tippen kannst.
 - Die Suche und wartende Knöpfe sind leichter zu lesen. Im Dunkeln haben Hauptknöpfe auch beim Anmelden und im Blatt weiße Schrift auf Blauviolett.
