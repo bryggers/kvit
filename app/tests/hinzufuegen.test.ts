@@ -46,14 +46,14 @@ describe('Aus Fotos ein PDF', () => {
 describe('Hinzufügen', () => {
 	let w: Welt;
 	let anna: dok.Person;
-	let bo: dok.Person;
+	let ben: dok.Person;
 	beforeEach(async () => {
 		await leeren();
 		w = await welt_an();
 		w.ablegen({ title: 'Altes', content: 'x', tags: [], added: '2020-01-01T09:00:00Z' });
 		// Paperless schreibt Hochgeladenes dem Konto von Kvit zu.
 		w.konten.push({ id: 1, username: 'kvit', is_superuser: true });
-		[anna, bo] = [await person('anna'), await person('bo')];
+		[anna, ben] = [await person('anna'), await person('ben')];
 		await stammdaten(true);
 		await dok.aufnehmen();
 		register_neu();
@@ -75,9 +75,9 @@ describe('Hinzufügen', () => {
 		expect(await dok.aufnehmen()).toBe(0);
 		expect(await freigeben()).toBe(1);
 		expect(w.dokumente.at(-1)!.owner).toBeNull();
-		expect([await titel(anna), await titel(bo)].map((l) => l.includes('vertrag'))).toEqual([true, true]);
+		expect([await titel(anna), await titel(ben)].map((l) => l.includes('vertrag'))).toEqual([true, true]);
 		expect(await dok.aufnehmen()).toBe(1);
-		expect((await dok.neue(bo)).map((x) => x.d.titel)).toEqual(['vertrag']);
+		expect((await dok.neue(ben)).map((x) => x.d.titel)).toEqual(['vertrag']);
 		expect(await unterwegs()).toEqual([]);
 	});
 
@@ -93,12 +93,12 @@ describe('Hinzufügen', () => {
 
 	test('klappt es nicht oder gibt es das schon, erfährt es, wer es geschickt hat', async () => {
 		w.einlesen_ms = 60_000;
-		await hinzufuegen([{ name: 'kaputt.pdf', daten: PDF }], bo);
+		await hinzufuegen([{ name: 'kaputt.pdf', daten: PDF }], ben);
 		expect(await freigeben()).toBe(0);
 		expect(await unterwegs()).toHaveLength(1);
 		w.hochgeladen[0].fehler = 'defekt';
 		await freigeben();
-		expect(an('bo')).toMatchObject([{ titel: 'Nicht abgelegt', text: 'Paperless konnte „kaputt.pdf“ nicht einlesen.' }]);
+		expect(an('ben')).toMatchObject([{ titel: 'Nicht abgelegt', text: 'Paperless konnte „kaputt.pdf“ nicht einlesen.' }]);
 		expect(an('anna')).toEqual([]);
 		expect(await unterwegs()).toEqual([]);
 	});
@@ -230,7 +230,7 @@ describe('Hinzufügen', () => {
 		await dok.wartende_lesen();
 		postfach.length = 0;
 		expect(await neue_melden()).toBe(1);
-		expect(an('bo').map((p) => p.pfad)).toEqual([`/dokument/${brief.id}`]);
+		expect(an('ben').map((p) => p.pfad)).toEqual([`/dokument/${brief.id}`]);
 	});
 
 	test('klemmt einer, kommen die anderen trotzdem dran', async () => {
@@ -282,7 +282,7 @@ describe('Hinzufügen', () => {
 			await new Promise((r) => setTimeout(r, 5));
 			return echt(...a);
 		});
-		await Promise.all(namen.map((name, i) => hinzufuegen([{ name, daten: PDF }], i % 2 ? anna : bo)));
+		await Promise.all(namen.map((name, i) => hinzufuegen([{ name, daten: PDF }], i % 2 ? anna : ben)));
 		spaet.mockRestore();
 		expect((await unterwegs()).map((u) => u.name).sort()).toEqual(namen);
 	});

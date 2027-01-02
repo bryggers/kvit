@@ -40,7 +40,7 @@ npm run dev             # http://127.0.0.1:5182, angemeldet als „anna“
 Das nachgebaute Styr verbindet man in den Einstellungen: `http://127.0.0.1:59110`, Schlüssel `styr_probewelt`. Dann liest Kvit
 den Kassenbon darin.
 
-Ohne `SCHEIN_BENUTZER` in `.env` kommt die Anmeldeseite, dann gilt `anna` oder `bo` mit dem Passwort
+Ohne `SCHEIN_BENUTZER` in `.env` kommt die Anmeldeseite, dann gilt `anna` oder `ben` mit dem Passwort
 `probewelt`.
 
 ## Regeln

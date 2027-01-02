@@ -83,7 +83,7 @@ describe('Nach eigenem Abhaken', () => {
 	test('geht nichts verloren, was jemand anderes im selben Moment tut', async () => {
 		void eigener();
 		setTimeout(aenderung, 280);
-		// Bei 300 beginnt das Nachladen, bei 450 liest der Server, bei 500 hakt Bo etwas ab.
+		// Bei 300 beginnt das Nachladen, bei 450 liest der Server, bei 500 hakt Ben etwas ab.
 		setTimeout(aenderung, 500);
 		await vor(5000);
 		expect([geladen, gezeigt, zugleich]).toEqual([2, 102, 1]);
@@ -355,7 +355,7 @@ describe('Eine andere Seite kommt an', () => {
 	test('mit Daten von vor der letzten Meldung: Sie holt sie gleich noch einmal', async () => {
 		gezeigt = server = 101;
 		n.gemeldet(101, lauf);
-		// Unterwegs war sie schon, ehe Bo etwas abhakte.
+		// Unterwegs war sie schon, ehe Ben etwas abhakte.
 		gezeigt = 100;
 		n.gewechselt();
 		await vor(310);

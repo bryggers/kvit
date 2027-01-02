@@ -11,7 +11,7 @@ import { leeren, person, register_neu, welt_an, welt_aus } from './hilfe';
 const HEUTE = '2026-06-15';
 let w: Welt;
 let anna: Person;
-let bo: Person;
+let ben: Person;
 const glatt = (x: unknown) => JSON.parse(JSON.stringify(x).replace(/\u00a0/g, ' '));
 const seite = async (jahr: string | null = null, monat: string | null = null, p = anna) => glatt(await ausgaben(p, jahr, monat, HEUTE)) as Awaited<ReturnType<typeof ausgaben>>;
 
@@ -28,7 +28,7 @@ beforeEach(async () => {
 	papier('2026-02-21', 'Wolkenkram', 'USD20.00');
 	papier('2026-02-22', 'Praxis', 'EUR80.00', { owner: 3 });
 	papier('2026-02-23', 'Muster AG', 'EUR2500.00', { art: 'Lohnabrechnung', owner: 3 });
-	[anna, bo] = [await person('anna'), await person('bo')];
+	[anna, ben] = [await person('anna'), await person('ben')];
 	await stammdaten(true);
 	register_neu();
 });
@@ -103,7 +103,7 @@ test('Ein Monat zeigt nur ihn, das Jahr bleibt in den Säulen', async () => {
 });
 
 test('Jede Person sieht nur, was sie in Paperless sehen darf', async () => {
-	const a = await seite(null, null, bo);
+	const a = await seite(null, null, ben);
 	expect(a.betrag).toBe('283,94 €');
 	expect(a.wohin.map((x) => x.name)).toEqual(['Becker', 'Filmkiste']);
 });

@@ -11,7 +11,7 @@ const w = welt_bauen();
 if (process.env.ARCHIV === 'klein') bestand(w);
 else archiv(w);
 w.einlesen_ms = Number(process.env.EINLESEN_MS ?? 6000);
-// Anna darf in Kvit die Verbindung ändern, Bo nicht.
+// Anna darf in Kvit die Verbindung ändern, Ben nicht.
 w.konten[0].is_superuser = true;
 w.token = 'probewelt';
 const { url } = await welt_starten(w, Number(process.env.WELT_PORT ?? 59110), process.env.WELT_ADRESSE);

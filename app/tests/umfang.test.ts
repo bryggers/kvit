@@ -38,9 +38,9 @@ async function umschalten(p: dok.Person, umfang: 'alles' | 'offen') {
 }
 /** Die zweite Person: bekommt zunächst nur Offenes und fängt mit ihrer ersten Anmeldung an (auth.ts › person_aufnehmen). */
 async function zweite(tage: number): Promise<dok.Person> {
-	const bo = await person('bo', 'offen');
-	await db.update(benutzer).set({ neuAb: vor(tage), angelegtAm: vor(tage) }).where(eq(benutzer.id, bo.id));
-	return jetzt(bo);
+	const ben = await person('ben', 'offen');
+	await db.update(benutzer).set({ neuAb: vor(tage), angelegtAm: vor(tage) }).where(eq(benutzer.id, ben.id));
+	return jetzt(ben);
 }
 
 describe('Hin und wieder zurück', () => {
@@ -92,38 +92,38 @@ describe('Hin und wieder zurück', () => {
 
 describe('Zum ersten Mal alles', () => {
 	test('was schon unter „Neu“ steht, bleibt, und vom Übrigen kommt nur, was ab jetzt kommt', async () => {
-		const bo = await zweite(30);
+		const ben = await zweite(30);
 		const [zu_alt, brief, offen, abgehakt] = [await ablegen(40, true), await ablegen(20), await ablegen(10, true), await ablegen(5, true)];
-		await dok.gesehen_setzen([abgehakt.id], true, bo);
-		expect(await neu(bo)).toEqual([offen.id]);
-		await umschalten(bo, 'alles');
-		expect(await neu(bo)).toEqual([offen.id]);
+		await dok.gesehen_setzen([abgehakt.id], true, ben);
+		expect(await neu(ben)).toEqual([offen.id]);
+		await umschalten(ben, 'alles');
+		expect(await neu(ben)).toEqual([offen.id]);
 		const frisch = await ablegen();
-		expect(await neu(bo)).toEqual([offen.id, frisch.id]);
-		// Danach verliert auch Bo durch Umschalten nichts mehr.
-		await umschalten(bo, 'offen');
-		expect(await neu(bo)).toEqual([offen.id]);
-		await umschalten(bo, 'alles');
-		expect(await neu(bo)).toEqual([offen.id, frisch.id]);
+		expect(await neu(ben)).toEqual([offen.id, frisch.id]);
+		// Danach verliert auch Ben durch Umschalten nichts mehr.
+		await umschalten(ben, 'offen');
+		expect(await neu(ben)).toEqual([offen.id]);
+		await umschalten(ben, 'alles');
+		expect(await neu(ben)).toEqual([offen.id, frisch.id]);
 		expect(await neu(anna)).toEqual([zu_alt, brief, offen, abgehakt, frisch].map((d) => d.id));
 	});
 
 	test('ist an einem alten Brief erst jetzt etwas zu tun, steht er auch da', async () => {
-		const bo = await zweite(30);
+		const ben = await zweite(30);
 		const brief = await ablegen(20);
-		await umschalten(bo, 'alles');
-		expect(await neu(bo)).toEqual([]);
+		await umschalten(ben, 'alles');
+		expect(await neu(ben)).toEqual([]);
 		await dok.wieder_oeffnen(brief.id, anna);
-		expect(await neu(bo)).toEqual([brief.id]);
+		expect(await neu(ben)).toEqual([brief.id]);
 	});
 
 	test('der Posteingang in Paperless wartet auf beide, aber nur bei dem, was beide vor sich haben', async () => {
-		const bo = await zweite(30);
+		const ben = await zweite(30);
 		const [brief, rechnung] = [await ablegen(20), await ablegen(10, true)];
-		await umschalten(bo, 'alles');
+		await umschalten(ben, 'alles');
 		await dok.gesehen_setzen([brief.id, rechnung.id], true, anna);
 		expect([brief.tags.length, rechnung.tags.length]).toEqual([0, 1]);
-		await dok.gesehen_setzen([rechnung.id], true, await jetzt(bo));
+		await dok.gesehen_setzen([rechnung.id], true, await jetzt(ben));
 		expect(rechnung.tags).toEqual([]);
 	});
 });

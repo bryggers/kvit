@@ -36,7 +36,7 @@ type Lesart = 'richtig' | 'abbuchung' | 'unklar' | 'antworten' | 'betrag';
 type Stoerung = 'ki' | 'guthaben' | 'paperless' | 'antwort' | 'schreiben' | 'eins';
 /**
  * `d` und `zu` zählen durch, was gerade infrage kommt, `p` ist Anna (fehlt)
- * oder Bo (1). So bleibt jeder Schritt gültig, wenn beim Eindampfen andere
+ * oder Ben (1). So bleibt jeder Schritt gültig, wenn beim Eindampfen andere
  * wegfallen.
  */
 type Schritt =
@@ -83,7 +83,7 @@ const BEKANNT: [string, Schritt[]][] = [
 	['die Bestätigung geht verloren', [{ tu: 'kommt', was: 'brief' }, { tu: 'lauf' }, { tu: 'stoerung', was: 'antwort' }, { tu: 'gesehen' }]],
 	['die Bestätigung geht verloren, dann zurückgenommen', [{ tu: 'kommt', was: 'brief' }, { tu: 'lauf' }, { tu: 'stoerung', was: 'antwort' }, { tu: 'gesehen' }, { tu: 'stoerung', was: 'antwort', aus: true }, { tu: 'ungesehen' }]],
 	['hin- und hergeschaltet', [{ tu: 'kommt', was: 'brief' }, { tu: 'lauf' }, { tu: 'umfang', umfang: 'offen' }, { tu: 'kommt', was: 'brief' }, { tu: 'lauf' }, { tu: 'umfang', umfang: 'alles' }]],
-	['Bo bekommt erst nach einer Weile alles', [{ tu: 'kommt', was: 'brief' }, { tu: 'kommt', was: 'rechnung' }, { tu: 'lauf' }, { tu: 'umfang', umfang: 'alles', p: 1 }, { tu: 'zeit', min: 5 }, { tu: 'kommt', was: 'brief' }, { tu: 'lauf' }]],
+	['Ben bekommt erst nach einer Weile alles', [{ tu: 'kommt', was: 'brief' }, { tu: 'kommt', was: 'rechnung' }, { tu: 'lauf' }, { tu: 'umfang', umfang: 'alles', p: 1 }, { tu: 'zeit', min: 5 }, { tu: 'kommt', was: 'brief' }, { tu: 'lauf' }]],
 	['abgehakt, während Kvit nach dem Rest des Stapels fragt', [{ tu: 'kommt', was: 'rechnung', scan: true }, { tu: 'lauf' }, { tu: 'mitten', a: { tu: 'zeit', min: 5 }, n: 9, b: { tu: 'erledigen' } }]],
 	['abgehakt, während die Mitteilungen hinausgehen', [{ tu: 'kommt', was: 'rechnung', scan: true }, { tu: 'kommt', was: 'rechnung', scan: true }, { tu: 'lauf' }, { tu: 'mitten', a: { tu: 'zeit', min: 5 }, n: 11, b: { tu: 'erledigen', d: 1 } }]]
 ];
@@ -246,7 +246,7 @@ vi.mock('web-push', () => ({
 /* Was ein Schritt tut                                                 */
 /* ------------------------------------------------------------------ */
 
-const KONTEN = new Map<number | null, string | null>([[null, null], [3, 'anna'], [4, 'bo'], [9, 'scanner']]);
+const KONTEN = new Map<number | null, string | null>([[null, null], [3, 'anna'], [4, 'ben'], [9, 'scanner']]);
 const ABSENDER = [['Schornsteinfeger Lüders', IBANS.feger], ['Glanz & Gloria', IBANS.glanz], ['Tierversicherung Weser', IBANS.tier]] as const;
 
 /** Ein Lauf wie in takt.ts, nur steht fest, ob er alles ansieht. Mehr als einer zugleich läuft auch dort nie. */
@@ -558,7 +558,7 @@ async function ablauf(saat: number, schritte: Schritt[]): Promise<Verstoss | und
 	await leeren();
 	w = welt_bauen();
 	w.konten.push({ id: 9, username: 'scanner' });
-	personen = [await person('anna'), await person('bo', saat % 3 ? 'offen' : 'alles')];
+	personen = [await person('anna'), await person('ben', saat % 3 ? 'offen' : 'alles')];
 	alles_seit = [0, saat % 3 ? Infinity : 0];
 	[belege, rechnungen, freie, nebenher, stoerungen, stand] = [[], [], [], [], new Set(), new Map()];
 	[verstoss, mitten, laeuft, schritt_nr, naechste] = [undefined, undefined, false, 0, 0];

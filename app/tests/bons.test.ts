@@ -324,7 +324,7 @@ describe('Lesen', () => {
 	});
 
 	test('Styr bekommt Namen und Mengen, aber keinen Preis, keinen Titel und keine Summe', async () => {
-		const d = einkaufen({}, { title: 'Einkauf für Bos Geburtstag' });
+		const d = einkaufen({}, { title: 'Einkauf für Bens Geburtstag' });
 		await lauf();
 		const [b] = befehle('abgleichen');
 		expect(b).toMatchObject({ beleg: `kvit:${d.id}`, laden: 'NordKauf' });
@@ -341,7 +341,7 @@ describe('Lesen', () => {
 		await lauf();
 		expect(fragen.map((f) => f.bilder)).toEqual([0, 1]);
 		expect(fragen[1].text).toMatch(/<bekannt>\nButter\nEier\n[^]*Tomaten\n<\/bekannt>/);
-		expect(fragen[1].text).not.toMatch(/anna|bo\b/i);
+		expect(fragen[1].text).not.toMatch(/anna|ben\b/i);
 	});
 
 	test('was kein Bon ist, sieht Kvit einmal an und dann nie wieder', async () => {
@@ -792,14 +792,14 @@ describe('Styr bucht, aber die Antwort geht verloren', () => {
 	});
 
 	test.each([1, 2])('gehen noch %i verloren, steht da, dass eingeräumt ist, aber kein Name, der falsch sein könnte', async (mal) => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		const d = einkaufen();
 		await lauf();
 		verloren('einraeumen');
 		await tippen('einraeumen', d.id);
-		for (let i = 0; i < mal; i++) await tippen('einraeumen', d.id, {}, bo);
+		for (let i = 0; i < mal; i++) await tippen('einraeumen', d.id, {}, ben);
 		w.styr.stoerung = undefined;
-		for (const p of [anna, bo]) expect((await bons.einkauf(d.id, p))!.eingeraeumt).toBe('Ist eingeräumt.');
+		for (const p of [anna, ben]) expect((await bons.einkauf(d.id, p))!.eingeraeumt).toBe('Ist eingeräumt.');
 		expect(w.styr.vorrat.Milch.menge).toBe(3);
 	});
 
@@ -1060,7 +1060,7 @@ describe('Derselbe Bon noch einmal eingescannt', () => {
 	});
 
 	test('am zweiten nimmt es jemand zurück und räumt neu ein: Am dritten steht nicht der Name vom ersten', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		const erster = einkaufen({ uhrzeit: '17:43' });
 		await lauf();
 		w.styr.stoerung = (b) => (b === 'einraeumen' ? 'verloren' : undefined);
@@ -1069,7 +1069,7 @@ describe('Derselbe Bon noch einmal eingescannt', () => {
 		await loeschen(erster);
 		const zweiter = einkaufen({ uhrzeit: '17:43' }, { id: 7716 });
 		await lauf();
-		await tippen('ausraeumen', zweiter.id, {}, bo);
+		await tippen('ausraeumen', zweiter.id, {}, ben);
 		// Auch als vielleicht eingeräumt gilt der gelöschte damit nicht mehr.
 		const anderer = einkaufen({ uhrzeit: '17:49' }, { id: 7717 });
 		await lauf();
@@ -1080,7 +1080,7 @@ describe('Derselbe Bon noch einmal eingescannt', () => {
 		w.dokumente.push(zweiter);
 		await loeschen(anderer);
 		await lauf();
-		await tippen('einraeumen', zweiter.id, {}, bo);
+		await tippen('einraeumen', zweiter.id, {}, ben);
 		await loeschen(zweiter);
 		const dritter = einkaufen({ uhrzeit: '17:43' }, { id: 7718 });
 		await lauf();
@@ -1180,7 +1180,7 @@ describe('Derselbe Bon noch einmal eingescannt', () => {
 		const neu = einkaufen({ uhrzeit: '17:43' }, { id: 7705 });
 		await lauf();
 		expect(await gelesen(neu.id)).toMatchObject({ doppeltVon: null, eingeraeumt: false });
-		expect(await bons.einkauf(neu.id, await person('bo'))).toMatchObject({ doppelt: null, vielleicht: null, eingeraeumt: null });
+		expect(await bons.einkauf(neu.id, await person('ben'))).toMatchObject({ doppelt: null, vielleicht: null, eingeraeumt: null });
 		expect(w.styr.vorrat.Milch.menge).toBe(3);
 	});
 
@@ -1222,7 +1222,7 @@ describe('Derselbe Bon noch einmal eingescannt', () => {
 		const erster = einkaufen({ uhrzeit: '17:43' });
 		const zweiter = einkaufen({ uhrzeit: '17:43' });
 		await lauf();
-		await db.update(dokument).set({ besitzer: 'bo' }).where(eq(dokument.id, erster.id));
+		await db.update(dokument).set({ besitzer: 'ben' }).where(eq(dokument.id, erster.id));
 		expect(await bons.einkauf(zweiter.id, anna)).toMatchObject({ doppelt: null });
 		expect((await bons.bon_marken([zweiter.id])).get(zweiter.id)).toMatchObject({ doppelt: false });
 		expect(await tippen('einraeumen', zweiter.id)).toMatchObject({ gebucht: 2 });
@@ -1240,49 +1240,49 @@ describe('Zwei Personen', () => {
 	beforeEach(styr_an);
 
 	test('wer eingeräumt hat, steht mit Namen da', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		const d = einkaufen();
 		await lauf();
 		await tippen('einraeumen', d.id);
-		expect((await bons.einkauf(d.id, bo))!.eingeraeumt).toMatch(/^Anna hat eingeräumt: /);
-		expect((await dok.zahlen(bo)).neu).toBe(1);
+		expect((await bons.einkauf(d.id, ben))!.eingeraeumt).toMatch(/^Anna hat eingeräumt: /);
+		expect((await dok.zahlen(ben)).neu).toBe(1);
 	});
 
 	test('räumt danach jemand den Rest ein, steht der letzte Name da, und wer nichts mehr fand, war es nicht', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		await verhalten_setzen('selbst', true);
 		w.styr.gemerkt.set('H-MILCH 1L', { lebensmittel: 'Milch', menge: null });
 		const d = einkaufen();
 		await lauf();
-		expect((await bons.einkauf(d.id, bo))!.eingeraeumt).toMatch(/^Von selbst eingeräumt: /);
+		expect((await bons.einkauf(d.id, ben))!.eingeraeumt).toMatch(/^Von selbst eingeräumt: /);
 		await tippen('einraeumen', d.id);
-		await tippen('einraeumen', d.id, {}, bo);
-		expect((await bons.einkauf(d.id, bo))!.eingeraeumt).toMatch(/^Anna hat eingeräumt: /);
+		await tippen('einraeumen', d.id, {}, ben);
+		expect((await bons.einkauf(d.id, ben))!.eingeraeumt).toMatch(/^Anna hat eingeräumt: /);
 		// Das steht auch da, ehe Styr geantwortet hat.
-		expect(((await beleg_laden(ereignis(d.id, bo))) as any).eingeraeumt).toMatch(/^Anna hat eingeräumt: /);
+		expect(((await beleg_laden(ereignis(d.id, ben))) as any).eingeraeumt).toMatch(/^Anna hat eingeräumt: /);
 	});
 
 	test('nach „Rückgängig“ und nach einem Tipp, der nie ankam, steht kein falscher Name da', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		await verhalten_setzen('selbst', true);
 		w.styr.gemerkt.set('H-MILCH 1L', { lebensmittel: 'Milch', menge: null });
 		const d = einkaufen();
 		await lauf();
 		w.styr.stoerung = (b) => (b === 'einraeumen' ? 503 : undefined);
-		await tippen('einraeumen', d.id, {}, bo);
+		await tippen('einraeumen', d.id, {}, ben);
 		w.styr.stoerung = undefined;
 		expect((await bons.einkauf(d.id, anna))!.eingeraeumt).toBe('Ist eingeräumt.');
 		const { zeilen } = (await tippen('einraeumen', d.id)) as unknown as { zeilen: number[] };
-		expect((await bons.einkauf(d.id, bo))!.eingeraeumt).toMatch(/^Anna hat eingeräumt: /);
+		expect((await bons.einkauf(d.id, ben))!.eingeraeumt).toMatch(/^Anna hat eingeräumt: /);
 		await tippen('ausraeumen', d.id, { zeilen: zeilen.join(), neu: '' });
-		expect((await bons.einkauf(d.id, bo))!.eingeraeumt).toBe('Ist eingeräumt.');
+		expect((await bons.einkauf(d.id, ben))!.eingeraeumt).toBe('Ist eingeräumt.');
 	});
 
 	test('tippen beide zugleich, steht da, wer wirklich eingeräumt hat', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		const d = einkaufen();
 		await lauf();
-		const beide = (await Promise.all([tippen('einraeumen', d.id), tippen('einraeumen', d.id, {}, bo)])) as unknown as { gebucht: number }[];
+		const beide = (await Promise.all([tippen('einraeumen', d.id), tippen('einraeumen', d.id, {}, ben)])) as unknown as { gebucht: number }[];
 		expect(beide.map((r) => r.gebucht)).toEqual([2, 0]);
 		expect(await gelesen(d.id)).toMatchObject({ eingeraeumtVon: anna.id });
 	});
@@ -1314,12 +1314,12 @@ describe('Zwei Personen', () => {
 	});
 
 	test('an den Bon der anderen Person kommt niemand heran', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		const d = einkaufen({}, { owner: 3 });
 		await lauf();
-		expect(an('bo')).toEqual([]);
-		for (const was of ['einraeumen', 'ausraeumen', 'artikel', 'lesen'] as const) expect(await tippen(was, d.id, {}, bo), was).toEqual({ status: 404 });
-		for (const was of ['zuordnen', 'vergessen'] as const) expect(await tippen(was, d.id, { nr: '1', nie: 'ja' }, bo), was).toEqual({ status: 404 });
+		expect(an('ben')).toEqual([]);
+		for (const was of ['einraeumen', 'ausraeumen', 'artikel', 'lesen'] as const) expect(await tippen(was, d.id, {}, ben), was).toEqual({ status: 404 });
+		for (const was of ['zuordnen', 'vergessen'] as const) expect(await tippen(was, d.id, { nr: '1', nie: 'ja' }, ben), was).toEqual({ status: 404 });
 		expect(befehle('einraeumen')).toEqual([]);
 		expect(await tippen('einraeumen', d.id)).toMatchObject({ gebucht: 2 });
 	});
@@ -1334,13 +1334,13 @@ describe('Zeilen und Seite', () => {
 	};
 
 	test('unter „Neu“ steht der Laden, und was zu tun ist', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		const [d, zweiter] = [einkaufen({ uhrzeit: '17:43' }), einkaufen({ uhrzeit: '17:43' })];
 		await lauf();
 		expect(await marke(d.id)).toMatchObject({ name: 'NordKauf', unter: 'Einkauf', marke: { text: 'einräumen', ton: 'or' } });
 		expect((await marke(zweiter.id)).marke).toEqual({ text: 'liegt schon vor', ton: '' });
 		expect((await zu_tun()).length).toBe(1);
-		await tippen('einraeumen', d.id, {}, bo);
+		await tippen('einraeumen', d.id, {}, ben);
 		expect((await marke(d.id)).marke).toEqual({ text: 'eingeräumt', ton: '' });
 		expect(await zu_tun()).toEqual([]);
 	});

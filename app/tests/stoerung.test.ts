@@ -70,7 +70,7 @@ describe('Wettlauf mit dem Abgleich', () => {
 	});
 
 	test('nimmt eine Person den Eingang weg, gilt das nicht als „in Paperless weggenommen“', async () => {
-		const bo = await person('bo', 'offen');
+		const ben = await person('ben', 'offen');
 		const d = rechnung();
 		await alles();
 		// Das Tag ist in Paperless schon weg, Kvit hat es sich aber noch nicht gemerkt.
@@ -84,7 +84,7 @@ describe('Wettlauf mit dem Abgleich', () => {
 		await tippen;
 		await dok.nachziehen();
 		expect(await haken(d.id)).toEqual([anna.id]);
-		expect((await dok.zahlen(bo)).neu).toBe(1);
+		expect((await dok.zahlen(ben)).neu).toBe(1);
 	});
 
 	test('in Paperless wieder in den Eingang gelegt, ist es wieder neu', async () => {
@@ -100,10 +100,10 @@ describe('Wettlauf mit dem Abgleich', () => {
 	});
 
 	test('hakt jemand ab und nimmt es gleich zurück, während Paperless beschäftigt ist, bleibt der Haken der anderen Person', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		const d = brief();
 		await alles();
-		await dok.gesehen_setzen([d.id], true, bo);
+		await dok.gesehen_setzen([d.id], true, ben);
 		w.schlange = [];
 		await dok.gesehen_setzen([d.id], true, anna);
 		await dok.gesehen_setzen([d.id], false, anna);
@@ -113,7 +113,7 @@ describe('Wettlauf mit dem Abgleich', () => {
 			tun?.();
 			await spaeter();
 			await dok.nachziehen();
-			expect(await haken(d.id)).toEqual([bo.id]);
+			expect(await haken(d.id)).toEqual([ben.id]);
 		}
 		expect(d.tags).toEqual([2]);
 		w.schlange = undefined;
@@ -178,10 +178,10 @@ test('scheitert der volle Durchgang nach dem Start, kommt er nach fünf Minuten 
 });
 
 describe('An einem alten, erledigten Beleg sieht Kvit binnen einer Minute', () => {
-	let bo: dok.Person;
+	let ben: dok.Person;
 	let alt: ReturnType<typeof brief>;
 	beforeEach(async () => {
-		bo = await person('bo');
+		ben = await person('ben');
 		// Nicht mehr im Posteingang: Darin sieht Kvit ohnehin jede Minute nach.
 		alt = brief({ added: '2026-01-02T09:00:00Z', tags: [] });
 		await dok.aufnehmen();
@@ -191,10 +191,10 @@ describe('An einem alten, erledigten Beleg sieht Kvit binnen einer Minute', () =
 	});
 	const geaendert = (was: object) => Object.assign(alt, was, { modified: new Date(Date.now() + 60_000).toISOString() });
 	test('wenn ihn in Paperless jemand für sich nimmt: Die andere Person sieht ihn nicht mehr', async () => {
-		expect(await dok.eines(alt.id, bo)).not.toBeNull();
+		expect(await dok.eines(alt.id, ben)).not.toBeNull();
 		geaendert({ owner: 3 });
 		await lauf();
-		expect([await dok.eines(alt.id, bo), (await dok.eines(alt.id, anna))?.id]).toEqual([null, alt.id]);
+		expect([await dok.eines(alt.id, ben), (await dok.eines(alt.id, anna))?.id]).toEqual([null, alt.id]);
 	});
 	test('wenn ihn dort jemand löscht oder umbenennt', async () => {
 		geaendert({ title: 'Neuer Titel' });
@@ -213,7 +213,7 @@ describe('An einem alten, erledigten Beleg sieht Kvit binnen einer Minute', () =
 		Object.assign(neuer, { owner: 3, modified: new Date(Date.now() + 60_000).toISOString() });
 		w.stoerung = (weg) => (weg.includes(`/api/documents/${alt.id}/`) ? 503 : undefined);
 		await expect(lauf()).rejects.toThrow();
-		expect([await dok.eines(neuer.id, bo), await von(auch_weg.id), (await von(alt.id))?.id]).toEqual([null, undefined, alt.id]);
+		expect([await dok.eines(neuer.id, ben), await von(auch_weg.id), (await von(alt.id))?.id]).toEqual([null, undefined, alt.id]);
 		w.stoerung = undefined;
 		await lauf();
 		expect(await von(alt.id)).toBeUndefined();
@@ -236,10 +236,10 @@ describe('An einem alten, erledigten Beleg sieht Kvit binnen einer Minute', () =
 
 describe('Der Posteingang in Paperless', () => {
 	test('was vor dem Wechsel auf „Alles“ kam, wartet nicht auf die zweite Person', async () => {
-		const bo = await person('bo', 'offen');
+		const ben = await person('ben', 'offen');
 		const d = brief();
 		await alles();
-		await umfang_setzen(bo.id, 'alles');
+		await umfang_setzen(ben.id, 'alles');
 		await dok.gesehen_setzen([d.id], true, anna);
 		expect(d.tags).toEqual([]);
 	});
@@ -289,7 +289,7 @@ describe('Der Posteingang in Paperless', () => {
 	});
 
 	test('geht nur die Bestätigung verloren, war es trotzdem Kvit: Für die andere Person bleibt es neu', async () => {
-		const bo = await person('bo', 'offen');
+		const ben = await person('ben', 'offen');
 		const d = rechnung();
 		await alles();
 		w.stoerung = (weg) => (bulk(weg) ? ((d.tags = []), 504) : undefined);
@@ -298,7 +298,7 @@ describe('Der Posteingang in Paperless', () => {
 		await kurz();
 		await dok.nachziehen();
 		expect(await haken(d.id)).toEqual([anna.id]);
-		expect((await dok.zahlen(bo)).neu).toBe(1);
+		expect((await dok.zahlen(ben)).neu).toBe(1);
 		// Legt es danach jemand in Paperless zurück und nimmt es wieder heraus, war das nicht Kvit.
 		await kurz();
 		d.tags = [2];
@@ -306,16 +306,16 @@ describe('Der Posteingang in Paperless', () => {
 		expect(await haken(d.id)).toEqual([]);
 		d.tags = [];
 		await dok.nachziehen();
-		expect((await haken(d.id)).sort()).toEqual([anna.id, bo.id].sort());
+		expect((await haken(d.id)).sort()).toEqual([anna.id, ben.id].sort());
 	});
 
 	test('überholen sich zwei Aufrufe für dasselbe Dokument, geht kein Haken verloren', async () => {
-		const bo = await person('bo', 'alles');
+		const ben = await person('ben', 'alles');
 		const d = rechnung();
 		await alles();
 		w.stoerung = (weg) => (bulk(weg) ? 503 : undefined);
 		await dok.gesehen_setzen([d.id], true, anna);
-		await dok.gesehen_setzen([d.id], true, bo);
+		await dok.gesehen_setzen([d.id], true, ben);
 		w.stoerung = undefined;
 		// Der Abgleich räumt auf, seine Antwort trödelt. Anna nimmt derweil ihren Haken zurück.
 		let los!: () => void;
@@ -331,7 +331,7 @@ describe('Der Posteingang in Paperless', () => {
 		await kurz();
 		await dok.nachziehen();
 		await dok.nachziehen();
-		expect(await haken(d.id)).toEqual([bo.id]);
+		expect(await haken(d.id)).toEqual([ben.id]);
 		expect(d.tags).toEqual([2]);
 	});
 
@@ -594,10 +594,10 @@ describe('Paperless im Großen', () => {
 });
 
 test('niemand bekommt etwas von einem Dokument, das ihm nicht gehört', async () => {
-	await person('bo', 'alles');
+	await person('ben', 'alles');
 	const d = rechnung({ owner: 3 });
 	await alles();
-	expect(an('bo')).toEqual([]);
+	expect(an('ben')).toEqual([]);
 	expect(an('anna')).toHaveLength(1);
 	await dok.gesehen_setzen([d.id], true, anna);
 	expect(d.tags).toEqual([]);

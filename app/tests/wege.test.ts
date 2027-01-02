@@ -102,9 +102,9 @@ describe('Der Beleg', () => {
 	test('gibt es nicht oder gehört jemand anderem: beides 404', async () => {
 		const d = rechnung({ owner: 3 });
 		await alles();
-		const bo = await person('bo');
+		const ben = await person('ben');
 		for (const id of ['0', '-1', 'abc', '1e1', ' 1', '99999999999999', '4711', '']) expect((await laden(id)).wurf?.status, id).toBe(404);
-		expect((await laden(d.id, bo)).wurf?.status).toBe(404);
+		expect((await laden(d.id, ben)).wurf?.status).toBe(404);
 		expect((await laden(d.id)).wert.name).toBe('Schornsteinfeger Lüders');
 	});
 
@@ -230,10 +230,10 @@ describe('Listen', () => {
 	});
 
 	describe('„Rückgängig“ nimmt nur den Haken zurück, den es meint', () => {
-		let bo: dok.Person;
+		let ben: dok.Person;
 		let d: { id: number };
 		beforeEach(async () => {
-			bo = await person('bo');
+			ben = await person('ben');
 			d = rechnung();
 			await alles();
 		});
@@ -253,12 +253,12 @@ describe('Listen', () => {
 			expect(await haken()).toBeNull();
 		});
 
-		test('nicht den, den inzwischen Bo gesetzt hat', async () => {
+		test('nicht den, den inzwischen Ben gesetzt hat', async () => {
 			const { vorgang } = await tun('erledigen', anna);
-			await tun('oeffnen', bo, vorgang);
-			await tun('erledigen', bo);
-			expect(await tun('oeffnen', anna, vorgang)).toMatchObject({ status: 409, data: { fehler: 'Das hat inzwischen Bo abgehakt.' } });
-			expect(await haken()).toBe(bo.id);
+			await tun('oeffnen', ben, vorgang);
+			await tun('erledigen', ben);
+			expect(await tun('oeffnen', anna, vorgang)).toMatchObject({ status: 409, data: { fehler: 'Das hat inzwischen Ben abgehakt.' } });
+			expect(await haken()).toBe(ben.id);
 		});
 
 		test('auch nicht den eigenen von später', async () => {
@@ -272,22 +272,22 @@ describe('Listen', () => {
 		test('ersetzt ihn jemand zwischen Nachsehen und Öffnen, bleibt der neue', async () => {
 			await tun('erledigen', anna);
 			const alt = (await von(d.id)).erledigtAm!;
-			await tun('oeffnen', bo, alt.toISOString());
-			await tun('erledigen', bo);
+			await tun('oeffnen', ben, alt.toISOString());
+			await tun('erledigen', ben);
 			expect(await dok.wieder_oeffnen(d.id, anna, alt)).toBeNull();
 			expect(await dok.wieder_oeffnen(d.id, anna, null)).toBeNull();
-			expect(await haken()).toBe(bo.id);
+			expect(await haken()).toBe(ben.id);
 		});
 
 		test('„Doch noch offen“ meint den, der am Beleg dasteht, auch den von jemand anderem', async () => {
-			await tun('erledigen', bo);
+			await tun('erledigen', ben);
 			const alt = (await am_beleg(anna))!;
-			expect(alt.text).toMatch(/^Bo hat überwiesen/);
+			expect(alt.text).toMatch(/^Ben hat überwiesen/);
 			expect(await tun('oeffnen', anna, alt.vorgang)).toEqual(NUMMER);
-			await tun('erledigen', bo);
+			await tun('erledigen', ben);
 			// Früh getippt, und bis es ankommt, ist es schon der nächste.
 			expect(await tun('oeffnen', anna, alt.vorgang)).toMatchObject({ status: 409 });
-			expect(await haken()).toBe(bo.id);
+			expect(await haken()).toBe(ben.id);
 		});
 
 		test('eine Seite von vor 0.2.1 nennt keinen: Dann bleibt er, und dort steht, dass sie neu laden muss', async () => {
@@ -383,13 +383,13 @@ describe('Mitteilungen auf dem Gerät', () => {
 	});
 
 	test('Nachtruhe nur mit echten Stunden und nur für das eigene Gerät', async () => {
-		await person('bo');
+		await person('ben');
 		const ruhe = (o: object) => schicken(push_einstellen, JSON.stringify({ endpunkt: 'anna', ...o }));
 		for (const r of [{ von: 24, bis: 7 }, { von: 22.5, bis: 7 }, { von: '22', bis: 7 }, {}, 'x']) expect(await ruhe({ ruhe: r })).toBe(400);
 		expect(await schicken(push_einstellen, 'null')).toBe(400);
-		expect(await ruhe({ endpunkt: 'bo', ruhe: { von: 22, bis: 7 } })).toBe(404);
+		expect(await ruhe({ endpunkt: 'ben', ruhe: { von: 22, bis: 7 } })).toBe(404);
 		expect(await ruhe({ ruhe: { von: 22, bis: 7 } })).toBe(200);
-		expect((await db.select().from(pushAnmeldung)).map((g) => [g.endpunkt, g.ruheVon])).toEqual(expect.arrayContaining([['anna', 22], ['bo', null]]));
+		expect((await db.select().from(pushAnmeldung)).map((g) => [g.endpunkt, g.ruheVon])).toEqual(expect.arrayContaining([['anna', 22], ['ben', null]]));
 	});
 });
 

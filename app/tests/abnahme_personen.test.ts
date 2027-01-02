@@ -33,7 +33,7 @@ const LOHN = ['2.929,29', '2929,29', '2929.29', '3.131,31', '3131,31', '3131.31'
 
 let w: Welt;
 let anna: dok.Person;
-let bo: dok.Person;
+let ben: dok.Person;
 /** Annas alte, Annas neue mit offener Überweisung, die eines Kontos ohne Namen, beide Lohnabrechnungen. */
 let annas: Dok[];
 let niemands: Dok;
@@ -52,7 +52,7 @@ beforeEach(async () => {
 		w.ablegen({ title: 'Lohn Mai (2.929,29 €)', absender: 'Muster AG', art: 'Lohnabrechnung', content: 'Muster AG\nAuszahlung 2.929,29\nWartung', tags: [], created: '2026-05-28', custom_fields: geld(2929.29), owner: 3 }),
 		w.ablegen({ title: 'Lohn Juni 3.131,31 EUR', absender: 'Muster AG', art: 'Lohnabrechnung', content: 'Muster AG\nAuszahlung 3.131,31\nWartung', tags: [], created: '2026-06-28', custom_fields: geld(3131.31) })
 	];
-	[anna, bo] = [await person('anna'), await person('bo')];
+	[anna, ben] = [await person('anna'), await person('ben')];
 	await stammdaten(true);
 	await dok.aufnehmen();
 	// Und eins, das Kvit selbst führt.
@@ -121,15 +121,15 @@ const enthaelt = (text: string, worte: string[]) => worte.filter((x) => (/^\d+$/
 
 describe('Was jede Person zu sehen bekommt', () => {
 	// Beide Reihenfolgen: Manches merkt sich Kvit zwischen zwei Aufrufen.
-	test.each([['erst Anna', true], ['erst Bo', false]])('nirgends etwas von anderen, %s', async (_name, anna_zuerst) => {
+	test.each([['erst Anna', true], ['erst Ben', false]])('nirgends etwas von anderen, %s', async (_name, anna_zuerst) => {
 		const funde: string[] = [];
 		const gesehen = new Set<string>();
-		for (const p of anna_zuerst ? [anna, bo, anna, bo] : [bo, anna, bo]) {
+		for (const p of anna_zuerst ? [anna, ben, anna, ben] : [ben, anna, ben]) {
 			for (const [name, tun] of wege(p)) {
 				const text = await antwort(tun);
 				if (p === anna) for (const x of enthaelt(text, ANNAS)) gesehen.add(x);
 				// Wonach jemand selbst gefragt hat, steht auch in der Antwort.
-				for (const x of enthaelt(text, [...NIEMANDS, ...LOHN, ...(p === bo ? ANNAS : [])]).filter((x) => !name.includes(x))) funde.push(`${p.benutzername}, ${name}: „${x}“`);
+				for (const x of enthaelt(text, [...NIEMANDS, ...LOHN, ...(p === ben ? ANNAS : [])]).filter((x) => !name.includes(x))) funde.push(`${p.benutzername}, ${name}: „${x}“`);
 			}
 		}
 		expect(funde).toEqual([]);
@@ -157,8 +157,8 @@ describe('Was jede Person zu sehen bekommt', () => {
 			]) aus.push((await antwort(tun)).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'EBEN').replace(/"stand":\d+,"lauf":"\w+"/g, 'STAND').replaceAll(String(id), 'NR'));
 			return aus;
 		};
-		const erfunden = await wie(4711, bo);
-		for (const d of [...annas, niemands]) expect(await wie(d.id, bo), d.title).toEqual(erfunden);
+		const erfunden = await wie(4711, ben);
+		for (const d of [...annas, niemands]) expect(await wie(d.id, ben), d.title).toEqual(erfunden);
 		expect(await wie(niemands.id, anna)).toEqual(await wie(4711, anna));
 		// Und geändert hat sich daran nichts.
 		expect(annas.map((d) => [d.title, d.owner, d.tags])).toEqual([['Blaubeerakte (717,17 €)', 3, [10, 11]], ['Blaubeerrechnung', 3, [2, 11]]]);
@@ -171,15 +171,15 @@ describe('Was jede Person zu sehen bekommt', () => {
 			for (const [name, tun] of wege(p)) for (const x of enthaelt(await antwort(tun), ANNAS)) if (!name.includes(x)) da.add(x);
 			return da.size;
 		};
-		expect(await bei(bo)).toBe(0);
+		expect(await bei(ben)).toBe(0);
 		for (const d of annas) d.owner = null;
 		await dok.nachziehen(true);
 		register_neu();
-		expect(await bei(bo)).toBe(await bei(anna));
+		expect(await bei(ben)).toBe(await bei(anna));
 		for (const d of annas) d.owner = 3;
 		await dok.nachziehen(true);
 		register_neu();
-		expect(await bei(bo)).toBe(0);
+		expect(await bei(ben)).toBe(0);
 	});
 
 	test('Mitteilungen gehen nur an sie, und zum Lohn steht nie ein Betrag darin', async () => {
@@ -188,9 +188,9 @@ describe('Was jede Person zu sehen bekommt', () => {
 		await dok.wartende_lesen();
 		await neue_melden();
 		const an = (name: string) => postfach.filter((x) => x.an === name).map((x) => `${x.titel} ${x.text}`.replace(/\u00a0/g, ' ')).join('\n');
-		expect(enthaelt(an('bo'), ANNAS)).toEqual([]);
+		expect(enthaelt(an('ben'), ANNAS)).toEqual([]);
 		expect(enthaelt(an('anna'), ANNAS).length).toBeGreaterThan(0);
-		expect(enthaelt(an('anna') + an('bo'), LOHN)).toEqual([]);
-		expect(an('bo')).toContain('Muster AG');
+		expect(enthaelt(an('anna') + an('ben'), LOHN)).toEqual([]);
+		expect(an('ben')).toContain('Muster AG');
 	});
 });

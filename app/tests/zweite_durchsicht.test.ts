@@ -157,7 +157,7 @@ describe('Eine Kopie gehört nur zu etwas, das alle sehen', () => {
 		expect(await offen()).toEqual([zweite.id]);
 	});
 	test('dasselbe mit einer Kopie, die der anderen Person gehört', async () => {
-		const bo = await person('bo', 'offen');
+		const ben = await person('ben', 'offen');
 		const erste = rechnung({}, {}, 'RE-4200');
 		await alles();
 		rechnung({ owner: 3 }, {}, 'RE-4200');
@@ -165,7 +165,7 @@ describe('Eine Kopie gehört nur zu etwas, das alle sehen', () => {
 		await alles();
 		loeschen(erste);
 		await alles();
-		expect(await offen(bo)).toEqual([zweite.id]);
+		expect(await offen(ben)).toEqual([zweite.id]);
 	});
 	test('es rückt die Rechnung nach, nicht die Mahnung, und die Mahnung gehört danach zu ihr', async () => {
 		const erste = rechnung({ created: tag(-20) }, {}, 'RE-4300');
@@ -186,19 +186,19 @@ describe('Eine Kopie gehört nur zu etwas, das alle sehen', () => {
 		await alles();
 		expect(await offen()).toEqual([zweite.id]);
 	});
-	test('nimmt Anna das Original für sich, behält Bo die zweite Fassung unter „Offen“', async () => {
-		const bo = await person('bo', 'offen');
+	test('nimmt Anna das Original für sich, behält Ben die zweite Fassung unter „Offen“', async () => {
+		const ben = await person('ben', 'offen');
 		const { erste, zweite } = await paar();
 		erste.owner = 3;
 		await alles();
-		expect(await offen(bo)).toEqual([zweite.id]);
+		expect(await offen(ben)).toEqual([zweite.id]);
 	});
 	test('die Kopie gehörte Anna und wird für alle freigegeben, das Original gehört weiter Anna', async () => {
-		const bo = await person('bo', 'offen');
+		const ben = await person('ben', 'offen');
 		const { zweite } = await paar({ owner: 3 }, { owner: 3 });
 		zweite.owner = null;
 		await alles();
-		expect(await offen(bo)).toEqual([zweite.id]);
+		expect(await offen(ben)).toEqual([zweite.id]);
 	});
 });
 
@@ -260,45 +260,45 @@ describe('In Paperless bewegt', () => {
 	});
 
 	test('zwei haben dieselbe Rechnung, jeder nur für sich: Sehen eine davon alle, steht sie bei jedem einmal', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		const annas = rechnung({ owner: 3 }, {}, 'RE-6200');
-		const bos = rechnung({ owner: 4 }, {}, 'RE-6200');
+		const bens = rechnung({ owner: 4 }, {}, 'RE-6200');
 		await alles();
-		expect([await offen(anna), await offen(bo)]).toEqual([[annas.id], [bos.id]]);
-		bos.owner = null;
+		expect([await offen(anna), await offen(ben)]).toEqual([[annas.id], [bens.id]]);
+		bens.owner = null;
 		await alles();
-		expect([await offen(anna), await offen(bo)]).toEqual([[bos.id], [bos.id]]);
+		expect([await offen(anna), await offen(ben)]).toEqual([[bens.id], [bens.id]]);
 		// Nimmt er sie wieder an sich, hat sie ihre zurück.
-		bos.owner = 4;
+		bens.owner = 4;
 		await alles();
-		expect([await offen(anna), await offen(bo)]).toEqual([[annas.id], [bos.id]]);
+		expect([await offen(anna), await offen(ben)]).toEqual([[annas.id], [bens.id]]);
 	});
 
-	test('eine abgehakte Rechnung sehen jetzt alle: Bos Mahnung dazu bleibt offen', async () => {
-		const bo = await person('bo');
+	test('eine abgehakte Rechnung sehen jetzt alle: Bens Mahnung dazu bleibt offen', async () => {
+		const ben = await person('ben');
 		const annas = rechnung({ owner: 3, created: tag(-25) }, {}, 'RE-6300');
 		await alles();
 		await dok.erledigen(annas.id, 'getan', anna);
-		const bos = mahnung('RE-6300', { owner: 4 });
+		const bens = mahnung('RE-6300', { owner: 4 });
 		await alles();
 		annas.owner = null;
 		await alles();
-		expect(await offen(bo)).toEqual([bos.id]);
+		expect(await offen(ben)).toEqual([bens.id]);
 	});
 
-	test('Anna muss ihre nicht überweisen, weil Bo zahlt: Gibt sie sie für alle frei, bleibt seine offen', async () => {
-		const bo = await person('bo');
+	test('Anna muss ihre nicht überweisen, weil Ben zahlt: Gibt sie sie für alle frei, bleibt seine offen', async () => {
+		const ben = await person('ben');
 		const annas = rechnung({ owner: 3 }, {}, 'RE-6400');
-		const bos = rechnung({ owner: 4 }, {}, 'RE-6400');
+		const bens = rechnung({ owner: 4 }, {}, 'RE-6400');
 		await alles();
 		await dok.erledigen(annas.id, 'unnoetig', anna);
 		annas.owner = null;
 		await alles();
-		expect(await offen(bo)).toEqual([bos.id]);
+		expect(await offen(ben)).toEqual([bens.id]);
 	});
 
-	test('Bo hat Mail und Brief, Anna dieselbe Rechnung für alle: Fällt seine Mail weg, bleibt der Brief eine Kopie', async () => {
-		const bo = await person('bo');
+	test('Ben hat Mail und Brief, Anna dieselbe Rechnung für alle: Fällt seine Mail weg, bleibt der Brief eine Kopie', async () => {
+		const ben = await person('ben');
 		const annas = rechnung({ owner: 3 }, {}, 'RE-6500');
 		const mail = rechnung({ owner: 4 }, {}, 'RE-6500');
 		await alles();
@@ -308,10 +308,10 @@ describe('In Paperless bewegt', () => {
 		await alles();
 		loeschen(mail);
 		await alles();
-		expect(await offen(bo)).toEqual([annas.id]);
+		expect(await offen(ben)).toEqual([annas.id]);
 		loeschen(annas);
 		await alles();
-		expect(await offen(bo)).toEqual([brief.id]);
+		expect(await offen(ben)).toEqual([brief.id]);
 	});
 
 	test('von Hand unter „Offen“ gestellt, danach erst gelesen: Das alte „Erledigt am“ aus Paperless hakt es nicht wieder ab', async () => {
@@ -353,7 +353,7 @@ describe('Betrag berichtigt, dann noch einmal gelesen', () => {
 
 describe('Mitteilungen und Abhaken im selben Moment', () => {
 	test('Paperless trödelt bei der Frage nach dem Stapel: Nach „Anna hat überwiesen“ kommt nichts mehr', async () => {
-		await person('bo', 'offen');
+		await person('ben', 'offen');
 		const mail = rechnung();
 		w.ablegen({ title: 'Scan', art: 'Brief', content: 'Ein Brief mit genug Text, damit er nicht als leeres Blatt gilt.', quelle: 'folder_consume', added: vorhin(5) });
 		await dok.aufnehmen();
@@ -366,10 +366,10 @@ describe('Mitteilungen und Abhaken im selben Moment', () => {
 			await erledigte_melden(nach(BEDENKZEIT_MS + 500));
 		};
 		await neue_melden();
-		expect(an('bo').map((p) => p.text)).toEqual(['Anna hat überwiesen.']);
+		expect(an('ben').map((p) => p.text)).toEqual(['Anna hat überwiesen.']);
 	});
 	test('an eben Abgehaktes erinnert niemand mehr', async () => {
-		await person('bo', 'offen');
+		await person('ben', 'offen');
 		am('2026-12-10T11:00:00Z');
 		const [, b] = [rechnung({ created: '2026-12-10', added: '2026-12-10T10:50:00Z' }), rechnung({ created: '2026-12-10', added: '2026-12-10T10:50:00Z' })];
 		await alles();
@@ -435,13 +435,13 @@ describe('Das Eingangs-Tag', () => {
 	});
 
 	test('der letzte Haken im Lesemodus löst nach einem Neustart keine Änderung für den Haushalt aus', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		const d = rechnung();
 		await alles();
 		await dok.gesehen_setzen([d.id], true, anna);
 		expect(d.tags).toEqual([2]);
 		lesemodus_setzen(true);
-		await dok.gesehen_setzen([d.id], true, bo);
+		await dok.gesehen_setzen([d.id], true, ben);
 		dok.eingang_vergessen();
 		lesemodus_setzen(false);
 		await dok.nachziehen();
@@ -506,25 +506,25 @@ describe('Mitteilung zur Mahnung', () => {
 		}
 		return [...da.values()];
 	};
-	test('sie bleibt bei Bo stehen, solange die Rechnung offen ist', async () => {
-		await person('bo', 'offen');
+	test('sie bleibt bei Ben stehen, solange die Rechnung offen ist', async () => {
+		await person('ben', 'offen');
 		rechnung({ created: tag(-20) }, {}, 'RE-1410');
 		await alles();
 		mahnung('RE-1410');
 		await alles();
 		rechnung();
 		await alles();
-		expect(handy('bo')).toContainEqual(expect.stringContaining('Ist noch offen'));
+		expect(handy('ben')).toContainEqual(expect.stringContaining('Ist noch offen'));
 	});
 	test('ist überwiesen, fordert auf dem anderen Handy nichts mehr zum Überweisen auf', async () => {
-		const bo = await person('bo', 'offen');
+		const ben = await person('ben', 'offen');
 		const erste = rechnung({ created: tag(-20) }, {}, 'RE-1411');
 		await alles();
 		mahnung('RE-1411');
 		await alles();
-		await dok.erledigen(erste.id, 'getan', bo);
+		await dok.erledigen(erste.id, 'getan', ben);
 		await erledigte_melden(nach(BEDENKZEIT_MS));
-		expect(handy('anna')).toEqual(['Bo hat überwiesen.']);
+		expect(handy('anna')).toEqual(['Ben hat überwiesen.']);
 	});
 });
 
@@ -619,14 +619,14 @@ describe('Erinnern, wenn eine Kopie nachrückt', () => {
 
 describe('Der Besitzer wechselt, während das Lesen scheitert', () => {
 	test('auch dann steht die Kopie, die alle sehen, für sich', async () => {
-		const bo = await person('bo', 'offen');
+		const ben = await person('ben', 'offen');
 		const { erste, zweite } = await paar();
 		erste.owner = 3;
 		w.stoerung = (weg) => (weg.includes('/v1/messages') ? 400 : undefined);
 		await dok.neu_lesen(erste.id);
 		w.stoerung = undefined;
 		await alles();
-		expect(await offen(bo)).toEqual([zweite.id]);
+		expect(await offen(ben)).toEqual([zweite.id]);
 	});
 });
 
@@ -722,13 +722,13 @@ describe('„Sollten Sie bereits bezahlt haben, …“ steht in fast jeder Mahnu
 		expect(await offen()).toEqual([m.id]);
 	});
 	test('ist die Rechnung noch offen, bekommen alle Bescheid', async () => {
-		await person('bo', 'offen');
+		await person('ben', 'offen');
 		rechnung({ created: tag(-25) }, {}, 'RE-2701');
 		await alles();
 		postfach.length = 0;
 		uebliche('RE-2701');
 		await alles();
-		for (const p of ['anna', 'bo']) expect(an(p).map((x) => x.text), p).toEqual(['Zahlungserinnerung. Ist noch offen, bitte überweisen.']);
+		for (const p of ['anna', 'ben']) expect(an(p).map((x) => x.text), p).toEqual(['Zahlungserinnerung. Ist noch offen, bitte überweisen.']);
 	});
 	test.each([SATZ, 'Falls Sie die Rechnung bereits beglichen haben, danken wir Ihnen.', 'Haben Sie bereits bezahlt? Dann ist dieses Schreiben gegenstandslos.', 'Bei bereits beglichener Forderung bitten wir Sie, dieses Schreiben zu ignorieren.'])('%s', (satz) => {
 		expect(lesen(satz).aufgabe).toBe('ueberweisen');
@@ -751,8 +751,8 @@ describe('Lastschrift mit Datum im Satz', () => {
 });
 
 describe('Am Tag der Ankunft von Hand unter „Offen“ gestellt', () => {
-	test('auch Bo erfährt davon, ehe die Frist vorbei ist', async () => {
-		await person('bo', 'offen');
+	test('auch Ben erfährt davon, ehe die Frist vorbei ist', async () => {
+		await person('ben', 'offen');
 		am('2026-12-10T09:00:00Z');
 		const d = rechnung({ created: '2026-12-10', added: '2026-12-10T08:50:00Z' }, { zahlweise: 'unklar' });
 		await alles();
@@ -762,6 +762,6 @@ describe('Am Tag der Ankunft von Hand unter „Offen“ gestellt', () => {
 			vi.setSystemTime(zeit);
 			await erinnern();
 		}
-		expect(an('bo').map((p) => p.text)).not.toEqual([]);
+		expect(an('ben').map((p) => p.text)).not.toEqual([]);
 	});
 });

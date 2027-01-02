@@ -121,14 +121,14 @@ describe('Nur in Kvit', () => {
 			return wert?.status ?? 200;
 		};
 		it('Die Frage steht nur bei ihnen, und nur sie können klopfen, erlauben und ablehnen', async () => {
-			const bo = await person('bo');
+			const ben = await person('ben');
 			await superuser('anna');
 			nebenan();
 			await klopft();
 			const nr = String((await gaeste())[0].nr);
-			expect([await seite(anna), await seite(bo)]).toMatchObject([[{ app: 'styr', zahl: '47', ort: 'styr.example.net' }], []]);
-			for (const was of ['klopfen', 'klopfen_zurueck', 'klopfen_erlauben', 'klopfen_ablehnen'] as const) expect(await tun(was, bo, { app: 'styr', url: STYR, nr }), was).toBe(403);
-			expect((await fangen(() => umsehen({ url: new URL('/einstellungen/klopfen', KVIT), locals: { benutzer: bo } } as never))).wurf?.status).toBe(403);
+			expect([await seite(anna), await seite(ben)]).toMatchObject([[{ app: 'styr', zahl: '47', ort: 'styr.example.net' }], []]);
+			for (const was of ['klopfen', 'klopfen_zurueck', 'klopfen_erlauben', 'klopfen_ablehnen'] as const) expect(await tun(was, ben, { app: 'styr', url: STYR, nr }), was).toBe(403);
+			expect((await fangen(() => umsehen({ url: new URL('/einstellungen/klopfen', KVIT), locals: { benutzer: ben } } as never))).wurf?.status).toBe(403);
 			expect([await gaeste(), await styr_zugang()]).toMatchObject([[{ zahl: '47' }], null]);
 			expect(await tun('klopfen_erlauben', anna, { app: 'pleje', nr })).toBe(400);
 			expect(await tun('klopfen_erlauben', anna, { app: 'styr', nr })).toBe(200);
@@ -137,8 +137,8 @@ describe('Nur in Kvit', () => {
 		const ruhe = (name: string, von: number | null, bis: number | null) => db.update(pushAnmeldung).set({ ruheVon: von, ruheBis: bis }).where(eq(pushAnmeldung.endpunkt, name));
 		it('Die Mitteilung geht zuerst an die Person, die in Styr getippt hat, auch nachts. Sonst an alle, die es erlauben können und gerade keine Ruhe haben', async () => {
 			vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-27T23:30:00+01:00') });
-			for (const n of ['bo', 'cleo', 'dana']) await person(n);
-			await superuser('anna', 'bo', 'cleo');
+			for (const n of ['ben', 'cleo', 'dana']) await person(n);
+			await superuser('anna', 'ben', 'cleo');
 			for (const n of ['anna', 'cleo']) await ruhe(n, 22, 7);
 			nebenan();
 			await klopft('ANNA');
@@ -146,7 +146,7 @@ describe('Nur in Kvit', () => {
 			expect(postfach[0]).toMatchObject({ an: 'anna', titel: 'Styr möchte sich verbinden', text: 'Zahl 47. Antippen zum Erlauben.', pfad: '/neu', marke: 'klopfen-styr' });
 			await klopft('dana');
 			await vi.waitFor(() => expect(postfach).toHaveLength(2));
-			expect(postfach[1].an).toBe('bo');
+			expect(postfach[1].an).toBe('ben');
 			// Morgens steht davon nichts unter „verpasst“.
 			expect((await db.select().from(pushAnmeldung)).map((g) => g.ruheVerpasst)).toEqual([0, 0, 0, 0]);
 			vi.useRealTimers();

@@ -57,13 +57,13 @@ describe('Anmelden', () => {
 
 	test('die erste Person bekommt alles, jede weitere zunächst nur Offenes', async () => {
 		await hinein();
-		sso.stand.person = { ...ANNA, sub: 'sub-bo', preferred_username: 'bo', name: 'Bo Muster' };
+		sso.stand.person = { ...ANNA, sub: 'sub-ben', preferred_username: 'ben', name: 'Ben Muster' };
 		await hinein();
 		// Noch einmal anmelden ändert daran nichts.
-		await db.update(benutzer).set({ umfang: 'alles' }).where(eq(benutzer.benutzername, 'bo'));
+		await db.update(benutzer).set({ umfang: 'alles' }).where(eq(benutzer.benutzername, 'ben'));
 		await hinein();
 		const alle = await db.select().from(benutzer).orderBy(benutzer.angelegtAm);
-		expect(alle.map((b) => [b.benutzername, b.umfang])).toEqual([['anna', 'alles'], ['bo', 'alles']]);
+		expect(alle.map((b) => [b.benutzername, b.umfang])).toEqual([['anna', 'alles'], ['ben', 'alles']]);
 		expect(alle[0].neuAb.getTime()).toBe(0);
 		expect(alle[1].neuAb.getTime()).toBeGreaterThan(Date.now() - 60_000);
 	});
@@ -136,13 +136,13 @@ describe('Sitzung', () => {
 		const erste = await hinein();
 		const zweite = await hinein();
 		const anna = (await sitzung_pruefen(erste.b.dose.get('kvit_sitzung')!))!.benutzer;
-		sso.stand.person = { ...ANNA, sub: 'sub-bo', preferred_username: 'bo', name: 'Bo Muster' };
-		const bo = await hinein();
-		const bo_benutzer = (await sitzung_pruefen(bo.b.dose.get('kvit_sitzung')!))!.benutzer;
+		sso.stand.person = { ...ANNA, sub: 'sub-ben', preferred_username: 'ben', name: 'Ben Muster' };
+		const ben = await hinein();
+		const ben_benutzer = (await sitzung_pruefen(ben.b.dose.get('kvit_sitzung')!))!.benutzer;
 		await db.insert(pushAnmeldung).values([
 			{ benutzerId: anna.id, endpunkt: 'anna-telefon', p256dh: 'x', auth: 'x' },
 			{ benutzerId: anna.id, endpunkt: 'anna-tablet', p256dh: 'x', auth: 'x' },
-			{ benutzerId: bo_benutzer.id, endpunkt: 'bo-telefon', p256dh: 'x', auth: 'x' }
+			{ benutzerId: ben_benutzer.id, endpunkt: 'ben-telefon', p256dh: 'x', auth: 'x' }
 		]);
 		const annas_sitzungen = await db.select().from(sitzung).where(eq(sitzung.benutzerId, anna.id));
 		const cookies = { delete: vi.fn() };
@@ -151,8 +151,8 @@ describe('Sitzung', () => {
 		expect(antwort.status).toBe(204);
 		expect(await sitzung_pruefen(erste.b.dose.get('kvit_sitzung')!)).toBeNull();
 		expect(await sitzung_pruefen(zweite.b.dose.get('kvit_sitzung')!)).toBeNull();
-		expect(await sitzung_pruefen(bo.b.dose.get('kvit_sitzung')!)).not.toBeNull();
-		expect((await db.select().from(pushAnmeldung)).map((p) => p.endpunkt)).toEqual(['bo-telefon']);
+		expect(await sitzung_pruefen(ben.b.dose.get('kvit_sitzung')!)).not.toBeNull();
+		expect((await db.select().from(pushAnmeldung)).map((p) => p.endpunkt)).toEqual(['ben-telefon']);
 		expect(sso.widerrufen).toEqual(expect.arrayContaining(annas_sitzungen.map((s) => s.refreshToken)));
 		expect(cookies.delete).toHaveBeenCalledWith('kvit_sitzung', { path: '/' });
 	});
@@ -176,16 +176,16 @@ describe('Sitzung', () => {
 	});
 
 	test('Abmelden nimmt auch die Mitteilungen dieses Geräts mit, aber nur die eigenen', async () => {
-		const [anna, bo] = [await person('anna'), await person('bo')];
+		const [anna, ben] = [await person('anna'), await person('ben')];
 		const { id } = await sitzung_anlegen(anna.id);
 		const b = browser();
 		b.dose.set('kvit_sitzung', id);
 		const weg = (endpunkt: string) =>
 			fangen(() => abmelden({ request: new Request('https://kvit.test/abmelden', { method: 'POST', body: new URLSearchParams({ endpunkt }) }), cookies: b.cookies, locals: { benutzer: anna } } as never));
-		await weg('bo');
+		await weg('ben');
 		expect(await db.select().from(pushAnmeldung)).toHaveLength(2);
 		expect((await weg('anna')).wurf?.location).toBe('/abgemeldet');
-		expect((await db.select().from(pushAnmeldung)).map((g) => g.benutzerId)).toEqual([bo.id]);
+		expect((await db.select().from(pushAnmeldung)).map((g) => g.benutzerId)).toEqual([ben.id]);
 		expect(await sitzung_pruefen(id)).toBeNull();
 	});
 });

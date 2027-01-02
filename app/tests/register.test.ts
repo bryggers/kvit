@@ -12,12 +12,12 @@ import { leeren, person, register_neu, welt_an, welt_aus } from './hilfe';
 
 let w: Welt;
 let anna: Person;
-let bo: Person;
+let ben: Person;
 beforeEach(async () => {
 	await leeren();
 	w = await welt_an();
 	w.themen.push({ id: 10, name: 'Haus' }, { id: 11, name: 'Auto' }, { id: 12, name: 'Rechnung' }, { id: 13, name: 'Geheim' });
-	[anna, bo] = [await person('anna'), await person('bo')];
+	[anna, ben] = [await person('anna'), await person('ben')];
 });
 afterAll(welt_aus);
 
@@ -116,7 +116,7 @@ describe('bleibt aktuell', () => {
 		register_neu();
 		let fragen = 0;
 		w.stoerung = (weg) => void (weg.includes('ordering=id') && fragen++);
-		await Promise.all([titel(), titel(bo), titel()]);
+		await Promise.all([titel(), titel(ben), titel()]);
 		expect(fragen).toBe(1);
 	});
 
@@ -142,12 +142,12 @@ describe('wer was sieht', () => {
 		legen('niemand', { owner: 77 });
 		await stammdaten(true);
 		register_neu();
-		expect([await titel(anna), await titel(bo)]).toEqual([['nur anna', 'für alle'], ['für alle']]);
+		expect([await titel(anna), await titel(ben)]).toEqual([['nur anna', 'für alle'], ['für alle']]);
 		const von = async (p: Person) => {
 			const l = await liste_laden(p, OHNE_FILTER);
 			return [l.auswahl.absender.map((x) => x.name), l.auswahl.thema.map((x) => x.name)];
 		};
-		expect([await von(anna), await von(bo)]).toEqual([[['Becker', 'Kanzlei Roth'], ['Geheim']], [['Becker'], []]]);
+		expect([await von(anna), await von(ben)]).toEqual([[['Becker', 'Kanzlei Roth'], ['Geheim']], [['Becker'], []]]);
 		expect(await Promise.all(w.dokumente.map((d) => besitzer_im_register(d.id)))).toEqual([null, 'anna', 'konto-77']);
 		expect(await besitzer_im_register(4711)).toBeUndefined();
 	});
@@ -264,7 +264,7 @@ describe('eine Liste', () => {
 		await stammdaten(true);
 		register_neu();
 		expect(await verwandtes(anna, a.id)).toEqual({ absender: { schluessel: 'filmkiste', name: 'Filmkiste GmbH', zahl: 2 }, themen: [{ wert: '10', name: 'Haus', zahl: 2 }] });
-		expect(await verwandtes(bo, 4711)).toEqual({ absender: null, themen: [] });
+		expect(await verwandtes(ben, 4711)).toEqual({ absender: null, themen: [] });
 	});
 });
 

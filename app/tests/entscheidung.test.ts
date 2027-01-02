@@ -102,7 +102,7 @@ describe('Was ein Original ist', () => {
 
 describe('Eine Mahnung', () => {
 	test('zu etwas Offenem ist keine zweite Aufgabe, meldet sich aber bei allen', async () => {
-		await person('bo', 'offen');
+		await person('ben', 'offen');
 		const erste = rechnung({ created: tag(-40) }, {}, 'RE-780');
 		await alles();
 		postfach.length = 0;
@@ -110,7 +110,7 @@ describe('Eine Mahnung', () => {
 		await alles();
 		expect(await offen()).toEqual([erste.id]);
 		expect(await von(m.id)).toMatchObject({ aufgabe: null, doppeltVon: erste.id });
-		for (const p of ['anna', 'bo']) expect(an(p).map((x) => x.text), p).toEqual(['Zahlungserinnerung. Ist noch offen, bitte überweisen.']);
+		for (const p of ['anna', 'ben']) expect(an(p).map((x) => x.text), p).toEqual(['Zahlungserinnerung. Ist noch offen, bitte überweisen.']);
 	});
 
 	test('zu etwas Abgehaktem ist eine Aufgabe und sagt, wer es wann abgehakt hat', async () => {
@@ -227,7 +227,7 @@ describe('Noch einmal lesen', () => {
 	});
 
 	test.each(['getan', 'unnoetig'] as const)('was als „%s“ abgehakt ist, bleibt abgehakt, hier und in Paperless', async (als) => {
-		const bo = await person('bo', 'offen');
+		const ben = await person('ben', 'offen');
 		const d = rechnung();
 		await alles();
 		await dok.erledigen(d.id, als, anna);
@@ -236,7 +236,7 @@ describe('Noch einmal lesen', () => {
 		for (const zahlweise of ['ueberweisen', 'abbuchung']) {
 			d.fund = { ...d.fund!, zahlweise };
 			await dok.neu_lesen(d.id);
-			expect([await offen(anna), await offen(bo)]).toEqual([[], []]);
+			expect([await offen(anna), await offen(ben)]).toEqual([[], []]);
 			const { erledigtAm, erledigtVon, erledigtAls, aufgabe } = vorher;
 			expect(await von(d.id)).toMatchObject({ erledigtAm, erledigtVon, erledigtAls, aufgabe });
 			expect(d.custom_fields).toEqual(expect.arrayContaining(dort));
@@ -278,7 +278,7 @@ describe('Von Hand entschieden, während Kvit noch liest', () => {
 
 describe('Die Claude-API ist gestört', () => {
 	test('nach zehn Versuchen kommt die Mitteilung ohne Einzelheiten, und eine Stunde später liest Kvit doch noch', async () => {
-		await person('bo', 'offen');
+		await person('ben', 'offen');
 		const d = rechnung();
 		ki_weg();
 		for (let i = 0; i < 9; i++) await db.update(dokument).set({ versuche: i + 1 });
@@ -287,15 +287,15 @@ describe('Die Claude-API ist gestört', () => {
 		await alles();
 		expect(await von(d.id)).toMatchObject({ stand: 'ungelesen', aufgabe: null });
 		// Es könnte eine Frist darinstehen. Deshalb erfährt es auch, wer nur Offenes bekommt.
-		expect([an('anna'), an('bo')].map((l) => l.map((p) => p.text))).toEqual([[expect.stringMatching(/ansehen/)], [expect.stringMatching(/ansehen/)]]);
+		expect([an('anna'), an('ben')].map((l) => l.map((p) => p.text))).toEqual([[expect.stringMatching(/ansehen/)], [expect.stringMatching(/ansehen/)]]);
 		w.stoerung = undefined;
 		await alles(nach(0.9 * STUNDE));
 		expect((await von(d.id)).stand).toBe('ungelesen');
 		await alles(nach(1.1 * STUNDE));
 		expect(await offen()).toEqual([d.id]);
 		// Die zweite Mitteilung ersetzt bei beiden die erste.
-		expect(an('bo').at(-1)!.text).toMatch(/überweisen/);
-		for (const wer of ['anna', 'bo']) expect(new Set(an(wer).map((p) => p.marke)).size).toBe(1);
+		expect(an('ben').at(-1)!.text).toMatch(/überweisen/);
+		for (const wer of ['anna', 'ben']) expect(new Set(an(wer).map((p) => p.marke)).size).toBe(1);
 		const n = postfach.length;
 		await alles(nach(5 * STUNDE));
 		expect(postfach).toHaveLength(n);
@@ -412,7 +412,7 @@ describe('Die Claude-API ist gestört', () => {
 
 describe('Mitteilungen', () => {
 	test('gescannt und gleich überwiesen: Danach sagt niemand mehr „Bitte überweisen“', async () => {
-		await person('bo', 'offen');
+		await person('ben', 'offen');
 		const d = rechnung({ quelle: 'folder_consume', added: vorhin(1) });
 		await alles();
 		expect(postfach).toEqual([]);
@@ -422,19 +422,19 @@ describe('Mitteilungen', () => {
 		expect(postfach).toEqual([]);
 		await erledigte_melden(nach(BEDENKZEIT_MS));
 		await neue_melden(nach(STAPEL_RUHE_MS));
-		expect(postfach.map((p) => [p.an, p.text])).toEqual([['bo', 'Anna hat überwiesen.']]);
+		expect(postfach.map((p) => [p.an, p.text])).toEqual([['ben', 'Anna hat überwiesen.']]);
 		expect((await von(d.id)).gemeldetAm).not.toBeNull();
 	});
 
 	test('in der Bedenkzeit zurückgenommen, kommt die gewöhnliche Mitteilung', async () => {
-		await person('bo', 'offen');
+		await person('ben', 'offen');
 		const d = rechnung({ quelle: 'folder_consume', added: vorhin(1) });
 		await alles();
 		await dok.erledigen(d.id, 'getan', anna);
 		await neue_melden(nach(STAPEL_RUHE_MS));
 		await dok.wieder_oeffnen(d.id, anna);
 		await neue_melden(nach(STAPEL_RUHE_MS));
-		expect(an('bo').map((p) => p.text)).toEqual([expect.stringContaining('überweisen')]);
+		expect(an('ben').map((p) => p.text)).toEqual([expect.stringContaining('überweisen')]);
 	});
 
 	test('Paperless weg, während ein Scan wartet: Post aus der Mail wird trotzdem gemeldet', async () => {
@@ -468,16 +468,16 @@ describe('Später für sich allein genommen oder verschwunden', () => {
 	};
 
 	test('einen alten, erledigten Beleg sieht die andere Person nach dem großen Abgleich nicht mehr', async () => {
-		const bo = await person('bo', 'alles');
+		const ben = await person('ben', 'alles');
 		const d = rechnung();
 		await alles();
 		await dok.erledigen(d.id, 'getan', anna);
-		await dok.gesehen_setzen([d.id], true, bo);
+		await dok.gesehen_setzen([d.id], true, ben);
 		await alt(d);
 		d.owner = 3;
 		await dok.nachziehen(true);
-		expect(await dok.eines(d.id, bo)).toBeNull();
-		expect((await dok.erledigte(bo)).zeilen).toEqual([]);
+		expect(await dok.eines(d.id, ben)).toBeNull();
+		expect((await dok.erledigte(ben)).zeilen).toEqual([]);
 		expect(await dok.eines(d.id, anna)).toMatchObject({ besitzer: 'anna', erledigtAls: 'getan' });
 	});
 

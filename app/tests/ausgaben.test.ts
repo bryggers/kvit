@@ -28,7 +28,7 @@ describe('Wer das Geld bekam', () => {
 			['PayPal-Einkauf, zahlbar in 30 Tagen: Sportecke B.V. 55,55 €', 'Sportecke'],
 			['PayPal-Zahlung nach 30 Tagen: Regenjacke24 66,66 EUR', 'Regenjacke24'],
 			['PayPal-Rückzahlung: 77,77 EUR von Teehaus Friesen (2026-02-05)', 'Teehaus Friesen'],
-			['PayPal Rückzahlung von Bo Beispiel über 88,88 EUR (2026-02-06)', 'Bo Beispiel'],
+			['PayPal Rückzahlung von Ben Beispiel über 88,88 EUR (2026-02-06)', 'Ben Beispiel'],
 			['PayPal: An der Mühle GmbH (111,11 €)', 'An der Mühle'],
 			['PayPal: Gut zu Fuß 1.111,11 €', 'Gut zu Fuß']
 		]) expect(empfaenger_im_titel(titel, 'PayPal'), titel).toBe(name);

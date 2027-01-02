@@ -17,7 +17,7 @@ import { gegenstelle, leeren, person, postfach, register_neu, welt_an, welt_aus 
 
 let w: Welt;
 let anna: dok.Person;
-let bo: dok.Person;
+let ben: dok.Person;
 let alt: Dok;
 beforeEach(async () => {
 	await leeren();
@@ -25,7 +25,7 @@ beforeEach(async () => {
 	w.felder.push({ id: 7, name: 'Betrag', data_type: 'monetary' }, { id: 8, name: 'Garantie bis', data_type: 'date' });
 	w.themen.push({ id: 10, name: 'Haus' }, { id: 11, name: 'Auto' });
 	alt = w.ablegen({ title: 'Rechnung 1', absender: 'Becker', art: 'Rechnung', content: 'x', tags: [10], created: '2024-05-01', custom_fields: [{ field: 7, value: 'USD12.00' }, { field: 8, value: '2027-01-01' }] });
-	[anna, bo] = [await person('anna'), await person('bo')];
+	[anna, ben] = [await person('anna'), await person('ben')];
 	await stammdaten(true);
 	await dok.aufnehmen();
 	register_neu();
@@ -160,7 +160,7 @@ describe('Angaben eines Dokuments von vor Kvit', () => {
 		alt.owner = 3;
 		await stammdaten(true);
 		register_neu();
-		expect(await berichtigen(alt.id, { titel: 'von Bo' }, bo)).toBe(false);
+		expect(await berichtigen(alt.id, { titel: 'von Ben' }, ben)).toBe(false);
 		expect(alt.title).toBe('Rechnung 1');
 	});
 });
@@ -210,9 +210,9 @@ describe('Der Betrag eines Dokuments, das Kvit selbst führt', () => {
 		Object.assign(d, { owner: 3, custom_fields: [{ field: 7, value: 'EUR123.45' }], modified: new Date(Date.now() + 1000).toISOString() });
 		await register_nachziehen();
 		// Bis Kvit den Besitzer selbst eingetragen hat, steht das Dokument noch für alle da.
-		expect([(await dok.eines(d.id, bo))?.id, await hier(d.id)]).toEqual([d.id, { geld: null, nennen: false }]);
+		expect([(await dok.eines(d.id, ben))?.id, await hier(d.id)]).toEqual([d.id, { geld: null, nennen: false }]);
 		await dok.nachziehen();
-		expect([await dok.eines(d.id, bo), (await hier(d.id)).geld]).toEqual([null, { betrag: 123.45, waehrung: 'EUR' }]);
+		expect([await dok.eines(d.id, ben), (await hier(d.id)).geld]).toEqual([null, { betrag: 123.45, waehrung: 'EUR' }]);
 	});
 	test('wer in Paperless eben erst ein Konto bekam, sieht den eigenen', async () => {
 		const d = await rechnung();
@@ -292,7 +292,7 @@ describe('Themen', () => {
 		await stammdaten(true);
 		register_neu();
 		const namen = async (p: dok.Person) => (await themen_von([alt.id], p)).themen.map((t) => t.name);
-		expect([await namen(anna), await namen(bo)]).toEqual([['Haus', 'Scheidung'], ['Haus']]);
+		expect([await namen(anna), await namen(ben)]).toEqual([['Haus', 'Scheidung'], ['Haus']]);
 	});
 	test('klappt es bei einem nicht, gilt der Rest, und die Zahl sagt es', async () => {
 		const b = w.ablegen({ title: 'Zwei', content: 'x', tags: [] });
@@ -335,7 +335,7 @@ describe('Themen', () => {
 		await stammdaten(true);
 		// Eine echte Antwort braucht einen Moment, und genau dann käme der andere dazwischen.
 		w.unterwegs = (weg) => (weg.startsWith('/api/documents/') ? new Promise((r) => setTimeout(r, 5)) : undefined);
-		await Promise.all([11, 12, 13].map((t, i) => themen_setzen([alt.id], { dazu: [t], weg: [], neu: null }, i % 2 ? bo : anna)));
+		await Promise.all([11, 12, 13].map((t, i) => themen_setzen([alt.id], { dazu: [t], weg: [], neu: null }, i % 2 ? ben : anna)));
 		w.unterwegs = undefined;
 		expect([...alt.tags].sort()).toEqual([10, 11, 12, 13]);
 	});
@@ -345,11 +345,11 @@ describe('Themen', () => {
 			w.ki_laeuft.add(alt.id);
 			await new Promise((r) => setTimeout(r, 10));
 		};
-		const beide = await Promise.allSettled([themen_setzen([alt.id], { dazu: [11], weg: [], neu: null }, anna), berichtigen(alt.id, { titel: 'Von Bo' }, bo)]);
+		const beide = await Promise.allSettled([themen_setzen([alt.id], { dazu: [11], weg: [], neu: null }, anna), berichtigen(alt.id, { titel: 'Von Ben' }, ben)]);
 		w.unterwegs = undefined;
 		// Welche zuerst dran war, ist gleich: Die andere ließ es sein.
 		expect(beide.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
-		expect([alt.title === 'Von Bo', alt.tags.includes(11)].filter(Boolean)).toHaveLength(1);
+		expect([alt.title === 'Von Ben', alt.tags.includes(11)].filter(Boolean)).toHaveLength(1);
 	});
 	describe('hakt jemand zugleich ab, kommt das Dokument nicht in den Posteingang zurück', () => {
 		let neu: Dok;
@@ -358,10 +358,10 @@ describe('Themen', () => {
 			await dok.aufnehmen();
 			register_neu();
 		});
-		const abhaken = () => Promise.all([anna, bo].map((p) => dok.gesehen_setzen([neu.id], true, p)));
+		const abhaken = () => Promise.all([anna, ben].map((p) => dok.gesehen_setzen([neu.id], true, p)));
 		const danach = async () => {
 			await dok.nachziehen();
-			return [neu.tags.includes(2), await dok.ist_gesehen(neu.id, anna), await dok.ist_gesehen(neu.id, bo)];
+			return [neu.tags.includes(2), await dok.ist_gesehen(neu.id, anna), await dok.ist_gesehen(neu.id, ben)];
 		};
 		test('steht das Abhaken in Paperless noch in der Warteschlange', async () => {
 			w.schlange = [];
@@ -418,7 +418,7 @@ describe('Themen', () => {
 		await expect(themen_setzen([alt.id], { dazu: [77], weg: [], neu: null }, anna)).rejects.toThrow('gibt es nicht mehr');
 		const fremd = w.ablegen({ title: 'Anna', content: 'x', tags: [], owner: 3 });
 		register_neu();
-		expect(await themen_setzen([fremd.id], { dazu: [10], weg: [], neu: null }, bo)).toBe(0);
+		expect(await themen_setzen([fremd.id], { dazu: [10], weg: [], neu: null }, ben)).toBe(0);
 		expect(fremd.tags).toEqual([]);
 	});
 });
@@ -449,7 +449,7 @@ describe('Papierkorb', () => {
 		await dok.gesehen_setzen([neu.id], true, anna);
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		const { auftrag } = await weg([neu.id]);
-		expect([aus_dem_papierkorb('gibt es nicht', anna), aus_dem_papierkorb(auftrag, bo), aus_dem_papierkorb(auftrag, anna)]).toEqual([0, 0, 1]);
+		expect([aus_dem_papierkorb('gibt es nicht', anna), aus_dem_papierkorb(auftrag, ben), aus_dem_papierkorb(auftrag, anna)]).toEqual([0, 0, 1]);
 		vi.advanceTimersByTime(BEDENKZEIT_MS * 3);
 		vi.useRealTimers();
 		// So lange bräuchte eine Löschung, um dort anzukommen.
@@ -483,7 +483,7 @@ describe('Papierkorb', () => {
 	test('Fremdes nicht', async () => {
 		alt.owner = 3;
 		register_neu();
-		expect(await in_den_papierkorb([alt.id], bo)).toBeNull();
+		expect(await in_den_papierkorb([alt.id], ben)).toBeNull();
 	});
 	test('viele zugleich gehen zu viert hinaus, nicht alle auf einmal', async () => {
 		const viele = Array.from({ length: 23 }, (_, i) => w.ablegen({ title: `Alt ${i}`, content: 'x', tags: [] }).id);
@@ -497,7 +497,7 @@ describe('Papierkorb', () => {
 		};
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		// Zwei Aufträge zugleich, auch von zwei Personen, sind zusammen eine Schlange. Einen davon holt jemand rechtzeitig zurück.
-		expect([(await weg(viele.slice(0, 12))).zahl, (await weg(viele.slice(12, 22), bo)).zahl]).toEqual([12, 10]);
+		expect([(await weg(viele.slice(0, 12))).zahl, (await weg(viele.slice(12, 22), ben)).zahl]).toEqual([12, 10]);
 		expect(aus_dem_papierkorb((await weg([viele[22]])).auftrag, anna)).toBe(1);
 		vi.advanceTimersByTime(BEDENKZEIT_MS + 1);
 		vi.useRealTimers();
@@ -627,17 +627,17 @@ describe('Papierkorb', () => {
 	test('„Rückgängig“ gilt dem eigenen Auftrag: Was jemand anders weggelegt hat, bleibt weg', async () => {
 		const b = w.ablegen({ title: 'Zwei', content: 'x', tags: [] });
 		register_neu();
-		// Bo hat noch beide angetippt, Anna war beim ersten schneller.
+		// Ben hat noch beide angetippt, Anna war beim ersten schneller.
 		const von_anna = await weg([alt.id]);
-		const von_bo = await weg([alt.id, b.id], bo);
-		expect(von_bo.zahl).toBe(1);
-		expect(aus_dem_papierkorb(von_bo.auftrag, bo)).toBe(1);
+		const von_ben = await weg([alt.id, b.id], ben);
+		expect(von_ben.zahl).toBe(1);
+		expect(aus_dem_papierkorb(von_ben.auftrag, ben)).toBe(1);
 		expect([im_papierkorb(alt.id), im_papierkorb(b.id)]).toEqual([true, false]);
 		expect(aus_dem_papierkorb(von_anna.auftrag, anna)).toBe(1);
 		// Auch auf die Millisekunde zugleich gehört es nur einem von beiden.
-		const [a, c] = await Promise.all([weg([alt.id]), weg([alt.id], bo)]);
+		const [a, c] = await Promise.all([weg([alt.id]), weg([alt.id], ben)]);
 		expect(a.zahl + c.zahl).toBe(1);
-		expect(aus_dem_papierkorb(a.auftrag, anna) + aus_dem_papierkorb(c.auftrag, bo)).toBe(1);
+		expect(aus_dem_papierkorb(a.auftrag, anna) + aus_dem_papierkorb(c.auftrag, ben)).toBe(1);
 	});
 	test('steht das Lesen erst noch an, beginnt es nicht mehr: Sonst ginge eine Überweisung, die es dabei findet, mit unter', async () => {
 		const neu = zu_zahlen('RE-9');

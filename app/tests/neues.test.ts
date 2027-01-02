@@ -21,24 +21,24 @@ afterEach(() => vi.unstubAllGlobals());
 const steht = (text: string | null) => ((band = text), effekt());
 
 it('kommt ein Band dazu, ist es einmal zu hören, auch wenn die Seite danach neu lädt', () => {
-	steht('Bo ist gerade dran.');
-	steht('Bo ist gerade dran.');
-	expect(gesagt).toEqual(['Bo ist gerade dran.']);
+	steht('Ben ist gerade dran.');
+	steht('Ben ist gerade dran.');
+	expect(gesagt).toEqual(['Ben ist gerade dran.']);
 	steht(null);
-	steht('Bo ist gerade dran.');
+	steht('Ben ist gerade dran.');
 	expect(gesagt).toHaveLength(2);
 });
 
 it('steht es beim Öffnen schon da, liest VoiceOver es von selbst', () => {
-	band = 'Bo ist gerade dran.';
+	band = 'Ben ist gerade dran.';
 	neues_ansagen(() => band);
-	steht('Bo ist gerade dran.');
+	steht('Ben ist gerade dran.');
 	expect(gesagt).toEqual([]);
 });
 
 it('geht es um etwas anderes, ist es nicht neu', () => {
 	sache = 98;
-	steht('Bo hat überwiesen: 14:32');
+	steht('Ben hat überwiesen: 14:32');
 	expect(gesagt).toEqual([]);
 });
 

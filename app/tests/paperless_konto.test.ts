@@ -56,9 +56,9 @@ describe('Anmelden mit dem Konto aus Paperless', () => {
 		const a = await senden({ weiter: '/dokument/3' });
 		expect(a.ziel).toBe('/dokument/3');
 		expect((await sitzung_pruefen(a.sitzung!))!.benutzer).toMatchObject({ oidcSub: 'paperless:3', benutzername: 'anna', anzeigename: 'Anna Muster', umfang: 'alles' });
-		await senden({ name: 'bo' });
+		await senden({ name: 'ben' });
 		await senden({});
-		expect((await alle()).map((b) => [b.benutzername, b.umfang])).toEqual([['anna', 'alles'], ['bo', 'offen']]);
+		expect((await alle()).map((b) => [b.benutzername, b.umfang])).toEqual([['anna', 'alles'], ['ben', 'offen']]);
 		// In Paperless hat sich dabei nichts geändert, und auf eine fremde Seite geht es nie.
 		expect(w.aenderungen).toEqual([]);
 		expect((await senden({ weiter: '//boese.test' })).ziel).toBe('/');
@@ -150,7 +150,7 @@ describe('Bremse', () => {
 		for (let i = 0; i < 4; i++) expect((await senden({ passwort: 'falsch' })).status).toBe(400);
 		expect(await senden({ passwort: 'falsch', name: ' ANNA' })).toMatchObject({ status: 429, fehler: 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.' });
 		expect((await senden({})).status).toBe(429);
-		expect((await senden({ name: 'bo' })).ziel).toBe('/');
+		expect((await senden({ name: 'ben' })).ziel).toBe('/');
 		const spaeter = Date.now() + SPERRE_MS + 1000;
 		expect(await mit_paperless_anmelden('anna', 'probewelt', '', '192.0.2.1', spaeter)).toMatchObject({ warten_ms: 0, wert: { konto: { benutzername: 'anna' } } });
 	});
@@ -221,11 +221,11 @@ describe('Konten in Paperless ändern sich', () => {
 			await leeren();
 			konten_vergessen();
 			w = await welt_an();
-			const [anna, bo] = [await angemeldet(), await angemeldet('bo')];
+			const [anna, ben] = [await angemeldet(), await angemeldet('ben')];
 			tun();
 			await konten_nachziehen();
-			expect([await sitzung_pruefen(anna.s), (await sitzung_pruefen(bo.s))?.benutzer.benutzername]).toEqual([null, 'bo']);
-			expect((await db.select().from(pushAnmeldung)).map((g) => g.endpunkt)).toEqual(['bo']);
+			expect([await sitzung_pruefen(anna.s), (await sitzung_pruefen(ben.s))?.benutzer.benutzername]).toEqual([null, 'ben']);
+			expect((await db.select().from(pushAnmeldung)).map((g) => g.endpunkt)).toEqual(['ben']);
 			// Auf ihren Haken wartet der Posteingang nicht mehr.
 			expect((await alle())[0].umfang).toBe('offen');
 		}
@@ -324,21 +324,21 @@ describe('Wechsel der Anmeldung', () => {
 	test('wer sich beim Anbieter umbenennt, bekommt damit nicht die Post von jemand anderem', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		await ueber_oidc('sub-anna', 'anna');
-		await ueber_oidc('sub-bo', 'bo');
+		await ueber_oidc('sub-ben', 'ben');
 		// Auch nicht auf Umwegen oder während Paperless nicht antwortet.
-		for (const name of ['ANNA', 'admin', 'niemand']) expect((await ueber_oidc('sub-bo', name)).benutzername, name).toBe('bo');
+		for (const name of ['ANNA', 'admin', 'niemand']) expect((await ueber_oidc('sub-ben', name)).benutzername, name).toBe('ben');
 		w.gestoert = true;
-		expect((await ueber_oidc('sub-bo', 'anna')).benutzername).toBe('bo');
+		expect((await ueber_oidc('sub-ben', 'anna')).benutzername).toBe('ben');
 		w.gestoert = false;
 		// In anderer Schreibweise käme jemand Neues genauso an ihre Belege.
 		await expect(ueber_oidc('sub-neu', 'Anna')).rejects.toMatchObject({ grund: 'verboten' });
-		expect((await alle()).map((b) => b.benutzername)).toEqual(['anna', 'bo']);
+		expect((await alle()).map((b) => b.benutzername)).toEqual(['anna', 'ben']);
 	});
 
 	test('heißt das Konto in Paperless inzwischen auch anders, gilt der neue Name', async () => {
-		await ueber_oidc('sub-bo', 'bo');
-		w.konten.find((k) => k.username === 'bo')!.username = 'bodo';
-		expect((await ueber_oidc('sub-bo', 'bodo')).benutzername).toBe('bodo');
+		await ueber_oidc('sub-ben', 'ben');
+		w.konten.find((k) => k.username === 'ben')!.username = 'bodo';
+		expect((await ueber_oidc('sub-ben', 'bodo')).benutzername).toBe('bodo');
 		expect(await alle()).toHaveLength(1);
 	});
 
@@ -368,18 +368,18 @@ describe('Wechsel der Anmeldung', () => {
 		// Oder von der Anmeldung über Paperless, und jemand anders war schneller.
 		await db.delete(benutzer);
 		await ueber_oidc('paperless:1', 'kvit');
-		await ueber_oidc('sub-bo', 'bo');
+		await ueber_oidc('sub-ben', 'ben');
 		expect((await ueber_oidc('sub-ich', 'kvit')).benutzername).toBe('kvit');
 	});
 
 	test('ist das Konto in Paperless abgeschaltet, ist auch draußen, wer über den Anbieter hereinkam', async () => {
 		konfig_setzen({ paperless: false, oidc: { issuer: 'https://sso.test', client_id: 'kvit', name: 'SSO', gruppen: [] } });
-		const [anna, bo] = await Promise.all([ueber_oidc('sub-anna', 'Anna'), ueber_oidc('sub-bo', 'bo')]);
-		const s = [(await sitzung_anlegen(anna.id)).id, (await sitzung_anlegen(bo.id)).id];
+		const [anna, ben] = await Promise.all([ueber_oidc('sub-anna', 'Anna'), ueber_oidc('sub-ben', 'ben')]);
+		const s = [(await sitzung_anlegen(anna.id)).id, (await sitzung_anlegen(ben.id)).id];
 		await db.insert(pushAnmeldung).values({ benutzerId: anna.id, endpunkt: 'anna', p256dh: 'x', auth: 'x' });
 		w.konten[0].is_active = false;
 		await konten_nachziehen();
-		expect((await Promise.all(s.map(sitzung_pruefen))).map((x) => x?.benutzer.benutzername ?? null)).toEqual([null, 'bo']);
+		expect((await Promise.all(s.map(sitzung_pruefen))).map((x) => x?.benutzer.benutzername ?? null)).toEqual([null, 'ben']);
 		expect(await db.select().from(pushAnmeldung)).toEqual([]);
 		// Und kommt nicht wieder herein, solange es so ist. Antwortet Paperless nicht, geht es trotzdem.
 		await expect(ueber_oidc('sub-anna', 'Anna')).rejects.toMatchObject({ grund: 'verboten' });
@@ -392,14 +392,14 @@ describe('Wechsel der Anmeldung', () => {
 
 	test('Sitzungen und Geräte vom bisherigen Weg enden beim Start, die vom neuen bleiben', async () => {
 		const { sitzung: alt } = await senden({});
-		const b = await ueber_oidc('sub-bo', 'bo');
+		const b = await ueber_oidc('sub-ben', 'ben');
 		const { id: neu } = await sitzung_anlegen(b.id);
 		await db.insert(pushAnmeldung).values((await alle()).map((x) => ({ benutzerId: x.id, endpunkt: x.benutzername, p256dh: 'x', auth: 'x' })));
 		const da = async () => [await sitzung_pruefen(alt!), await sitzung_pruefen(neu)].map(Boolean);
 		konfig_setzen({ paperless: false, oidc: { issuer: 'https://sso.test', client_id: 'kvit', name: 'SSO', gruppen: [] } });
 		await alten_weg_schliessen();
 		expect(await da()).toEqual([false, true]);
-		expect((await db.select().from(pushAnmeldung)).map((g) => g.endpunkt)).toEqual(['bo']);
+		expect((await db.select().from(pushAnmeldung)).map((g) => g.endpunkt)).toEqual(['ben']);
 		konfig_setzen({ oidc: null, paperless: true });
 		await alten_weg_schliessen();
 		expect(await da()).toEqual([false, false]);

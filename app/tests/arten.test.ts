@@ -151,15 +151,15 @@ describe('in einem fremden Paperless', () => {
 	});
 
 	test('einen eigenen Typ nennt die Auswahl nur, wer etwas davon sieht, und die Adresse verrät ihn auch nicht', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		w.arten.push({ id: 31, name: 'Scheidung' });
 		w.ablegen({ art: 'Scheidung', absender: 'Kanzlei Roth', title: 'Schriftsatz', content: 'x', owner: 3 });
 		w.ablegen({ art: 'Kontoauszug', title: 'Auszug', content: 'x' });
 		await pl.stammdaten(true);
 		register_neu();
 		const namen = async (p: dok.Person) => (await liste_laden(p, OHNE_FILTER)).auswahl.art.map((k) => k.name).sort();
-		expect([await namen(anna), await namen(bo)]).toEqual([['Kontoauszug', 'Scheidung'], ['Kontoauszug']]);
-		expect(await liste_laden(bo, { ...OHNE_FILTER, art: 'typ-31', absender: 1 })).toMatchObject({ zahl: 0, gewaehlt: { art: 'Nichts davon', absender: 'Nichts davon' } });
+		expect([await namen(anna), await namen(ben)]).toEqual([['Kontoauszug', 'Scheidung'], ['Kontoauszug']]);
+		expect(await liste_laden(ben, { ...OHNE_FILTER, art: 'typ-31', absender: 1 })).toMatchObject({ zahl: 0, gewaehlt: { art: 'Nichts davon', absender: 'Nichts davon' } });
 	});
 
 	test('ein zu altes Paperless sagt, was fehlt', async () => {

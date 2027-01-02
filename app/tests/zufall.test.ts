@@ -34,7 +34,7 @@ async function anfang(saat: number, n: number, stoerung: number) {
 	w = await welt_an();
 	w.ablegen({ title: 'Bestand', content: 'alt', tags: [], added: '2026-01-01T09:00:00Z' });
 	await dok.aufnehmen();
-	const personen = [await person('anna'), await person('bo')];
+	const personen = [await person('anna'), await person('ben')];
 	const belege = Array.from({ length: n }, rechnung);
 	for (const schritt of [dok.aufnehmen, dok.nachziehen, dok.wartende_lesen]) await schritt();
 	const z = zufall(saat);

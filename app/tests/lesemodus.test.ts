@@ -14,7 +14,7 @@ import { leeren, person, postfach, register_neu, welt_an, welt_aus } from './hil
 
 let w: Welt;
 let anna: dok.Person;
-let bo: dok.Person;
+let ben: dok.Person;
 const rechte = ['view_uisettings', 'view_document', 'view_correspondent', 'view_documenttype', 'view_tag', 'view_customfield', 'view_user', 'view_paperlesstask'];
 const ablage = async (p: dok.Person) => (await sichtbare(p)).liste.map((e) => e.id);
 const brief = (owner: number | null) => w.ablegen({ title: 'Einladung', content: 'Brief', owner, added: new Date(Date.now() - 60_000).toISOString() });
@@ -25,7 +25,7 @@ beforeEach(async () => {
 	w.rechte = rechte;
 	w.freigaben = new Set();
 	lesemodus_setzen(true);
-	[anna, bo] = [await person('anna'), await person('bo')];
+	[anna, ben] = [await person('anna'), await person('ben')];
 	await dok.aufnehmen();
 });
 afterEach(() => {
@@ -42,8 +42,8 @@ test('Leserechte genügen ohne Superuser, die Freigabe für Kvit gilt nur für d
 	await lauf();
 	await dok.nachziehen(true);
 	expect(await ablage(anna)).toEqual([d.id]);
-	expect(await ablage(bo)).toEqual([]);
-	expect(await dok.eines(d.id, bo)).toBeNull();
+	expect(await ablage(ben)).toEqual([]);
+	expect(await dok.eines(d.id, ben)).toBeNull();
 	expect(postfach.map((m) => m.an)).toEqual(['anna']);
 	expect(w.aenderungen).toEqual([]);
 	expect(dok.kein_superuser()).toBe(false);
@@ -69,7 +69,7 @@ test('entzogene Freigabe sperrt auch den direkten Zugriff, nach Wiederfreigabe b
 	await lauf();
 	expect(await dok.ist_gesehen(d.id, anna)).toBe(true);
 	expect((await dok.offene(anna)).map((x) => x.id)).toEqual([d.id]);
-	expect(await dok.eines(d.id, bo)).toBeNull();
+	expect(await dok.eines(d.id, ben)).toBeNull();
 });
 
 test('auch bei gleich vielen Dokumenten wechselt die Freigabe im alten Bestand sofort', async () => {
@@ -81,7 +81,7 @@ test('auch bei gleich vielen Dokumenten wechselt die Freigabe im alten Bestand s
 	w.freigaben = new Set([b.id]);
 	await lauf();
 	expect(await ablage(anna)).toEqual([]);
-	expect(await ablage(bo)).toEqual([b.id]);
+	expect(await ablage(ben)).toEqual([b.id]);
 	expect(await dok.eines(a.id, anna)).toBeNull();
 });
 
@@ -93,18 +93,18 @@ test('fällt Paperless aus, bleibt der letzte Stand. Erst der erfolgreiche Lauf 
 	w.dokumente = [];
 	w.gestoert = true;
 	await expect(lauf()).rejects.toThrow('503');
-	expect(await ablage(bo)).toEqual([d.id]);
+	expect(await ablage(ben)).toEqual([d.id]);
 	expect((await dok.erledigte(anna)).zeilen).toHaveLength(1);
 	w.gestoert = false;
 	await lauf();
-	expect(await ablage(bo)).toEqual([]);
+	expect(await ablage(ben)).toEqual([]);
 	expect((await dok.erledigte(anna)).zeilen).toEqual([]);
 	d.owner = 4;
 	w.dokumente.push(d);
 	w.freigaben!.add(d.id);
 	await lauf();
 	expect(await dok.eines(d.id, anna)).toBeNull();
-	expect((await dok.erledigte(bo)).zeilen.map((x) => x.d.id)).toEqual([d.id]);
+	expect((await dok.erledigte(ben)).zeilen.map((x) => x.d.id)).toEqual([d.id]);
 });
 
 test('eine ausstehende Mitteilung wartet auf die Freigabe', async () => {

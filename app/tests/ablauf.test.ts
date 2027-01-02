@@ -80,7 +80,7 @@ describe('Neues', () => {
 	});
 
 	test('Lohn ohne Betrag, ohne KI und nur an den Besitzer', async () => {
-		await person('bo');
+		await person('ben');
 		w.ablegen({ absender: 'Muster AG', art: 'Lohnabrechnung', title: 'Lohn', added: vorhin(5), owner: 3, content: 'Entgeltabrechnung Auszahlung 2.540,18 EUR und noch etwas Text dazu' });
 		await alles();
 		expect(postfach.map((p) => [p.an, p.titel, p.text])).toEqual([['anna', 'Muster AG', 'Lohnabrechnung.']]);
@@ -106,20 +106,20 @@ describe('Neues', () => {
 	});
 
 	test('wer nur Offenes bekommt, erfährt auch, was Kvit nicht lesen konnte, und findet es unter „Neu“', async () => {
-		const bo = await person('bo', 'offen');
+		const ben = await person('ben', 'offen');
 		for (let i = 0; i < 7; i++) w.ablegen({ title: `Scan ${i}`, art: 'Brief', content: i < 3 ? '' : 'Ein Brief mit genug Text, damit er nicht als leeres Blatt gilt.', quelle: 'folder_consume', added: vorhin(1) });
 		await alles();
 		await neue_melden(new Date(Date.now() + STAPEL_RUHE_MS));
-		expect(an('bo').map((p) => p.text)).toEqual(Array(3).fill(expect.stringMatching(/ansehen/)));
-		expect((await dok.neue(bo)).map((x) => x.d.titel).sort()).toEqual(['Scan 0', 'Scan 1', 'Scan 2']);
-		expect(await dok.gueltige(bo)).toHaveLength(3);
+		expect(an('ben').map((p) => p.text)).toEqual(Array(3).fill(expect.stringMatching(/ansehen/)));
+		expect((await dok.neue(ben)).map((x) => x.d.titel).sort()).toEqual(['Scan 0', 'Scan 1', 'Scan 2']);
+		expect(await dok.gueltige(ben)).toHaveLength(3);
 		// Auch die App öffnet dort, solange nichts offen ist.
-		await expect(startseite({ locals: { benutzer: bo } } as never)).rejects.toMatchObject({ location: '/neu' });
+		await expect(startseite({ locals: { benutzer: ben } } as never)).rejects.toMatchObject({ location: '/neu' });
 		// Sieht es sich jemand an, ist es für beide getan. Und Umschalten nimmt nichts weg.
-		await dok.gesehen_setzen([(await dok.neue(bo))[0].d.id], true, anna);
-		expect(await dok.neue(bo)).toHaveLength(2);
-		await umfang_setzen(bo.id, 'alles');
-		const [danach] = await db.select().from(benutzer).where(eq(benutzer.id, bo.id));
+		await dok.gesehen_setzen([(await dok.neue(ben))[0].d.id], true, anna);
+		expect(await dok.neue(ben)).toHaveLength(2);
+		await umfang_setzen(ben.id, 'alles');
+		const [danach] = await db.select().from(benutzer).where(eq(benutzer.id, ben.id));
 		expect(await dok.neue(danach)).toHaveLength(2);
 	});
 
@@ -161,9 +161,9 @@ describe('Neues', () => {
 			d.title = `Rechnung ${nr}`;
 			return d;
 		};
-		const [annas, bos] = [vom_feger(3, 201), vom_feger(4, 202)];
+		const [annas, bens] = [vom_feger(3, 201), vom_feger(4, 202)];
 		await alles();
-		for (const d of [annas, bos]) expect(await von(d.id), d.title).toMatchObject({ ibanVergleich: 'gleich', ibanZuletzt: null });
+		for (const d of [annas, bens]) expect(await von(d.id), d.title).toMatchObject({ ibanVergleich: 'gleich', ibanZuletzt: null });
 		const [noch_einer, fuer_alle] = [vom_feger(4, 203), vom_feger(null, 204)];
 		await alles();
 		expect((await von(noch_einer.id)).ibanZuletzt).not.toBeNull();
@@ -251,9 +251,9 @@ describe('Ablage', () => {
 });
 
 describe('Zu zweit', () => {
-	let bo: dok.Person;
+	let ben: dok.Person;
 	beforeEach(async () => {
-		bo = await person('bo', 'offen');
+		ben = await person('ben', 'offen');
 	});
 
 	test('Offenes geht an beide, reine Belege nur an den, der alles will', async () => {
@@ -261,18 +261,18 @@ describe('Zu zweit', () => {
 		w.ablegen({ absender: 'PayPal', art: 'Beleg', title: 'PayPal', added: vorhin(4), content: 'Sie haben 6,99 € EUR an Schreibwaren Ahrens gezahlt' });
 		await alles();
 		expect(an('anna')).toHaveLength(2);
-		expect(an('bo')).toHaveLength(1);
+		expect(an('ben')).toHaveLength(1);
 	});
 
 	test('hakt einer ab, erfährt es der andere, mit derselben Marke', async () => {
 		const d = rechnung();
 		await alles();
-		await dok.erledigen(d.id, 'getan', bo);
+		await dok.erledigen(d.id, 'getan', ben);
 		await erledigte_melden(new Date(Date.now() + BEDENKZEIT_MS - 1000));
 		expect(postfach).toHaveLength(2);
 		await erledigte_melden(new Date(Date.now() + BEDENKZEIT_MS));
 		await erledigte_melden(new Date(Date.now() + BEDENKZEIT_MS));
-		expect(postfach.slice(2).map((p) => [p.an, p.text, p.marke])).toEqual([['anna', 'Bo hat überwiesen.', `dokument-${d.id}`]]);
+		expect(postfach.slice(2).map((p) => [p.an, p.text, p.marke])).toEqual([['anna', 'Ben hat überwiesen.', `dokument-${d.id}`]]);
 	});
 
 	test('wer es rechtzeitig zurücknimmt, meldet nichts; später schon', async () => {
@@ -284,10 +284,10 @@ describe('Zu zweit', () => {
 		expect(postfach).toHaveLength(2);
 		await dok.erledigen(d.id, 'unnoetig', anna);
 		await erledigte_melden(new Date(Date.now() + BEDENKZEIT_MS));
-		expect(postfach.at(-1)).toMatchObject({ an: 'bo', text: 'Anna sagt: muss nicht überwiesen werden.' });
+		expect(postfach.at(-1)).toMatchObject({ an: 'ben', text: 'Anna sagt: muss nicht überwiesen werden.' });
 		const offen = await dok.wieder_oeffnen(d.id, anna);
 		await wieder_offen_melden(offen!, anna);
-		expect(postfach.at(-1)).toMatchObject({ an: 'bo', text: 'Anna sagt: doch noch offen.' });
+		expect(postfach.at(-1)).toMatchObject({ an: 'ben', text: 'Anna sagt: doch noch offen.' });
 	});
 
 	test('„doch noch offen“ hört nur, wen es angeht: nie man selbst, nie Fremde', async () => {
@@ -296,7 +296,7 @@ describe('Zu zweit', () => {
 		await dok.erledigen(d.id, 'getan', anna);
 		postfach.length = 0;
 		await wieder_offen_melden((await dok.wieder_oeffnen(d.id, anna))!, anna);
-		expect(postfach.map((p) => p.an)).toEqual(['bo']);
+		expect(postfach.map((p) => p.an)).toEqual(['ben']);
 		postfach.length = 0;
 		const privat = rechnung({ owner: 3, title: 'Privat', content: 'RE-900 Endbetrag 12,00 EUR' });
 		await alles();
@@ -308,8 +308,8 @@ describe('Zu zweit', () => {
 	test('Abhaken gilt für jede Person einzeln, der Posteingang für die, die alles bekommt', async () => {
 		const d = rechnung();
 		await alles();
-		await dok.gesehen_setzen([d.id], true, bo);
-		expect([(await dok.zahlen(bo)).neu, (await dok.zahlen(anna)).neu]).toEqual([0, 1]);
+		await dok.gesehen_setzen([d.id], true, ben);
+		expect([(await dok.zahlen(ben)).neu, (await dok.zahlen(anna)).neu]).toEqual([0, 1]);
 		expect(d.tags).toEqual([2]);
 		await dok.gesehen_setzen([d.id], true, anna);
 		expect((await dok.zahlen(anna)).neu).toBe(0);
@@ -321,9 +321,9 @@ describe('Zu zweit', () => {
 	test('was der andere erledigt hat, bleibt unter „Neu“ stehen, mit seinem Namen', async () => {
 		const d = rechnung();
 		await alles();
-		await dok.erledigen(d.id, 'getan', bo);
+		await dok.erledigen(d.id, 'getan', ben);
 		const [z] = await dok.neue(anna);
-		expect(z).toMatchObject({ von: 'Bo Muster', d: { id: d.id } });
+		expect(z).toMatchObject({ von: 'Ben Muster', d: { id: d.id } });
 		expect((await dok.zahlen(anna)).offen).toBe(0);
 	});
 
@@ -332,7 +332,7 @@ describe('Zu zweit', () => {
 		await alles();
 		d.tags = [];
 		await dok.nachziehen();
-		expect([(await dok.zahlen(bo)).neu, (await dok.zahlen(anna)).neu]).toEqual([0, 0]);
+		expect([(await dok.zahlen(ben)).neu, (await dok.zahlen(anna)).neu]).toEqual([0, 0]);
 		expect((await dok.zahlen(anna)).offen).toBe(1);
 	});
 
@@ -341,26 +341,26 @@ describe('Zu zweit', () => {
 		await alles();
 		await dok.dran(d.id, anna);
 		const z = await von(d.id);
-		expect(await dok.andere_dran(z, bo)).toMatchObject({ name: 'Anna' });
+		expect(await dok.andere_dran(z, ben)).toMatchObject({ name: 'Anna' });
 		expect(await dok.andere_dran(z, anna)).toBeNull();
-		expect(await dok.andere_dran(z, bo, Date.now() + dok.DRAN_MS + 1000)).toBeNull();
+		expect(await dok.andere_dran(z, ben, Date.now() + dok.DRAN_MS + 1000)).toBeNull();
 	});
 
 	test('öffnen beide denselben GiroCode, sieht jede Person die andere, auch wer als Zweites kam', async () => {
 		const d = rechnung();
 		await alles();
-		await dok.dran(d.id, bo);
+		await dok.dran(d.id, ben);
 		await dok.dran(d.id, anna);
 		const wer = async () => {
 			const z = await von(d.id);
-			return [(await dok.andere_dran(z, anna))?.name, (await dok.andere_dran(z, bo))?.name];
+			return [(await dok.andere_dran(z, anna))?.name, (await dok.andere_dran(z, ben))?.name];
 		};
-		expect(await wer()).toEqual(['Bo', 'Anna']);
+		expect(await wer()).toEqual(['Ben', 'Anna']);
 		// Eine Stunde nach dem letzten Blick ist niemand mehr dran.
 		expect(await dok.andere_dran(await von(d.id), anna, Date.now() + dok.DRAN_MS + 1000)).toBeNull();
 		// Bezahlt und wieder offen: Von vorhin gilt nichts mehr.
-		await dok.erledigen(d.id, 'getan', bo);
-		await dok.wieder_oeffnen(d.id, bo);
+		await dok.erledigen(d.id, 'getan', ben);
+		await dok.wieder_oeffnen(d.id, ben);
 		expect(await wer()).toEqual([undefined, undefined]);
 		await dok.dran(d.id, anna);
 		expect(await wer()).toEqual([undefined, 'Anna']);
@@ -369,10 +369,10 @@ describe('Zu zweit', () => {
 	test('fremde Dokumente bleiben fremd', async () => {
 		const d = rechnung({ owner: 3 });
 		await alles();
-		expect(an('bo')).toEqual([]);
-		expect(await dok.eines(d.id, bo)).toBeNull();
-		expect(await dok.erledigen(d.id, 'getan', bo)).toBeNull();
-		expect(await dok.offene(bo)).toEqual([]);
+		expect(an('ben')).toEqual([]);
+		expect(await dok.eines(d.id, ben)).toBeNull();
+		expect(await dok.erledigen(d.id, 'getan', ben)).toBeNull();
+		expect(await dok.offene(ben)).toEqual([]);
 	});
 });
 
@@ -382,7 +382,7 @@ describe('Erinnern und aufräumen', () => {
 	afterAll(() => void vi.useRealTimers());
 
 	test('drei Tage vorher, am Tag davor und wenn sie vorbei ist, je einmal', async () => {
-		await person('bo', 'offen');
+		await person('ben', 'offen');
 		const d = rechnung();
 		await alles();
 		postfach.length = 0;
@@ -390,7 +390,7 @@ describe('Erinnern und aufräumen', () => {
 		for (const t of [1, 5, 6, 6, 7, 8, 8, 9, 10, 11, 14]) await erinnern(mittags(t));
 		const texte = ['Noch 3 Tage Zeit: überweisen.', 'Morgen ist die Frist: überweisen.', 'Die Frist ist vorbei, noch offen: überweisen.'];
 		expect(an('anna').map((p) => p.text)).toEqual(texte);
-		expect(an('bo').map((p) => p.text)).toEqual(texte);
+		expect(an('ben').map((p) => p.text)).toEqual(texte);
 		expect(new Set(postfach.map((p) => p.marke))).toEqual(new Set([`dokument-${d.id}`]));
 	});
 

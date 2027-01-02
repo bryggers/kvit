@@ -16,7 +16,7 @@ import { fangen, leeren, person, register_neu, welt_an, welt_aus } from './hilfe
 
 let w: Welt;
 let anna: dok.Person;
-let bo: dok.Person;
+let ben: dok.Person;
 let geheim: Dok;
 beforeEach(async () => {
 	await leeren();
@@ -27,7 +27,7 @@ beforeEach(async () => {
 	for (let i = 1; i <= 60; i++) papier(`2026-0${1 + (i % 5)}-${String(1 + (i % 27)).padStart(2, '0')}`, 'Becker', `EUR${i}.00`);
 	papier('2025-04-01', 'PayPal', 'EUR9.00', { title: 'PayPal: Becker GmbH', art: 'Beleg' });
 	geheim = papier('2026-06-01', 'Praxis Dr. Roth', 'EUR80.00', { owner: 3 });
-	[anna, bo] = [await person('anna'), await person('bo')];
+	[anna, ben] = [await person('anna'), await person('ben')];
 	await stammdaten(true);
 	await dok.aufnehmen();
 	register_neu();
@@ -47,7 +47,7 @@ describe('Die Liste', () => {
 		expect([zweite.zeilen.length, zweite.weiter]).toEqual([11, false]);
 		expect(new Set([...erste.zeilen, ...zweite.zeilen].map((z: any) => z.id)).size).toBe(61);
 		expect((await holen(alle, '/ablage/alle?zeit=2026')).dokumente).toHaveLength(61);
-		expect((await holen(alle, '/ablage/alle?zeit=2026', bo)).dokumente).toHaveLength(60);
+		expect((await holen(alle, '/ablage/alle?zeit=2026', ben)).dokumente).toHaveLength(60);
 		for (const s of ['0', '-3', 'x', '1e9']) expect((await holen(mehr, `/ablage/mehr?seite=${s}`)).zahl, s).toBe(62);
 	});
 	test('eine alte Adresse mit Suchwort führt in die Suche', async () => {
@@ -77,27 +77,27 @@ describe('Alles von einem', () => {
 		expect((await laden('praxis-dr-roth', '?von=https://boese.example')).wurf).toMatchObject({ status: 303, location: '/neu' });
 		// Auch über einen Beleg dazwischen: Der liegt vielleicht selbst im Papierkorb.
 		expect((await laden('praxis-dr-roth', `?von=${encodeURIComponent(`/dokument/${geheim.id}?von=/ablage`)}`)).wurf).toMatchObject({ status: 303, location: '/ablage' });
-		expect(await tun('zurueckholen', { auftrag: getan.auftrag }, bo)).toEqual({ zahl: 0 });
+		expect(await tun('zurueckholen', { auftrag: getan.auftrag }, ben)).toEqual({ zahl: 0 });
 		expect(await tun('zurueckholen', { auftrag: getan.auftrag })).toEqual({ zahl: 1 });
 		expect((await laden('praxis-dr-roth', '?von=/ausgaben')).wert.zahl).toBe(1);
 	});
 	test('wer nichts von ihm sehen darf, erfährt nicht, dass es ihn gibt', async () => {
 		expect((await laden('praxis-dr-roth')).wert.zahl).toBe(1);
-		expect((await laden('praxis-dr-roth', '', bo)).wurf?.status).toBe(404);
-		expect((await laden('gibt-es-nicht', '', bo)).wurf).toEqual((await laden('praxis-dr-roth', '', bo)).wurf);
-		expect(await holen(mehr, '/ablage/mehr?wer=praxis-dr-roth', bo)).toMatchObject({ zahl: 0, zeilen: [] });
-		expect(await holen(alle, '/ablage/alle?wer=praxis-dr-roth', bo)).toMatchObject({ zahl: 0 });
+		expect((await laden('praxis-dr-roth', '', ben)).wurf?.status).toBe(404);
+		expect((await laden('gibt-es-nicht', '', ben)).wurf).toEqual((await laden('praxis-dr-roth', '', ben)).wurf);
+		expect(await holen(mehr, '/ablage/mehr?wer=praxis-dr-roth', ben)).toMatchObject({ zahl: 0, zeilen: [] });
+		expect(await holen(alle, '/ablage/alle?wer=praxis-dr-roth', ben)).toMatchObject({ zahl: 0 });
 	});
 });
 
 describe('Aktionen an mehreren', () => {
 	test('nur echte Nummern, und Fremdes zählt nicht', async () => {
 		for (const ids of ['', 'abc', '-1,1e3', ' ', '99999999999999']) expect(await tun('papierkorb', { ids }), ids).toMatchObject({ status: 404 });
-		expect(await tun('papierkorb', { ids: String(geheim.id) }, bo)).toMatchObject({ status: 404 });
-		const getan = await tun('papierkorb', { ids: `${geheim.id},1,2` }, bo);
+		expect(await tun('papierkorb', { ids: String(geheim.id) }, ben)).toMatchObject({ status: 404 });
+		const getan = await tun('papierkorb', { ids: `${geheim.id},1,2` }, ben);
 		expect(getan).toMatchObject({ zahl: 2 });
-		expect(await tun('zurueckholen', { auftrag: getan.auftrag }, bo)).toEqual({ zahl: 2 });
-		expect(await tun('zurueckholen', {}, bo)).toEqual({ zahl: 0 });
+		expect(await tun('zurueckholen', { auftrag: getan.auftrag }, ben)).toEqual({ zahl: 2 });
+		expect(await tun('zurueckholen', {}, ben)).toEqual({ zahl: 0 });
 	});
 	test('was Paperless nicht mag, steht als Satz da', async () => {
 		const satz = async (status: number) => {
@@ -114,11 +114,11 @@ describe('Aktionen an mehreren', () => {
 		const r = await fangen(() => beleg.aendern!(ereignis('/dokument/1', anna, { params: { id: '1' }, request: formular({ titel: 'Neu' }) })));
 		expect(r.wert).toMatchObject({ status: 502, data: { fehler: 'Paperless antwortet gerade nicht.' } });
 		w.stoerung = undefined;
-		expect((await fangen(() => beleg.aendern!(ereignis('/dokument/1', bo, { params: { id: String(geheim.id) }, request: formular({ titel: 'Neu' }) })))).wurf?.status).toBe(404);
+		expect((await fangen(() => beleg.aendern!(ereignis('/dokument/1', ben, { params: { id: String(geheim.id) }, request: formular({ titel: 'Neu' }) })))).wurf?.status).toBe(404);
 	});
 	test('die Themen zu Fremdem verrät der Weg nicht', async () => {
 		expect((await holen(themen, `/ablage/themen?ids=${geheim.id},1`)).dokumente).toBe(2);
-		expect((await holen(themen, `/ablage/themen?ids=${geheim.id},1`, bo)).dokumente).toBe(1);
+		expect((await holen(themen, `/ablage/themen?ids=${geheim.id},1`, ben)).dokumente).toBe(1);
 	});
 	test('hochladen: nur, was wirklich ein PDF oder ein Foto ist', async () => {
 		const senden = async (...dateien: [string, string][]) => {
@@ -137,7 +137,7 @@ describe('Suche und Ausgaben', () => {
 	test('finden, und jede Person nur das Ihre', async () => {
 		const suche = async (q: string, p = anna) => (await suche_laden(ereignis(`/suche?q=${encodeURIComponent(q)}`, p))) as any;
 		expect((await suche('heizkessel roth')).treffer.zahl).toBe(1);
-		expect((await suche('heizkessel roth', bo)).treffer.zahl).toBe(0);
+		expect((await suche('heizkessel roth', ben)).treffer.zahl).toBe(0);
 		expect(await suche('   ')).toMatchObject({ suche: '', treffer: null });
 		expect((await suche('x'.repeat(5000))).suche).toHaveLength(200);
 	});
@@ -186,7 +186,7 @@ describe('Vom Beleg weiter', () => {
 	});
 	test('beim Berichtigen steht kein Absender zur Wahl, von dem nur jemand anderes etwas sieht', async () => {
 		expect((await laden(1, '/ablage')).wahl.absender).toContain('Praxis Dr. Roth');
-		expect((await laden(1, '/ablage', bo)).wahl.absender).toEqual(['Becker', 'PayPal']);
+		expect((await laden(1, '/ablage', ben)).wahl.absender).toEqual(['Becker', 'PayPal']);
 	});
 	test('zu Vertraulichem steht auch nicht da, es hätte keinen Betrag', async () => {
 		const lohn = w.ablegen({ title: 'Lohn Mai', art: 'Lohnabrechnung', content: 'x', tags: [], custom_fields: [{ field: 7, value: 'EUR900.00' }] });
@@ -205,7 +205,7 @@ describe('Vom Beleg weiter', () => {
 	});
 	test('was noch dazugehört, zählt nur, was diese Person sieht', async () => {
 		expect((await laden(1, '/ablage')).dazu).toEqual({ absender: { schluessel: 'becker', name: 'Becker', zahl: 61 }, themen: [{ wert: '10', name: 'Haus', zahl: 62 }] });
-		expect((await laden(1, '/ablage', bo)).dazu.themen).toEqual([{ wert: '10', name: 'Haus', zahl: 61 }]);
+		expect((await laden(1, '/ablage', ben)).dazu.themen).toEqual([{ wert: '10', name: 'Haus', zahl: 61 }]);
 		// Der Einzige seiner Art führt nirgendwohin.
 		expect((await laden(geheim.id, '/ablage')).dazu.absender).toBeNull();
 	});

@@ -27,7 +27,7 @@ const offen: (() => Promise<void>)[] = [];
 let w: Welt;
 let hier: string;
 let anna: Person;
-let bo: Person;
+let ben: Person;
 beforeEach(async () => {
 	await leeren();
 	w = await welt_an();
@@ -35,7 +35,7 @@ beforeEach(async () => {
 	w.token = 'test';
 	w.konten[0].is_superuser = true;
 	bestand(w);
-	[anna, bo] = [await person('anna'), await person('bo', 'offen')];
+	[anna, ben] = [await person('anna'), await person('ben', 'offen')];
 	await lauf();
 	neues(w);
 	await lauf();
@@ -202,8 +202,8 @@ describe('Umziehen', () => {
 describe('Wer darf', () => {
 	test('nur Superuser: Alle anderen sehen es nicht, und es geht keine Anfrage hinaus', async () => {
 		const neu = await server(() => w);
-		expect([(await einstellungen(anna)).zugang, (await einstellungen(bo)).zugang]).toEqual([{ url: hier, link: 'https://paper.example.org' }, null]);
-		expect(await aendern(bo, { url: neu.url, token: 'test' })).toEqual({ status: 403, fehler: 'Das kann nur, wer in Paperless Superuser ist.' });
+		expect([(await einstellungen(anna)).zugang, (await einstellungen(ben)).zugang]).toEqual([{ url: hier, link: 'https://paper.example.org' }, null]);
+		expect(await aendern(ben, { url: neu.url, token: 'test' })).toEqual({ status: 403, fehler: 'Das kann nur, wer in Paperless Superuser ist.' });
 		expect(neu.gefragt()).toBe(0);
 		await aus_der_umgebung();
 	});
@@ -264,10 +264,10 @@ describe('Was abgelehnt wird, ändert nichts', () => {
 	});
 
 	test('ein Konto, das zu wenig darf oder nicht alles sieht', async () => {
-		expect(await aendern(anna, { token: 'konto-4' })).toMatchObject({ status: 422, fehler: expect.stringMatching(/^„bo“ darf in Paperless nicht alles/) });
+		expect(await aendern(anna, { token: 'konto-4' })).toMatchObject({ status: 422, fehler: expect.stringMatching(/^„ben“ darf in Paperless nicht alles/) });
 		w.konten[1].user_permissions = ['view_uisettings', 'view_document', 'change_document', 'view_correspondent', 'view_documenttype', 'view_tag', 'view_customfield', 'view_user', 'view_paperlesstask'];
-		// Annas Lohnabrechnung gibt es dort für Bo nicht. Kvit hielte sie für gelöscht.
-		expect(await aendern(anna, { token: 'konto-4' })).toMatchObject({ status: 422, fehler: expect.stringMatching(/^„bo“ sieht dort nicht alles/) });
+		// Annas Lohnabrechnung gibt es dort für Ben nicht. Kvit hielte sie für gelöscht.
+		expect(await aendern(anna, { token: 'konto-4' })).toMatchObject({ status: 422, fehler: expect.stringMatching(/^„ben“ sieht dort nicht alles/) });
 	});
 
 	test('den bisherigen Token bekommt keine andere Adresse zu sehen', async () => {

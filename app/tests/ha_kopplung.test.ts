@@ -92,7 +92,7 @@ describe('Kvit mit Home Assistant verbinden', () => {
 	it('ohne Anmeldung oder ohne Superuser-Rechte kann niemand eine Anfrage bestätigen', async () => {
 		const a = await anmelden();
 		expect(await a.waehlen(undefined)).toMatchObject({ status: 401 });
-		expect(await a.waehlen(await person('bo'))).toMatchObject({ status: 403 });
+		expect(await a.waehlen(await person('ben'))).toMatchObject({ status: 403 });
 		expect((await a.holen()).status).toBe(202);
 	});
 

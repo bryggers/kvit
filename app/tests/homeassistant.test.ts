@@ -39,14 +39,14 @@ async function einstellen(wer: Person, felder: Record<string, string>) {
 }
 
 test('Nur ein Superuser kann die Freigabe erstellen, erweitern und widerrufen', async () => {
-	const bo = await person('bo');
-	expect(await einstellen(bo, { was: 'anlegen' })).toMatchObject({ status: 403 });
+	const ben = await person('ben');
+	expect(await einstellen(ben, { was: 'anlegen' })).toMatchObject({ status: 403 });
 	expect(await ha_einstellung()).toBeNull();
 	const antwort = await einstellen(anna, { was: 'anlegen' }) as { schluessel: string };
 	const f = (await ha_einstellung())!;
 	expect(f).toEqual({ id: expect.any(String), betraege: false });
 	expect(await merker_lesen('homeassistant')).not.toContain(antwort.schluessel);
-	for (const was of ['betraege', 'trennen']) expect(await einstellen(bo, { was, id: f.id, betraege: 'an' })).toMatchObject({ status: 403 });
+	for (const was of ['betraege', 'trennen']) expect(await einstellen(ben, { was, id: f.id, betraege: 'an' })).toMatchObject({ status: 403 });
 	expect(await ha_einstellung()).toEqual(f);
 	expect(await einstellen(anna, { was: 'anlegen' })).toMatchObject({ status: 409 });
 });

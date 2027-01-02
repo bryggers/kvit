@@ -11,7 +11,7 @@ import { leeren, person, register_neu, welt_an, welt_aus } from './hilfe';
 
 let w: Welt;
 let anna: Person;
-let bo: Person;
+let ben: Person;
 beforeEach(async () => {
 	await leeren();
 	w = await welt_an();
@@ -22,7 +22,7 @@ beforeEach(async () => {
 	legen('Police 2026', 'Nordlicht Versicherungen', 'Vertrag', 'Ihre Privathaftpflichtversicherung\nVersicherungsnummer 4711-0815', { created: '2026-02-01', tags: [10] });
 	legen('Einladung', 'TSV Musterdorf', 'Brief', 'Wir grillen im Garten.\nBitte bis zum 12. Juni anmelden.', { created: '2026-05-20' });
 	legen('Lohn Mai', 'Muster AG', 'Lohnabrechnung', 'Entgeltabrechnung\nAuszahlung 2.540,18\nGartenzulage 12,00', { created: '2026-05-28', owner: 3 });
-	[anna, bo] = [await person('anna'), await person('bo')];
+	[anna, ben] = [await person('anna'), await person('ben')];
 	await stammdaten(true);
 	register_neu();
 });
@@ -110,8 +110,8 @@ describe('findet', () => {
 
 describe('verrät nichts', () => {
 	test('Fremdes findet niemand, auch nicht über den Text', async () => {
-		expect((await suche('garten', bo)).im_text).toEqual(['Einladung']);
-		expect((await suche('entgelt', bo)).im_text).toEqual([]);
+		expect((await suche('garten', ben)).im_text).toEqual(['Einladung']);
+		expect((await suche('entgelt', ben)).im_text).toEqual([]);
 	});
 	test('zum Lohn steht nie ein Stück Text da', async () => {
 		const t = await gefunden(anna, 'gartenzulage', OHNE_FILTER);

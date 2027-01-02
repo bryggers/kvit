@@ -20,7 +20,7 @@ let ben: dok.Person;
 beforeEach(async () => {
 	await leeren();
 	w = await welt_an();
-	[anna, ben] = [await person('anna'), await person('bo')];
+	[anna, ben] = [await person('anna'), await person('ben')];
 	await db.update(benutzer).set({ angelegtAm: vor(400) });
 	w.ablegen({ title: 'Bestand', content: 'alt', tags: [], added: '2026-01-01T09:00:00Z' });
 	await dok.aufnehmen();
@@ -229,16 +229,16 @@ test('meldet sich die erste Person erst nach Monaten an, steht alles neunzig Tag
 
 test('passt der Anmeldename erst jetzt zum Konto in Paperless, ist dessen Post neu', async () => {
 	// Beim Anbieter hieß er bisher anders als in Paperless.
-	w.konten = [...w.konten.filter((k) => k.username !== 'bo'), { id: 5, username: 'Bernd' }];
+	w.konten = [...w.konten.filter((k) => k.username !== 'ben'), { id: 5, username: 'Bernd' }];
 	const [seins, von_allen] = [await ablegen({ owner: 5 }), await ablegen()];
 	await seit_tagen(seins, 100);
 	await seit_tagen(von_allen, 100);
-	const b = await person_aufnehmen({ sub: 'bo', benutzername: 'bernd', anzeigename: 'Bernd Muster', email: null, bild_url: null });
+	const b = await person_aufnehmen({ sub: 'ben', benutzername: 'bernd', anzeigename: 'Bernd Muster', email: null, bild_url: null });
 	await stuendlich();
 	expect([await neu(b), await neu(anna)]).toEqual([[seins.id], []]);
 	// Sich noch einmal anmelden ändert daran nichts.
 	await seit_tagen(seins, 100);
-	await person_aufnehmen({ sub: 'bo', benutzername: 'bernd', anzeigename: 'Bernd Muster', email: null, bild_url: null });
+	await person_aufnehmen({ sub: 'ben', benutzername: 'bernd', anzeigename: 'Bernd Muster', email: null, bild_url: null });
 	await stuendlich();
 	expect(await neu(b)).toEqual([]);
 });

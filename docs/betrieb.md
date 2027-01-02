@@ -209,11 +209,11 @@ anlegen, Redirect-URI `<ORIGIN>/anmelden/rueckruf`, und `OIDC_ISSUER`, `OIDC_CLI
   wieder öffnet, ist je nach Anbieter ohne Passwort als du drin.
 
 Hat die Person in Paperless kein Konto, sperrst du sie beim Anbieter und meldest sie hier von Hand ab,
-`bo` vorher anpassen:
+`ben` vorher anpassen:
 
 ```sh
 docker compose exec -T db psql -U kvit -d kvit -c "
-with p as (select id from benutzer where lower(benutzername) = lower('bo')),
+with p as (select id from benutzer where lower(benutzername) = lower('ben')),
 s as (delete from sitzung where benutzer_id in (select id from p))
 delete from push_anmeldung where benutzer_id in (select id from p)" &&
 docker compose restart kvit

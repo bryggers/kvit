@@ -44,7 +44,7 @@ describe('In Paperless geändert', () => {
 		['Absender', (d: Dok) => (d.correspondent = w.absender.push({ id: 77, name: 'Stadtwerke' }) && 77), { absender: 'Stadtwerke' }],
 		['Art', (d: Dok) => (d.document_type = 4), { art: 'Bescheid' }],
 		['Datum', (d: Dok) => (d.created = '2026-11-02'), { datum: '2026-11-02' }],
-		['Besitzer', (d: Dok) => (d.owner = 4), { besitzer: 'bo' }]
+		['Besitzer', (d: Dok) => (d.owner = 4), { besitzer: 'ben' }]
 	])('%s kommt nach, und offene Seiten erfahren es', async (_, aendern, erwartet) => {
 		const d = brief();
 		await alles();

@@ -20,7 +20,7 @@ Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und d
     <td align="center" width="25%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/offen-dunkel.png">
-        <img src="docs/bilder/offen-hell.png" width="150" alt="Offen nach Frist, an einer Rechnung ist Bo gerade dran">
+        <img src="docs/bilder/offen-hell.png" width="150" alt="Offen nach Frist, an einer Rechnung ist Ben gerade dran">
       </picture><br><sub><b>Offen</b></sub>
     </td>
     <td align="center" width="25%">
@@ -40,10 +40,10 @@ Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und d
 
 ## Der Schornsteinfeger war da
 
-1. Seine Rechnung kommt per Mail, und Paperless legt sie ab. Kurz darauf steht bei Anna und Bo auf dem Handy „Schornsteinfeger Voß: 68,40 €“, darunter „Kehrung. Bitte bis 18. Dezember überweisen.“
+1. Seine Rechnung kommt per Mail, und Paperless legt sie ab. Kurz darauf steht bei Anna und Ben auf dem Handy „Schornsteinfeger Voß: 68,40 €“, darunter „Kehrung. Bitte bis 18. Dezember überweisen.“
 2. Ein Tipp zeigt die Stellen auf der Rechnung, gelb markiert. Darunter stehen IBAN, Betrag und Zweck zum Kopieren. Wer lieber scannt, nimmt den GiroCode.
-3. Sobald Anna die IBAN kopiert, steht bei Bo unter **Offen** „Anna ist gerade dran“.
-4. Danach tippt sie auf „Überwiesen“, und auf Bos Handy steht „Anna hat überwiesen“.
+3. Sobald Anna die IBAN kopiert, steht bei Ben unter **Offen** „Anna ist gerade dran“.
+4. Danach tippt sie auf „Überwiesen“, und auf Bens Handy steht „Anna hat überwiesen“.
 
 ## Nach dem Einkauf
 
@@ -73,7 +73,7 @@ Beim nächsten Bon aus dem Laden weiß Styr das alles noch. Wer mag, lässt Kvit
 </picture>
 
 1. Der Geschirrspüler streikt. Wann der gekauft wurde, weiß keiner mehr.
-2. Bo tippt „garantie“ in die Suche. Kvit findet das Wort auf drei Rechnungen und zeigt gleich, was dort steht: „Garantie 5 Jahre ab Kaufdatum“, vom 18. März 2024.
+2. Ben tippt „garantie“ in die Suche. Kvit findet das Wort auf drei Rechnungen und zeigt gleich, was dort steht: „Garantie 5 Jahre ab Kaufdatum“, vom 18. März 2024.
 3. Ein Tipp öffnet die Rechnung, die Stelle ist gelb. „Teilen“ schickt sie an den Kundendienst.
 
 Wortteile genügen, auch mehrere: „versich“, „38,20“ oder „becker 2024“. Gesucht wird in Absender, Titel, Betrag und Datum und im ganzen Text. Wer lieber blättert, grenzt die **Ablage** nach Absender, Art, Jahr und Thema ein. Dort liegt alles, was in Paperless ist, auch von vor Kvit.<br clear="right">

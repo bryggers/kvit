@@ -121,7 +121,7 @@ export function welt_bauen(): Welt {
 		einlesen_ms: 0,
 		konten: [
 			{ id: 3, username: 'anna', first_name: 'Anna', last_name: 'Muster', passwort: 'probewelt' },
-			{ id: 4, username: 'bo', first_name: 'Bo', last_name: 'Muster', passwort: 'probewelt' }
+			{ id: 4, username: 'ben', first_name: 'Ben', last_name: 'Muster', passwort: 'probewelt' }
 		],
 		ki_laeuft: new Set(),
 		liest_ein: false,

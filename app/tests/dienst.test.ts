@@ -55,8 +55,8 @@ describe('Push', () => {
 		await push({ titel: 'B', marke: 'dokument-2', gilt: [1, 2], zahl: 2 });
 		await push({ titel: 'Probe', marke: 'probe' });
 		expect(da()).toEqual(['dokument-1: A', 'dokument-2: B', 'probe: Probe']);
-		await push({ titel: 'Bo hat überwiesen', marke: 'dokument-1', gilt: [2], zahl: 1 });
-		expect(da()).toEqual(['dokument-1: Bo hat überwiesen', 'dokument-2: B', 'probe: Probe']);
+		await push({ titel: 'Ben hat überwiesen', marke: 'dokument-1', gilt: [2], zahl: 1 });
+		expect(da()).toEqual(['dokument-1: Ben hat überwiesen', 'dokument-2: B', 'probe: Probe']);
 		await push({ titel: 'C', marke: 'dokument-3', gilt: [3], zahl: 0 });
 		expect(da()).toEqual(['dokument-3: C', 'probe: Probe']);
 		expect(zahl).toBe(0);

@@ -64,13 +64,13 @@ describe('Verbinden', () => {
 	});
 
 	test('wer in Paperless kein Superuser ist, sieht nur, dass es verbunden ist, und ändert nichts', async () => {
-		const bo = await person('bo');
+		const ben = await person('ben');
 		await styr_an();
-		expect(await seite(bo)).toMatchObject({ styr: 'verbunden', styr_zugang: null });
+		expect(await seite(ben)).toMatchObject({ styr: 'verbunden', styr_zugang: null });
 		const nein = { status: 403, fehler: 'Das kann nur, wer in Paperless Superuser ist.' };
-		expect(await aktion('styr_verbinden', { url: PAPERLESS_URL, schluessel: w.styr.schluessel }, bo)).toEqual(nein);
-		expect(await aktion('styr_verhalten', { was: 'selbst', an: 'an' }, bo)).toEqual(nein);
-		expect(await aktion('styr_trennen', {}, bo)).toEqual(nein);
+		expect(await aktion('styr_verbinden', { url: PAPERLESS_URL, schluessel: w.styr.schluessel }, ben)).toEqual(nein);
+		expect(await aktion('styr_verhalten', { was: 'selbst', an: 'an' }, ben)).toEqual(nein);
+		expect(await aktion('styr_trennen', {}, ben)).toEqual(nein);
 		expect(w.styr.anfragen).toEqual([]);
 		expect(await styr_stand()).toMatchObject({ url: PAPERLESS_URL, selbst: false });
 	});
