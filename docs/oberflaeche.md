@@ -41,7 +41,7 @@ Kopf jeder Datei:
 | `lib/auswahl.svelte.ts`, `Auswahlleiste.svelte` | mehrere Dokumente auswählen, auch solche, die noch nicht geladen sind |
 | `lib/hinzufuegen.svelte.ts`, `HinzufuegenBlatt.svelte` | Fotos verkleinern, Blatt für Blatt sammeln, Dateien am Mac hineinziehen |
 | `Saeulen.svelte` | Beträge je Monat oder Jahr. Tippen lässt sich die ganze Spalte |
-| `Formblatt.svelte`: `ruht`, `tippen` | „Sichern“ grau ohne Änderung, gleich mit Tastatur |
+| `Formblatt.svelte`: `fragt`, `ruht`, `tippen` | nachfragen vor dem Verwerfen, mit `fragt` auch ohne Knopf rechts, „Sichern“ grau ohne Änderung, gleich mit Tastatur |
 | `lib/fokus.ts`, `lib/ansage.ts`, `lib/neues.svelte.ts`, `lib/vorlesen.ts` | VoiceOver: wohin der Fokus geht, wenn eine Zeile geht, was angesagt wird, eine Zeile als ein Satz |
 | `lib/auftrag.ts`, `lib/abhaken.ts` | was gerade zum Server unterwegs ist. Ein Haken gehört keiner Seite und kommt auch an, wenn man gleich weitergeht |
 | `lib/still.ts`, `lib/nachlader.ts` | nachladen, eins nach dem anderen und ohne die Seite zu riskieren |
@@ -68,6 +68,12 @@ Was man dabei leicht wieder kaputtmacht:
 - **Die Leiste steht im Dokument nach dem Inhalt.** So liest VoiceOver von oben nach unten. Ab 768 px rückt `grid-area` sie
   nach links. Die Wischknöpfe in „Neu“ und „Offen“ sind nur für den Finger (`doppelt` in `Wischzeile.svelte`), denn der Kreis
   tut dasselbe.
+- **Namen für Felder:** In Blättern macht das `feldnamen` in `Formblatt.svelte` von selbst. Einen Namen, den ein Feld
+  selbst mitbringt (`aria-label`), lässt es stehen.
+- **Der Doppeltipp auf das, was ein Blatt öffnet,** zählt 350 ms ab dem ersten Aufsetzen (`lib/dialog.ts`). Ein Tastendruck
+  dazwischen hebt ihn auf: Nach Escape gilt der erste Tipp auf die Rückfrage.
+- **Eine Wischzeile mit Fokus** schließt beim Rollen erst nach zwei Bildern: WebKit rollt den Knopf bisweilen erst danach
+  ins Bild. Unter dem Finger schließt schon die erste Bewegung der Seite.
 - **Blätter haben `overflow: clip`,** nicht `hidden`: Sonst rollt Safari den Dialog zum Knopf mit dem Fokus, während das Blatt
   noch draußen ist, und alles kommt zu hoch herein.
 - **`invalidate` ohne Netz** ersetzt die ganze Seite durch die Fehlerseite, samt dem, was in einem Blatt getippt war. Deshalb

@@ -6,6 +6,7 @@
 - Die Suche und wartende Knöpfe sind leichter zu lesen. Im Dunkeln haben Hauptknöpfe auch beim Anmelden und im Blatt weiße Schrift auf Blauviolett.
 - Bei erhöhtem Kontrast im Dunkeln kannst du die Wischknöpfe in „Neu“ und „Offen“ wieder lesen.
 - Mit „Bewegung reduzieren“ bleiben die Zeichen der Leiste beim Drücken gleich groß.
+- Nach Escape gilt schon der erste Tipp auf die Rückfrage.
 
 ## 0.9.3 (2027-01-02)
 
